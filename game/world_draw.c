@@ -23,11 +23,12 @@
 #include "render3d/painter3d.h"
 #include "game/tree_shapes.h"
 #include "game/enemy_shapes.h"
+#include "game/craft_shape.h"
+#include "game/weapons.h"
+#include "game/arsenal_draw.h"
 #include "render/font.h"
 #include "render/neon.h"
 
-static const Color CRAFT_COLOR  = { 0.3f, 1.0f, 0.6f, 1.0f };
-static const Color CRAFT_FILL   = { 0.02f, 0.08f, 0.05f, 1.0f };
 static const Color FLAME_COLOR  = { 1.0f, 0.55f, 0.15f, 1.0f };
 static const Color SHADOW_COLOR = { 0.0f, 0.0f, 0.0f, 0.85f };
 static const Color HUD_COLOR    = { 0.3f, 0.9f, 1.0f, 1.0f };
@@ -40,7 +41,7 @@ static const Color BLIGHT_COLOR = { 1.0f, 0.2f, 0.35f, 1.0f };
 static const Color LOCK_COLOR   = { 1.0f, 0.25f, 0.2f, 1.0f };
 
 /* What each item of the far-to-near list is (render3d/painter3d.h, in the engine). */
-enum { DRAW_TILE, DRAW_TREE, DRAW_SHADOW, DRAW_CRAFT, DRAW_SHOT, DRAW_AIM, DRAW_FX, DRAW_ENEMY, DRAW_BOLT };
+enum { DRAW_TILE, DRAW_TREE, DRAW_SHADOW, DRAW_CRAFT, DRAW_SHOT, DRAW_AIM, DRAW_FX, DRAW_ENEMY, DRAW_BOLT, DRAW_PICKUP };
 
 /* The list of this frame's things to draw: big, so in static memory. Only
  * drawing touches it, and only inside world_draw. */
@@ -53,61 +54,26 @@ static const Vec3 TREE_LIGHT = { -0.45f, 0.80f, 0.40f };
  * land's slope. It is how a pilot judges height, so it is always drawn. */
 static void draw_shadow(const World *w, Renderer *r, const View3 *v, Vec3 craft)
 {
-    const float s = tune.craft_draw_size * 0.7f;
-    const float dx[4] = { -s, s, s, -s }, dz[4] = { -s, -s, s, s };
+    /* The craft's outline (nose, wingtips, tail) laid flat on the ground, turned the way it faces. */
+    const float ground = land_height_at(&w->land, craft.x, craft.z);
+    /* It fades as the craft settles: on the ground it would only cover the craft. */
+    const float k = clampf((craft.y - ground - 20.0f) / 120.0f, 0.0f, 1.0f);
+    if (k <= 0.0f) return;
+    const float s = tune.craft_draw_size * ship_def(w->ship)->draw_scale * 1.25f;
+    const Vec3 f = view3_forward_flat(v), side = vec3(f.z, 0.0f, -f.x);
+    const float fwd[4] = { 1.4f, -0.7f, -0.9f, -0.7f }, across[4] = { 0.0f, -1.2f, 0.0f, 1.2f };
     Vec2 q[4];
-    for (int k = 0; k < 4; k++) {
-        const float x = craft.x + dx[k], z = craft.z + dz[k];
-        if (!view3_project(v, vec3(x, land_height_at(&w->land, x, z) + 1.0f, z), &q[k], NULL)) return;
+    for (int n = 0; n < 4; n++) {
+        const float x = craft.x + (f.x * fwd[n] + side.x * across[n]) * s, z = craft.z + (f.z * fwd[n] + side.z * across[n]) * s;
+        if (!view3_project(v, vec3(x, land_height_at(&w->land, x, z) + 1.0f, z), &q[n], NULL)) return;
     }
-    renderer_triangle(r, q[0], q[1], q[2], SHADOW_COLOR);
-    renderer_triangle(r, q[0], q[2], q[3], SHADOW_COLOR);
+    const Color dark = { SHADOW_COLOR.r, SHADOW_COLOR.g, SHADOW_COLOR.b, SHADOW_COLOR.a * k };
+    renderer_triangle(r, q[0], q[1], q[2], dark);
+    renderer_triangle(r, q[0], q[2], q[3], dark);
     /* A faint rim in the craft's colour, so the shadow shows on dark ground too. */
-    neon_poly(r, q, 4, vec2(0.0f, 0.0f), tune.land_line_width, color_scale(CRAFT_COLOR, 0.45f));
+    neon_poly(r, q, 4, vec2(0.0f, 0.0f), tune.land_line_width, color_scale(ship_def(w->ship)->color, 0.45f * k));
 }
 
-/* The craft: a low arrowhead with a raised spine, turned to its lean, and
- * its engine's flame along its "down" while it thrusts. Its corners are
- * placed in 3D on the craft's own axes, then projected like the land. */
-static void draw_craft(const World *w, Renderer *r, const View3 *v, Vec3 at, Vec2 attitude)
-{
-    const float s = tune.craft_draw_size;
-    const Vec3 up = flight_axis(attitude);
-    /* Its nose points the way the camera faces, kept at right angles to its up axis. */
-    const Vec3 facing = view3_forward_flat(v);
-    const Vec3 fwd = vec3_normalise(vec3_sub(facing, vec3_scale(up, vec3_dot(facing, up))), facing);
-    const Vec3 right = vec3_cross(up, fwd);
-    const Vec3 pts3[5] = {
-        vec3_add(at, vec3_scale(fwd, 1.2f * s)),                                         /* 0 nose */
-        vec3_add(at, vec3_add(vec3_scale(fwd, -0.6f * s), vec3_scale(right, -s))),     /* 1 left wing */
-        vec3_add(at, vec3_scale(fwd, -0.3f * s)),                                        /* 2 tail */
-        vec3_add(at, vec3_add(vec3_scale(fwd, -0.6f * s), vec3_scale(right, s))),      /* 3 right wing */
-        vec3_add(at, vec3_scale(up, 0.35f * s)),                                         /* 4 spine */
-    };
-    Vec2 p[5];
-    for (int k = 0; k < 5; k++) {
-        if (!view3_project(v, pts3[k], &p[k], NULL)) return;
-    }
-    if (w->craft.throttle > 0.0f && w->alive) {
-        /* The flame flickers: its length wobbles on two fast sines. */
-        const float flicker = 0.85f + 0.15f * SDL_sinf(w->time * 47.0f) * SDL_sinf(w->time * 31.0f);
-        const Vec3 tip = vec3_add(at, vec3_scale(up, -(0.3f + 1.6f * w->craft.throttle * flicker) * s));
-        Vec2 base, end;
-        if (view3_project(v, vec3_add(at, vec3_scale(up, -0.2f * s)), &base, NULL) && view3_project(v, tip, &end, NULL)) {
-            renderer_glow(r, end, vec2_length(vec2_sub(end, base)) * 0.6f, color_with_alpha(FLAME_COLOR, 0.35f));
-            neon_line(r, base, end, tune.vector_line_width * 2.0f, FLAME_COLOR);
-        }
-    }
-    renderer_triangle(r, p[0], p[1], p[4], CRAFT_FILL);
-    renderer_triangle(r, p[0], p[4], p[3], CRAFT_FILL);
-    renderer_triangle(r, p[1], p[2], p[4], CRAFT_FILL);
-    renderer_triangle(r, p[2], p[3], p[4], CRAFT_FILL);
-    const Vec2 outline[4] = { p[0], p[1], p[2], p[3] };
-    neon_poly(r, outline, 4, vec2(0.0f, 0.0f), tune.vector_line_width, CRAFT_COLOR);
-    neon_line(r, p[0], p[4], tune.vector_line_width * 0.7f, CRAFT_COLOR);
-    neon_line(r, p[1], p[4], tune.vector_line_width * 0.5f, color_scale(CRAFT_COLOR, 0.6f));
-    neon_line(r, p[3], p[4], tune.vector_line_width * 0.5f, color_scale(CRAFT_COLOR, 0.6f));
-}
 
 /* The copy of a world point nearest to 'eye': the world wraps, so a tree
  * near the far side of the map may also be just behind the camera. */
@@ -294,7 +260,10 @@ static void draw_shot(const World *w, Renderer *r, const View3 *v, int i, float 
     float depth = 1.0f;
     if (!view3_project(v, at, &a, &depth) || !view3_project(v, tail, &b, NULL)) return;
     const float width = SDL_max(1.5f, tune.vector_line_width * 2.0f * tune.view_eye_back / SDL_max(depth, 1.0f));
-    neon_line(r, b, a, width, color_scale(SHOT_COLOR, land_fog(depth) * 1.5f));
+    const Color c = s->weapon == WEAPON_PULSE ? SHOT_COLOR : weapon_color(s->weapon);
+    const float big = s->weapon == WEAPON_MORTAR ? 3.0f : s->weapon == WEAPON_SCATTER ? 0.6f : 1.0f;
+    if (s->weapon == WEAPON_MORTAR || s->weapon == WEAPON_SEEKER) renderer_glow(r, a, width * 4.0f * big, color_scale(c, 0.8f * land_fog(depth)));
+    neon_line(r, b, a, width * big, color_scale(c, land_fog(depth) * 1.5f));
 }
 
 /* The aim marker: where the shots would land, drawn on the ground as the
@@ -489,6 +458,7 @@ void world_draw(const World *w, Renderer *r, const Art *art, Uint64 ui_tick, flo
     queue_trees(w, &view);
     queue_shots(w, &view);
     queue_enemies(w, &view, alpha);
+    arsenal_queue_pickups(w, &painter, &view, DRAW_PICKUP, alpha);
     if (w->alive) {
         const Vec3 ground = vec3(craft.x, land_height_at(&w->land, craft.x, craft.z), craft.z);
         painter3_add(&painter, view3_depth(&view, ground) - tune.land_tile_size * 0.5f, DRAW_SHADOW, 0);
@@ -513,7 +483,8 @@ void world_draw(const World *w, Renderer *r, const Art *art, Uint64 ui_tick, flo
         case DRAW_AIM:    draw_aim(w, r, &view, aim); break;
         case DRAW_TREE:   draw_tree(w, r, &view, atlas, (int)item->index); break;
         case DRAW_SHADOW: draw_shadow(w, r, &view, craft); break;
-        case DRAW_CRAFT:  draw_craft(w, r, &view, craft, attitude); break;
+        case DRAW_CRAFT:  craft_draw(w, r, &view, craft, attitude); break;
+        case DRAW_PICKUP: arsenal_draw_pickup(w, r, &view, (int)item->index, alpha, land_fog); break;
         case DRAW_ENEMY:  draw_enemy(w, r, &view, (int)item->index, alpha); break;
         case DRAW_BOLT:   draw_bolt(w, r, &view, (int)item->index, alpha); break;
         case DRAW_FX:     particle3_draw(&w->effects3, (int)item->index, r, &view, alpha, land_fog); break;
@@ -521,12 +492,14 @@ void world_draw(const World *w, Renderer *r, const Art *art, Uint64 ui_tick, flo
         }
     }
     if (!w->alive) draw_wreck(w, r, &view);
+    arsenal_draw_beam(w, r, &view);
     draw_lock(w, r, &view);
     renderer_set_atlas(r, NULL, 0.0f, 0.0f);   /* the HUD and the effects as usual */
     particles_draw(&w->particles, r, alpha, art_dot(art));
 
     draw_top_strip(w, r);
     draw_flight_hud(w, r);
+    arsenal_draw_rack(w, r, hud_size(r, tune.hud_text_size));
     draw_map(w, r);
     draw_messages(w, r);
 }

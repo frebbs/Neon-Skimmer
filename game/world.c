@@ -17,6 +17,7 @@
 
 #include "game/world.h"
 #include "game/realms.h"
+#include "game/weapons.h"
 #include "systems/save.h"   /* the game settings list: GAME_SETTING_*, save_game_setting_count */
 
 #include <SDL3/SDL.h>
@@ -28,7 +29,7 @@ enum { CLASSIC_LAND_SEED = 1987 };
 
 /* Adds an event to this tick's queue, with the snapshot every event carries
  * (wave, lives, score...), so a listener never has to look back into the World. */
-static void emit(World *w, EventType type, int value)
+void world_emit(World *w, EventType type, int value)
 {
     GameEvent e = {
         .type = type, .value = value, .x = w->craft.pos.x,
@@ -59,12 +60,12 @@ int world_blight_sources(int wave)
 }
 
 /* Points, times the difficulty's multiplier. */
-static void add_score(World *w, int points)
+void world_add_score(World *w, int points)
 {
     const int gained = (int)((float)points * difficulty_profile(w->difficulty)->score_multiplier + 0.5f);
     if (gained <= 0) return;
     w->score += gained;
-    emit(w, EVT_SCORE_CHANGED, gained);
+    world_emit(w, EVT_SCORE_CHANGED, gained);
 }
 
 static void spawn_craft(World *w);   /* below */
@@ -87,6 +88,8 @@ static void enter_sector(World *w, int sector)
     blight_init(&w->blight, &w->land);
     enemies_clear(&w->enemies);
     SDL_memset(w->shots, 0, sizeof w->shots);
+    w->beam_time = 0.0f;
+    weapons_sector_start(w);
     particles3_clear(&w->effects3);
     enum { SALT_WIND = 77 };
     const float a = land_hash01(seed, SALT_WIND, sector, 0) * 2.0f * SDL_PI_F;
@@ -112,7 +115,7 @@ static void start_wave(World *w, int wave)
     blight_seed(&w->blight, &w->land, &w->rng, world_blight_sources(wave) + tune.realm_extra_sources[realm_of_sector(wave)]);
     enemies_spawn_seeders(&w->enemies, &w->land, &w->rng, world_seeders(wave));
     set_phase(w, PHASE_WAVE_INTRO);
-    emit(w, EVT_WAVE_STARTED, 0);
+    world_emit(w, EVT_WAVE_STARTED, 0);
 }
 
 Vec3 world_start_position(const World *w)
@@ -164,8 +167,9 @@ void world_start(World *w, const GameSetup *setup)
     w->look_speed = 1.0f;   /* until the settings say otherwise (skimmer_apply_settings) */
     w->lock.target = -1;
     w->lock_mode = LOCK_AUTO;
+    arsenal_init(&w->arsenal);
 
-    emit(w, EVT_GAME_STARTED, 0);
+    world_emit(w, EVT_GAME_STARTED, 0);
     start_wave(w, 1);
 }
 
@@ -301,7 +305,7 @@ static void crash(World *w)
     w->craft.vel = vec3(0.0f, 0.0f, 0.0f);
     w->craft.throttle = 0.0f;
     if (!w->cheat_infinite_lives) w->lives--;
-    emit(w, EVT_PLAYER_HIT, 0);
+    world_emit(w, EVT_PLAYER_HIT, 0);
 }
 
 Vec3 world_gun_direction(float yaw, float pitch)
@@ -317,66 +321,9 @@ bool world_aim(const World *w, Vec3 *impact)
     return shots_predict(vec3_add(c->pos, vec3_scale(gun, tune.shot_muzzle)), vec3_add(c->vel, vec3_scale(gun, tune.shot_speed)), &w->land, impact);
 }
 
-/* FIRE (the left button, Ctrl, pad RT or X: game/actions.def): a shot from
- * the guns, along the aim, whenever the cooldown allows. */
-static void fire(World *w, const Input *in, float dt)
-{
-    if (w->fire_cooldown > 0.0f) w->fire_cooldown -= dt;
-    const bool held = input_down(in, ACTION_FIRE);
-    if (!held || w->fire_cooldown > 0.0f || !w->alive) return;
-    const Craft *c = &w->craft;
-    Vec3 gun = world_gun_direction(w->cam_yaw, w->aim_pitch);
-    const Vec3 from = vec3_add(c->pos, vec3_scale(gun, tune.shot_muzzle));
-    /* TARGET LOCK on AUTO: a locked shot turns onto the target, as far as the difficulty allows. */
-    if (w->lock_mode == LOCK_AUTO) gun = lock_fire_direction(&w->lock, gun, tune.lock_assist_degrees[w->difficulty] * SDL_PI_F / 180.0f);
-    if (!shots_fire(w->shots, from, vec3_add(c->vel, vec3_scale(gun, tune.shot_speed)))) return;
-    w->fire_cooldown = tune.shot_cooldown;
-    emit(w, EVT_SHOT_FIRED, 0);
-}
 
 /* What this tick's shots hit: the ground (cleaning the blight there) or a
  * tree (burning it, if it is blighted; a healthy tree just stops it). */
-/* Shots that pass an enemy this tick bring it down (before they move on). */
-static void shoot_enemies(World *w, float dt)
-{
-    for (int s = 0; s < SHOT_MAX; s++) {
-        Shot *shot = &w->shots[s];
-        if (!shot->active) continue;
-        const int hit = enemies_hit_by(&w->enemies, shot->pos, vec3_add(shot->pos, vec3_scale(shot->vel, dt)));
-        if (hit < 0) continue;
-        Enemy *n = &w->enemies.items[hit];
-        shot->active = false;
-        n->active = false;
-        particles3_explosion(&w->effects3, n->pos, n->kind == ENEMY_SEEDER ? FX_SPORE : FX_FLAME, tune.fx_explosion_size, tune.fx_explosion_sparks);
-        add_score(w, n->kind == ENEMY_SEEDER ? tune.score_seeder : tune.score_hunter);
-        emit(w, EVT_ENEMY_DOWN, (int)n->kind);
-    }
-}
-
-static void update_shots(World *w, float dt)
-{
-    shoot_enemies(w, dt);
-    ShotHit hits[SHOT_HITS_MAX];
-    const int n = shots_step(w->shots, &w->land, &w->trees, dt, hits);
-    for (int k = 0; k < n; k++) {
-        const ShotHit *h = &hits[k];
-        if (h->kind == SHOT_HIT_GROUND) {
-            const int cleaned = blight_clean(&w->blight, h->at.x, h->at.z, tune.shot_clean_radius);
-            if (cleaned > 0) {
-                particles3_motes(&w->effects3, h->at, FX_SPORE, tune.fx_mote_size, SDL_min(cleaned, tune.fx_motes_max));
-                emit(w, EVT_BLIGHT_CLEARED, cleaned);
-                add_score(w, tune.score_blight_tile * cleaned);
-            }
-        } else if (h->tree >= 0 && w->trees.items[h->tree].blighted) {
-            Tree *t = &w->trees.items[h->tree];
-            t->active = false;
-            particles3_explosion(&w->effects3, vec3_add(t->base, vec3(0.0f, tune.fx_explosion_size, 0.0f)), FX_FLAME, tune.fx_explosion_size * 0.6f, tune.fx_explosion_sparks / 2);
-            blight_clean(&w->blight, t->base.x, t->base.z, 0);
-            emit(w, EVT_TREE_BURNED, 0);
-            add_score(w, tune.score_tree_burned);
-        }
-    }
-}
 
 /* One tick of the craft: flown while alive, and after a crash, the next
  * one on the pad (or game over on the last life). */
@@ -389,7 +336,7 @@ static void update_craft(World *w, const Input *in, float dt)
         if (w->dead_time < tune.craft_respawn_time) return;
         if (w->lives <= 0) {
             set_phase(w, PHASE_GAME_OVER);
-            emit(w, EVT_GAME_OVER, 0);
+            world_emit(w, EVT_GAME_OVER, 0);
             return;
         }
         spawn_craft(w);
@@ -421,10 +368,10 @@ static void update_craft(World *w, const Input *in, float dt)
     case FLIGHT_LANDED: {
         const float tile = tune.land_tile_size;
         const int pad = land_pad_at(&w->land, (int)SDL_floorf(w->craft.pos.x / tile), (int)SDL_floorf(w->craft.pos.z / tile));
-        emit(w, EVT_LANDED, pad < 0 ? 0 : pad == 0 ? 1 : 2);
+        world_emit(w, EVT_LANDED, pad < 0 ? 0 : pad == 0 ? 1 : 2);
         break;
     }
-    case FLIGHT_FUEL_OUT: emit(w, EVT_FUEL_OUT, 0); break;
+    case FLIGHT_FUEL_OUT: world_emit(w, EVT_FUEL_OUT, 0); break;
     case FLIGHT_TOOK_OFF:
     case FLIGHT_FLYING:   break;
     }
@@ -455,16 +402,16 @@ static void update_enemies(World *w, float dt)
         e->hunter_timer -= dt;
         if (e->hunter_timer <= 0.0f && w->alive) {
             e->hunter_timer = tune.hunter_spawn_time;
-            if (enemies_spawn_hunter(e, &w->land, &w->rng, w->craft.pos)) emit(w, EVT_HUNTER_IN, 0);
+            if (enemies_spawn_hunter(e, &w->land, &w->rng, w->craft.pos)) world_emit(w, EVT_HUNTER_IN, 0);
         }
     }
     EnemyReport report;
     enemies_step(e, &w->land, &w->blight, &w->rng, w->craft.pos, w->alive, dt, &report);
     if (report.seeded > 0) {
         particles3_motes(&w->effects3, report.seeded_at, FX_SPORE, tune.fx_mote_size, 6);
-        emit(w, EVT_BLIGHT_SEEDED, report.seeded);
+        world_emit(w, EVT_BLIGHT_SEEDED, report.seeded);
     }
-    if (report.fired > 0) emit(w, EVT_BOLT_FIRED, report.fired);
+    if (report.fired > 0) world_emit(w, EVT_BOLT_FIRED, report.fired);
     if (report.craft_hit && w->alive && !w->cheat_immortal) crash(w);
 }
 
@@ -474,15 +421,15 @@ static void update_blight(World *w, float dt)
 {
     const float chance = tune.blight_spread_chance * tune.realm_blight_speed[realm_of_sector(w->wave)] * (1.0f + tune.blight_spread_gain * wave_pressure(w->wave, w->difficulty));
     const int trees = blight_update(&w->blight, &w->trees, &w->rng, chance, dt);
-    if (trees > 0) emit(w, EVT_TREE_BLIGHTED, trees);
+    if (trees > 0) world_emit(w, EVT_TREE_BLIGHTED, trees);
     if (w->blight.grid.count == 0 && trees_blighted(&w->trees) == 0 && enemies_alive(&w->enemies, ENEMY_SEEDER) == 0) {
         enemies_end_attack(&w->enemies);
-        emit(w, EVT_WAVE_CLEARED, 0);
-        add_score(w, tune.wave_clear_bonus * w->wave);
+        world_emit(w, EVT_WAVE_CLEARED, 0);
+        world_add_score(w, tune.wave_clear_bonus * w->wave);
         set_phase(w, PHASE_WAVE_CLEAR);
     } else if (blight_share(&w->blight) >= tune.blight_lose_share) {
         set_phase(w, PHASE_GAME_OVER);
-        emit(w, EVT_GAME_OVER, 1);   /* value 1: the land was lost (0: the last craft) */
+        world_emit(w, EVT_GAME_OVER, 1);   /* value 1: the land was lost (0: the last craft) */
     }
 }
 
@@ -499,16 +446,20 @@ void world_update(World *w, const Input *in, float dt)
     case PHASE_WAVE_INTRO:
         world_look(w, in, dt);
         update_craft(w, in, dt);
-        fire(w, in, dt);
-        update_shots(w, dt);
+        weapons_choose(w, in);
+        weapons_fire(w, in, dt);
+        weapons_update_shots(w, dt);
+        weapons_update_pickups(w, dt);
         update_camera(w, dt);
         if (w->phase_time >= world_intro_time(w)) set_phase(w, PHASE_PLAYING);
         break;
     case PHASE_PLAYING:
         world_look(w, in, dt);
         update_craft(w, in, dt);
-        fire(w, in, dt);
-        update_shots(w, dt);
+        weapons_choose(w, in);
+        weapons_fire(w, in, dt);
+        weapons_update_shots(w, dt);
+        weapons_update_pickups(w, dt);
         update_camera(w, dt);
         if (w->phase == PHASE_PLAYING) update_enemies(w, dt);
         if (w->phase == PHASE_PLAYING) update_blight(w, dt);
@@ -516,8 +467,10 @@ void world_update(World *w, const Input *in, float dt)
     case PHASE_WAVE_CLEAR:
         world_look(w, in, dt);
         update_craft(w, in, dt);
-        fire(w, in, dt);
-        update_shots(w, dt);
+        weapons_choose(w, in);
+        weapons_fire(w, in, dt);
+        weapons_update_shots(w, dt);
+        weapons_update_pickups(w, dt);
         update_camera(w, dt);
         if (w->phase_time >= tune.wave_clear_time) start_wave(w, w->wave + 1);
         break;

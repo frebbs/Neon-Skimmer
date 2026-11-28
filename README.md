@@ -35,6 +35,13 @@ colours, trees, wind and blight. After FROST the first world comes round again, 
 | ![CRAGS](docs/media/world-10.jpg) | ![FROST](docs/media/world-13.jpg) | ![Generated pictures](docs/media/pictures-still.jpg) |
 | **CRAGS** | **FROST** | **GRAPHICS: SPRITES** (generated pictures) |
 
+## The craft and its five weapons
+A delta-winged skimmer of the game's own design, its engine pods glowing with the thrust, carries five weapons on a rack:
+the **PULSE** (never runs out), the **SCATTER** (a spread of pellets), the **LANCE** (a straight beam that strikes at
+once), the **MORTAR** (a shell that bursts and cleans a wide circle) and the **SEEKER** (missiles that find the locked
+target). Ammo and upgrades come in crates: from downed seeders and hunters, and over the outposts each sector. Fly over a
+crate to collect it.
+
 ## Enemies and the target lock
 The blight has craft of its own. **Seeders** drift low over the land planting new blight, and every one must be
 brought down before a sector ends. **Hunters** come in from the second sector on, fire a burst of slow glowing bolts,
@@ -79,6 +86,7 @@ and laid on the projected land. One setting switches between them, frame for fra
 | Fly forward / back / left / right | W / S / A / D | left stick |
 | Climb / descend | Space / Shift (or C) | A or LT (as far as it is pulled) / LB |
 | Height hold on / off | E | Y |
+| Choose a weapon | 1 to 5, the mouse wheel, Tab / R or the right button (next), ` (previous) | RB (next) |
 | Pause | Esc | Start |
 
 Every key, pad button and mouse button can be changed on the controls screen (Settings), where the actions are listed in

@@ -20,6 +20,8 @@ example games still passing.
   (`game/settings.def`, `GAME_APPLY_SETTINGS`), analog triggers (`input_amount`), `render3d/particle3d.h`.
 
 ## Next candidates (game code now, generic in idea)
+- **A weapon rack** (`game/arsenal.c`): weapons with ammo, levels, a cooldown each, choosing the next ready one, an
+  empty weapon giving way to the default. Generic in shape; its five weapons are the game's.
 - **Target lock and a ballistic firing solution** (`game/lock.c`): the target nearest an aim line within a cone and a
   range, a lock that builds over time, and the direction to fire a falling projectile that carries the shooter's
   velocity so that it meets a moving target. Any game with lobbed or falling shots could use it; it needs only its
@@ -52,3 +54,5 @@ example games still passing.
 | A renderer that only collects vertices, for headless drawing tests | testing `mesh3_draw` | the engine's `tests/test_render3d.c` fills a `Renderer` by hand, which depends on the struct's insides |
 | 3D projection and depth-sorted drawing | the whole game | done: engine 0.8, `render3d/` |
 | A campaign: missions, story between them, progress across sessions | DESIGN.md, later | not started |
+| The mouse wheel: a bindable input (notches up and down, per tick) | choosing weapons | an SDL event watch turns notches into F13 / F14 presses (`game/wheel.c`, TD-011) |
+| A Mesh3 drawn with a full orientation (its own right, up and forward axes), not only a yaw | the leaning craft | the craft's points are turned into the world each frame and drawn unturned (`game/craft_shape.c`) |

@@ -7,14 +7,19 @@
 #include <SDL3/SDL.h>
 #include "core/tuning.h"
 
-bool shots_fire(Shot shots[SHOT_MAX], Vec3 pos, Vec3 vel)
+bool shots_fire_weapon(Shot shots[SHOT_MAX], Vec3 pos, Vec3 vel, WeaponId weapon, float life, int target)
 {
     for (int i = 0; i < SHOT_MAX; i++) {
         if (shots[i].active) continue;
-        shots[i] = (Shot){ .pos = pos, .prev_pos = pos, .vel = vel, .life = tune.shot_life, .active = true };
+        shots[i] = (Shot){ .pos = pos, .prev_pos = pos, .vel = vel, .life = life, .weapon = weapon, .target = target, .active = true };
         return true;
     }
     return false;
+}
+
+bool shots_fire(Shot shots[SHOT_MAX], Vec3 pos, Vec3 vel)
+{
+    return shots_fire_weapon(shots, pos, vel, WEAPON_PULSE, tune.shot_life, -1);
 }
 
 bool shots_predict(Vec3 pos, Vec3 vel, const Land *land, Vec3 *impact)
@@ -56,7 +61,7 @@ int shots_step(Shot shots[SHOT_MAX], const Land *land, const Trees *trees, float
         Shot *s = &shots[i];
         if (!s->active) continue;
         s->prev_pos = s->pos;
-        s->vel.y -= tune.shot_gravity * dt;
+        if (s->weapon != WEAPON_SEEKER) s->vel.y -= tune.shot_gravity * dt;   /* a seeker flies under power */
         s->pos = vec3_add(s->pos, vec3_scale(s->vel, dt));
         wrap(&s->pos.x, &s->prev_pos.x, size);
         wrap(&s->pos.z, &s->prev_pos.z, size);
@@ -64,10 +69,10 @@ int shots_step(Shot shots[SHOT_MAX], const Land *land, const Trees *trees, float
         const int tree = trees_hit(trees, s->pos);
         const float ground = land_height_at(land, s->pos.x, s->pos.z);
         if (tree >= 0) {
-            hits[count++] = (ShotHit){ .kind = SHOT_HIT_TREE, .at = s->pos, .tree = tree };
+            hits[count++] = (ShotHit){ .kind = SHOT_HIT_TREE, .at = s->pos, .tree = tree, .weapon = s->weapon };
             s->active = false;
         } else if (s->pos.y <= ground) {
-            hits[count++] = (ShotHit){ .kind = SHOT_HIT_GROUND, .at = vec3(s->pos.x, ground, s->pos.z), .tree = -1 };
+            hits[count++] = (ShotHit){ .kind = SHOT_HIT_GROUND, .at = vec3(s->pos.x, ground, s->pos.z), .tree = -1, .weapon = s->weapon };
             s->active = false;
         } else if (s->life <= 0.0f) {
             s->active = false;

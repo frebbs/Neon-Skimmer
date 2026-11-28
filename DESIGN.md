@@ -126,6 +126,34 @@ The blight has craft of its own (`game/enemies.h`), vector shapes like everythin
   once (`realm_hunters`: two in CRAGS and FROST).
 - One shot brings either down (`seeder_hit_radius`, `hunter_hit_radius`), for points and an explosion.
 
+## The craft and its arsenal (decided 2026-11-28)
+**The craft** is the game's own design (`game/craft_shape.c`): a delta-winged skimmer with a pointed fuselage, a raised
+glass canopy, swept wings with turned-down tips, an engine pod under each wing whose exhaust glows and flames with
+the thrust, a tail fin and twin gun barrels under the nose (lit in the colour of the weapon in hand). The wingtip
+lights blink in turn; the guns flash when they fire. It leans with the craft: its points are turned by the craft's own
+axes each frame. Its shadow is its outline, fading as it settles.
+
+**Five weapons** (`game/arsenal.h`), on a rack at the bottom right of the HUD (slots placed by the engine's
+`ui/inventory.h`): each shows its sign, its number key, its rounds and its level as pips.
+
+| | Does | Each level |
+|---|---|---|
+| PULSE | the standard shot; never runs out | faster; at 3, two at once |
+| SCATTER | a spread of pellets: a patch of blight at a time | two more pellets |
+| LANCE | a straight beam that strikes at once: the answer to a hunter | a wider spot cleaned where it strikes |
+| MORTAR | a heavy shell that bursts: a wide circle cleaned, blighted trees and enemies near it caught | a tile wider |
+| SEEKER | missiles that turn after the locked target | one more in a salvo |
+
+A trigger pull spends one round (not the PULSE's); an empty weapon gives way to the PULSE. Choosing: the number keys,
+NEXT / PREVIOUS (Tab or R or the right button / `), pad RB, and the mouse wheel. **Crates** float over the land: a
+downed seeder often leaves ammo, a downed hunter an upgrade (or a double load of ammo for a weapon at the top), and every
+outpost holds a supply crate each sector. A crate is collected by flying over it, up to `pickup_reach_above` high, so
+the craft need not skim the trees. Every number is a column of the weapon_* rows.
+
+**The mouse wheel** is the game's own for now (`game/wheel.c`): the engine's input has none, so an SDL event watch
+turns each notch into a press of F13 or F14, the keys of two hidden actions. It moves to the engine later
+(ENGINE_CANDIDATES.md).
+
 ## Target lock (decided 2026-11-28)
 Shots fall, and the aim box shows only where they land, so hitting a flying enemy by eye is hard. The guns help,
 by as much as the difficulty and the **TARGET LOCK** setting allow (`game/lock.h`):

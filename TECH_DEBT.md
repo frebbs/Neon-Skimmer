@@ -15,11 +15,11 @@ Engine 0.11's game settings: PILOTING, MOUSE SPEED and INVERT AIM on the setting
 Engine 0.11's `render3d/particle3d.h`: exhaust, explosions and spores in the world (2026-11-28). The wreck's sparks
 (`draw_wreck`) are still drawn from the crash time beside the new explosion.
 
-## TD-005: craft, achievements and words left over from the starter
-`game/ship.c` still describes the starter's three ships, and the Heavy ship is unlocked by a combo event that this game no
-longer emits. The three craft will be redone as heavier, balanced and lighter handling (DESIGN.md). The achievements now
-speak of sectors and worlds; their filters still count sectors as the engine's "waves" (min_wave), so the world ones
-(GREEN AGAIN, WORLD TOUR, FULL CIRCLE) assume three sectors a world.
+## TD-005: the three craft share one shape
+The launch screen still offers the starter's three craft (the Arrow, the Dart, the Wedge) with their speed and shot
+numbers; all three now fly the new skimmer shape (`game/craft_shape.c`), in their own colour and size. Each should get
+its own shape and handling (heavier, balanced, lighter: DESIGN.md), and the Wedge's unlock (the top combo) an event
+this game has.
 
 ## TD-006: the scene is sorted by each thing's middle
 The painter's list sorts tiles, trees and the craft by the depth of one point each, with a small bias for things that
@@ -47,3 +47,13 @@ every world: the worlds were made for the vector look.
 ## TD-010: the game's test file is near its size limit
 `tests/test_neon_skimmer.c` is about 1170 lines (the limit is 1200). The next tests go in a second file (enemies and
 the lock first).
+
+## TD-011: the mouse wheel goes round the engine
+`game/wheel.c` installs an SDL event watch that turns each notch of the wheel into a press of F13 or F14 (two hidden
+actions), because the engine's Input has no wheel. It works, but a keyboard with real F13 / F14 keys would also change
+weapons, and the wheel cannot be rebound. The fix is the wheel in the engine's input (ENGINE_CANDIDATES.md).
+
+## TD-012: the shapes' sizes and the rack are not yet tuned by eye
+The craft's size, the crates', the rack's slots and the weapons' numbers are first guesses, checked by screenshots
+and a 4-minute bot probe (it lives, collects crates and upgrades, and uses the scatter, lance and mortar; it seldom
+uses seekers).
