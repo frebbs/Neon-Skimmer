@@ -58,7 +58,11 @@ int enemies_spawn_seeders(Enemies *e, const Land *land, Rng *rng, int count)
     const float tile = tune.land_tile_size;
     int placed = 0;
     for (int t = 0; t < TRIES * count && placed < count; t++) {
-        const int i = rng_range(rng, 0, LAND_CELLS), j = rng_range(rng, 0, LAND_CELLS);
+        /* Tried in the square of tune.seeder_spawn_reach round home (a ring once the
+         * nearest are left out): on a big land they start where they are found early. */
+        const int reach = SDL_min(tune.seeder_spawn_reach, (int)LAND_CELLS / 2 - 1);
+        const int i = land_wrap(land->pad_i + rng_range(rng, -reach, reach + 1));
+        const int j = land_wrap(land->pad_j + rng_range(rng, -reach, reach + 1));
         const int d = SDL_max(SDL_abs(land_delta(land->pad_i, i)), SDL_abs(land_delta(land->pad_j, j)));
         if (d < tune.blight_source_distance || land_tile_is_sea(land, i, j) || land_pad_at(land, i, j) >= 0) continue;
         const float x = ((float)i + 0.5f) * tile, z = ((float)j + 0.5f) * tile;

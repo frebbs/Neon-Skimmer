@@ -23,7 +23,7 @@ typedef enum PickupKind {
     PICKUP_UPGRADE,
 } PickupKind;
 
-enum { PICKUP_MAX = 24 };
+enum { PICKUP_MAX = 32 };   /* a supply crate over each of up to 15 outposts, and the drops */
 
 typedef struct Pickup {
     Vec3       pos, prev_pos;

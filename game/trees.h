@@ -22,7 +22,9 @@
 #include "game/land.h"
 #include "render3d/math3d.h"
 
-enum { TREE_MAX = 1536 };
+/* Enough for the most wooded world (REEF) on a 256 x 256 land: about 4500
+ * trees there; 28 bytes each, so about 170 KB, in the World. */
+enum { TREE_MAX = 6144 };
 
 typedef enum TreeKind {
     TREE_SPIRE,    /* tall and pointed: two stacked tiers */

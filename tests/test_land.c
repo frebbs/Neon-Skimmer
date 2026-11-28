@@ -16,7 +16,7 @@
 
 static void test_land(void)
 {
-    static Land a, b, c;   /* 64 KB each: static, not on the stack */
+    static Land a, b, c;   /* 256 KB each: static, not on the stack */
     land_generate(&a, 77, 0);
     land_generate(&b, 77, 0);
     land_generate(&c, 78, 0);

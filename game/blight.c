@@ -7,6 +7,11 @@
 #include <SDL3/SDL.h>
 #include "core/tuning.h"
 
+/* One spreading cell per land tile: the engine's grid must hold the whole
+ * land (256 x 256 needs engine 0.14.1). Checked when compiling, so an older
+ * engine stops the build here rather than clamping the grid. */
+_Static_assert((int)LAND_CELLS <= (int)SPREAD_MAX_W && (int)LAND_CELLS <= (int)SPREAD_MAX_H, "the blight's grid is smaller than the land");
+
 /* The tile under a world point, wrapped into the grid. */
 static int tile_of(float v)
 {

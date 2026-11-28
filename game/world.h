@@ -25,7 +25,8 @@
  * Ownership: the World holds no pointers it owns. Everything is embedded
  * (fixed-size arrays instead of malloc), so a World can be copied, reset
  * with world_start, or thrown away without any clean-up. It is big (the
- * land alone is 64 KB), so it lives in static memory, never on the stack.
+ * land alone is 256 KB, the whole World over 700 KB), so it lives in static
+ * memory, never on the stack.
  * ============================================================================= */
 #pragma once
 

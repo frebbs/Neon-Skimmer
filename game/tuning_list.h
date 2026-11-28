@@ -146,7 +146,7 @@ TFA(land_height_max, 5, 0.0f, 20000.0f,
     "height of the highest peak above 0, units", "verdant dunes reef crags frost")
 TFA(land_sea_level, 5, 0.0f, 1.0f,
     "the sea: land below this share of land_height_max is flat sea, 0..1", "verdant dunes reef crags frost")
-TIA(land_base_period, 5, 1, 128,
+TIA(land_base_period, 5, 1, 256,
     "tiles between the coarsest noise points (the size of the hills); rounded down to a power of two", "verdant dunes reef crags frost")
 TI(land_octaves, 1, 8,
    "how many layers of noise, from hills down to roughness")
@@ -161,9 +161,9 @@ TI(land_pad_ramp, 0, 16,
 TF(land_pad_height, 0.0f, 5000.0f,
    "how high the pad sits above the sea, units")
 
-TIA(land_outposts, 5, 0, 7,
+TIA(land_outposts, 5, 0, 15,
     "how many outpost pads besides the home pad (safe places to land and refuel)", "verdant dunes reef crags frost")
-TI(land_outpost_spacing, 4, 64,
+TI(land_outpost_spacing, 4, 128,
    "tiles (each way) at least between two pads")
 
 TSECTION("The view: camera and landscape drawing")
@@ -215,7 +215,7 @@ TI(blight_sources_per_wave, 0, 16,
    "more sources each wave after the first")
 TI(blight_sources_max, 1, 64,
    "the most sources a wave starts with")
-TI(blight_source_distance, 0, 64,
+TI(blight_source_distance, 0, 128,
    "tiles (each way) at least between the home pad and a source")
 TI(blight_pad_margin, 0, 8,
    "tiles round every pad that the blight never takes")
@@ -259,7 +259,7 @@ TFA(tree_hit_radius, 6, 0.0f, 1000.0f,
     "how wide a tree is solid (to each side of its trunk) at scale 1, units", "spire orb cactus palm needle crystal")
 TFA(tree_density, 5, 0.0f, 1.0f,
     "in the heart of a forest, the chance that a tile holds a tree", "verdant dunes reef crags frost")
-TI(tree_forest_period, 1, 128,
+TI(tree_forest_period, 1, 256,
    "tiles between the noise points that place the forests (their size)")
 TF(tree_forest_edge, 0.0f, 1.0f,
    "forest noise below this is open ground, 0..1 (higher: fewer, smaller forests)")
@@ -310,6 +310,7 @@ TF(seeder_speed, 0.0f, 2000.0f, "how fast a seeder drifts, units per second")
 TF(seeder_height, 0.0f, 2000.0f, "how high a seeder floats over the ground, units")
 TF(seeder_wander, 0.0f, 20.0f, "how much a seeder's heading wanders, radians per second at most")
 TF(seeder_seed_time, 0.1f, 60.0f, "seconds between a seeder's plantings of new blight")
+TI(seeder_spawn_reach, 1, 128, "tiles (each way) at most between the home pad and where a seeder starts")
 TF(seeder_hit_radius, 1.0f, 1000.0f, "how near a shot must pass a seeder to bring it down, units")
 TF(seeder_size, 1.0f, 1000.0f, "drawn size of a seeder, units")
 TI(hunter_first_sector, 1, 99, "the first sector hunters come in")
