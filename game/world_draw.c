@@ -26,6 +26,7 @@
 #include "game/craft_shape.h"
 #include "game/weapons.h"
 #include "game/arsenal_draw.h"
+#include "game/structures_draw.h"
 #include "render/font.h"
 #include "render/neon.h"
 
@@ -40,7 +41,8 @@ static const Color BLIGHT_COLOR = { 1.0f, 0.2f, 0.35f, 1.0f };
 static const Color LOCK_COLOR   = { 1.0f, 0.25f, 0.2f, 1.0f };
 
 /* What each item of the far-to-near list is (render3d/painter3d.h, in the engine). */
-enum { DRAW_TILE, DRAW_TREE, DRAW_SHADOW, DRAW_CRAFT, DRAW_SHOT, DRAW_AIM, DRAW_FX, DRAW_ENEMY, DRAW_BOLT, DRAW_PICKUP, DRAW_BEAM };
+enum { DRAW_TILE, DRAW_TREE, DRAW_SHADOW, DRAW_CRAFT, DRAW_SHOT, DRAW_AIM, DRAW_FX, DRAW_ENEMY, DRAW_BOLT, DRAW_PICKUP, DRAW_BEAM,
+       DRAW_STRUCTURE, DRAW_SHELL };
 
 /* The list of this frame's things to draw: big, so in static memory. Only
  * drawing touches it, and only inside world_draw. */
@@ -394,6 +396,7 @@ static void draw_map(const World *w, Renderer *r)
         snprintf(text, sizeof text, "SEEDERS %d", seeders);
         font_draw_text(r, text, vec2(right, top + tune.hud_map_size + size * 3.4f), size, FONT_ALIGN_RIGHT, enemy_map_color(ENEMY_SEEDER));
     }
+    structures_draw_hud(w, r, right, top + tune.hud_map_size + size * 5.2f, size);   /* SITES, GROWTHS */
 }
 
 /* The big words in the middle: the world and sector, SECTOR CLEAR, GAME OVER. */
@@ -422,6 +425,8 @@ static void draw_messages(const World *w, Renderer *r)
         font_draw_text(r, "GAME OVER", vec2(cx, cy - big * 0.5f), big, FONT_ALIGN_CENTER, TITLE_COLOR);
         if (blight_share(&w->blight) >= tune.blight_lose_share) {
             font_draw_text(r, "THE BLIGHT HAS TAKEN THE LAND", vec2(cx, cy + big * 0.35f), big * 0.35f, FONT_ALIGN_CENTER, BLIGHT_COLOR);
+        } else if (w->structures.sites_placed > 0 && structures_alive(&w->structures, STRUCTURE_SITE) == 0 && tune.site_all_lost_ends != 0) {
+            font_draw_text(r, "EVERY SITE IS LOST", vec2(cx, cy + big * 0.35f), big * 0.35f, FONT_ALIGN_CENTER, BLIGHT_COLOR);
         }
         if (w->phase_time >= tune.game_over_input_delay) {
             font_draw_text(r, "FIRE: PLAY AGAIN   ESC: TITLE", vec2(cx, cy + big * 0.9f), big * 0.35f, FONT_ALIGN_CENTER, HUD_DIM);
@@ -449,6 +454,7 @@ void world_draw(const World *w, Renderer *r, const Art *art, Uint64 ui_tick, flo
     queue_trees(w, &view);
     queue_shots(w, &view);
     queue_enemies(w, &view, alpha);
+    structures_queue(w, &painter, &view, DRAW_STRUCTURE, DRAW_SHELL);
     arsenal_queue_pickups(w, &painter, &view, DRAW_PICKUP, alpha);
     arsenal_queue_beam(w, &painter, &view, DRAW_BEAM);
     if (w->alive) {
@@ -485,11 +491,14 @@ void world_draw(const World *w, Renderer *r, const Art *art, Uint64 ui_tick, flo
         case DRAW_ENEMY:  draw_enemy(w, r, &view, (int)item->index, alpha); break;
         case DRAW_BOLT:   draw_bolt(w, r, &view, (int)item->index, alpha); break;
         case DRAW_BEAM:   arsenal_draw_beam_piece(w, r, &view, (int)item->index); break;
+        case DRAW_STRUCTURE: structures_draw_one(w, r, &view, (int)item->index); break;
+        case DRAW_SHELL:  structures_draw_shell(w, r, &view, (int)item->index, alpha); break;
         case DRAW_FX:     particle3_draw(&w->effects3, (int)item->index, r, &view, alpha, land_fog); break;
         default: break;
         }
     }
     draw_lock(w, r, &view);
+    structures_draw_bars(w, r, &view);
     renderer_set_atlas(r, NULL, 0.0f, 0.0f);   /* the HUD and the effects as usual */
     particles_draw(&w->particles, r, alpha, art_dot(art));
 

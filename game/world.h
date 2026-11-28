@@ -54,6 +54,7 @@
 #include "render3d/particle3d.h"
 #include "game/ship.h"
 #include "game/shots.h"
+#include "game/structures.h"
 #include "game/trees.h"
 
 /* kit: the screens ask for PHASE_PLAYING (play time counts) and
@@ -124,6 +125,7 @@ typedef struct World {
     Trees      trees;
     Blight     blight;
     Enemies    enemies;
+    Structures structures;      /* growths, sites and flak on the ground (game/structures.h, game/ground.h) */
     Lock       lock;            /* the target, its lock and the lead sight (game/lock.h) */
     LockMode   lock_mode;       /* the TARGET LOCK setting (the demo: AUTO) */
     Arsenal    arsenal;         /* the five weapons, their ammo and levels (game/arsenal.h) */

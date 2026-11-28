@@ -36,6 +36,12 @@ static const HowtoPage PAGES[] = {
         { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.72f, 0.2f, 1.0f }, false, "TARGET LOCK", "KEEP AN ENEMY IN THE BRACKETS UNTIL LOCK. THEN FIRE" },
         { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 0.3f, 0.9f, 1.0f, 1.0f }, false, "LEAD SIGHT", "PUT THE CROSS IN THE RING. SETTINGS: TARGET LOCK" },
     } },
+    { "ON THE GROUND", "WHAT THE BLIGHT RAISES AND WHAT YOU DEFEND", { 0.3f, 0.95f, 0.85f, 1.0f }, 4, {
+        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.15f, 0.45f, 1.0f }, false, "GROWTHS", "SPIRES OF THICK BLIGHT. THEY LAUNCH SEEDERS. BURN THEM" },
+        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 0.3f, 0.95f, 0.85f, 1.0f }, false, "SITES", "DEFEND THEM. LOSE THEM ALL AND THE GAME ENDS" },
+        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.42f, 0.12f, 1.0f }, false, "FLAK", "TURRETS FIRE AT A LOW CRAFT. FLY HIGH OR SHOOT" },
+        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.45f, 0.15f, 1.0f }, false, "A FEW HITS", "PUT THE BOX ON THEIR FOOT. THE MORTAR HITS HARDEST" },
+    } },
     { "LANDING", "COME DOWN SLOW AND LEVEL", { 1.0f, 0.72f, 0.2f, 1.0f }, 4, {
         { ART_SHIP_A, { 1.0f, 1.0f, 1.0f, 1.0f }, { 0.3f, 0.9f, 1.0f, 1.0f }, false, "YOUR SHADOW", "IT SHOWS WHERE THE GROUND IS UNDER YOU" },
         { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.3f, 0.25f, 1.0f }, false, "SINK AND DRIFT", "RED MEANS TOO FAST TO LAND. THE SEA IS NEVER SAFE" },

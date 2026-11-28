@@ -9,6 +9,10 @@
  *   NEON_ARSENAL=1        every weapon at its top level with a full load of
  *                         ammo: footage of all five (tools/capture_media.sh).
  *                         The run then never counts.
+ *   NEON_GROUND=1         a grown growth, a flak turret and a site ahead of
+ *                         the home pad, on thick blight (the site beside
+ *                         it): footage of the things on the ground. The
+ *                         run then never counts.
  *   NEON_CRASH=1          the craft starts high over its pad, falling fast:
  *                         it crashes as the sector begins, for looking at the
  *                         wreck (the explosion). The run then never counts.
@@ -19,6 +23,19 @@
 #include <SDL3/SDL.h>
 #include "core/tuning.h"
 
+/* NEON_GROUND: blight thick round tile (i, j) and a structure of 'kind' on it. */
+static void ground_scene(World *w, StructureKind kind, int i, int j)
+{
+    if (kind != STRUCTURE_SITE) {
+        for (int dj = -2; dj <= 2; dj++) {
+            for (int di = -2; di <= 2; di++) spread_take(&w->blight.grid, land_wrap(i + di), land_wrap(j + dj));
+        }
+    }
+    const int n = structures_spawn(&w->structures, &w->land, kind, i, j);
+    if (n >= 0) w->structures.items[n].grown = 1.0f;
+    if (n >= 0 && kind == STRUCTURE_SITE) w->structures.sites_placed++;
+}
+
 void skimmer_dev_scene(World *w, int stage)
 {
     if (stage == 1 && SDL_getenv("NEON_ARSENAL") != NULL) {
@@ -26,6 +43,13 @@ void skimmer_dev_scene(World *w, int stage)
             w->arsenal.level[k] = WEAPON_LEVEL_MAX;
             w->arsenal.ammo[k] = arsenal_capacity(&w->arsenal, (WeaponId)k);
         }
+        w->cheated = true;
+    }
+    if (stage == 1 && SDL_getenv("NEON_GROUND") != NULL) {
+        const int i = w->land.pad_i, j = w->land.pad_j + tune.land_pad_radius + tune.blight_pad_margin + 3;
+        ground_scene(w, STRUCTURE_GROWTH, i - 2, j);
+        ground_scene(w, STRUCTURE_FLAK, i + 4, j + 3);
+        ground_scene(w, STRUCTURE_SITE, i - 7, j - 1);
         w->cheated = true;
     }
     if (stage == 1 && SDL_getenv("NEON_CRASH") != NULL) {

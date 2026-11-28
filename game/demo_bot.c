@@ -26,8 +26,10 @@
  * will clean counts for nothing, so it never sends a second shot after the
  * first. The pulse does most of the cleaning, and fires at any blight under
  * the aim on the way; the mortar's wide burst waits for a thick patch.
+ * Growths and flak turrets on the ground are goals too, shot at their foot.
  * Whatever it does, a hunter's bolt that would pass close within the next
- * second makes it slide sideways out of the bolt's line first.
+ * second, or a flak shell that would burst near it, makes it slide out of
+ * the way first.
  * It reads the World only.
  * ============================================================================= */
 
@@ -70,6 +72,9 @@ static const float BOT_TREE_WORTH = 4.0f;    /* a blighted tree's worth over its
 static const int   BOT_CLUSTER    = 1;       /* a tile's worth counts the blight this many tiles round it (what a shot cleans) */
 static const float BOT_NEAR       = 0.5f;    /* tiles added to every goal's distance (worth / (near + distance)) */
 static const float BOT_KEEP       = 1.0f;    /* a goal straight ahead is worth up to this much more again */
+static const float BOT_GROWTH_WORTH = 24.0f; /* a growth's worth, in blighted tiles (it launches seeders) */
+static const float BOT_FLAK_WORTH = 16.0f;   /* a flak turret's worth, in blighted tiles */
+static const float BOT_FLAK_MISS  = 1.8f;    /* a shell bursting nearer than this many burst radii is dodged */
 static const int   BOT_THICK      = 10;      /* blighted tiles under the mortar's burst that make a patch worth a round */
 static const float BOT_EDGE       = 1.0f;    /* a blighted tile with clean ground all round is worth this much more (it spreads) */
 
@@ -80,10 +85,11 @@ typedef enum Job {
     JOB_SEEDER,
     JOB_BLIGHT,   /* a blighted tile or tree */
     JOB_THICK,    /* a patch of blight thick enough for the mortar's burst */
+    JOB_STRUCTURE, /* a growth or a flak turret: shot at its foot until it is down */
 } Job;
 
 /* A goal: where it is (the copy nearest the craft), and what it is worth. */
-typedef enum GoalKind { GOAL_TILE, GOAL_TREE, GOAL_SEEDER } GoalKind;
+typedef enum GoalKind { GOAL_TILE, GOAL_TREE, GOAL_SEEDER, GOAL_STRUCTURE } GoalKind;
 typedef struct Goal {
     Vec2     at;
     float    score;
@@ -267,7 +273,33 @@ static bool best_goal(const World *w, const Pending *pend, Goal *best)
         const Vec3 p = enemies_near_copy(n->pos, c);
         consider(w, vec2(p.x + n->vel.x * BOT_LEAD, p.z + n->vel.z * BOT_LEAD), BOT_SEEDER_WORTH, GOAL_SEEDER, best);
     }
+    for (int n = 0; n < STRUCTURE_MAX; n++) {   /* growths and turrets: shot at their foot, like blight */
+        const Structure *st = &w->structures.items[n];
+        if (!st->active || st->kind == STRUCTURE_SITE) continue;
+        const Vec3 p = enemies_near_copy(st->base, c);
+        consider(w, vec2(p.x, p.z), st->kind == STRUCTURE_GROWTH ? BOT_GROWTH_WORTH : BOT_FLAK_WORTH, GOAL_STRUCTURE, best);
+    }
     return best->score > 0.0f;
+}
+
+/* The way to slide (length 1, level) away from where a flak shell will
+ * burst, if that is within BOT_FLAK_MISS burst radii of where the craft
+ * will then be (both flying on as they are); false if none would. */
+static bool shell_dodge(const World *w, Vec2 *slide)
+{
+    const Craft *c = &w->craft;
+    for (int k = 0; k < FLAK_SHELL_MAX; k++) {
+        const FlakShell *sh = &w->structures.shells[k];
+        if (!sh->active) continue;
+        const Vec3 burst = vec3_add(enemies_near_copy(sh->pos, c->pos), vec3_scale(sh->vel, sh->fuse));
+        const Vec3 miss = vec3_sub(vec3_add(c->pos, vec3_scale(c->vel, sh->fuse)), burst);   /* the craft then, from the burst */
+        if (vec3_length(miss) > BOT_FLAK_MISS * tune.flak_burst_radius) continue;
+        const float flat = SDL_sqrtf(miss.x * miss.x + miss.z * miss.z);
+        *slide = flat > 1.0f ? vec2(miss.x / flat, miss.z / flat) : vec2(sh->vel.z, -sh->vel.x);
+        *slide = vec2_scale(*slide, 1.0f / SDL_max(vec2_length(*slide), 1.0e-3f));
+        return true;
+    }
+    return false;
 }
 
 /* The way to slide (length 1, level) out of the line of the soonest bolt
@@ -301,7 +333,7 @@ static bool bolt_dodge(const World *w, Vec2 *slide)
         soonest = when;
         found = true;
     }
-    return found;
+    return found || shell_dodge(w, slide);
 }
 
 /* The world point of the middle of the nearest landing pad. */
@@ -404,6 +436,7 @@ static WeaponId weapon_for(const World *w, Job job)
         if (arsenal_ready(a, WEAPON_SEEKER) && w->lock.target >= 0) return WEAPON_SEEKER;
         return arsenal_ready(a, WEAPON_SCATTER) ? WEAPON_SCATTER : WEAPON_PULSE;
     case JOB_THICK:
+    case JOB_STRUCTURE:   /* a burst takes mortar_structure_damage hits off it */
         return arsenal_ready(a, WEAPON_MORTAR) ? WEAPON_MORTAR : WEAPON_PULSE;
     case JOB_TRAVEL:
     case JOB_BLIGHT:
@@ -508,6 +541,7 @@ static Plan plan_for(const World *w, const Pending *pend, Input *in, float t, bo
         p.aim = true;
         p.tree = goal.kind == GOAL_TREE;
         p.job = goal.kind == GOAL_SEEDER ? JOB_SEEDER
+              : goal.kind == GOAL_STRUCTURE ? JOB_STRUCTURE
               : blight_near(w, pend, goal.at.x, goal.at.y, clean_radius(w, WEAPON_MORTAR)) >= BOT_THICK ? JOB_THICK : JOB_BLIGHT;
     }
     return p;
