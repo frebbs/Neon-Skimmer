@@ -69,16 +69,19 @@ float land_fog(float depth)
     return 1.0f - clampf(t, 0.0f, 1.0f);
 }
 
-/* The texture coordinates of tile (i, j)'s corners in a cell whose picture
- * spans 'span' x 'span' tiles, at (si, sj) within that span: [0] (i, j),
+/* Every world's land cell must be in the atlas (game/art_atlas.h). */
+_Static_assert((int)ATLAS_LANDS == (int)REALM_COUNT, "one atlas land cell per world");
+
+/* The texture coordinates of tile (i, j)'s corners in a picture whose top
+ * left corner is 'o' and whose side is 'size' (texture coordinates), and
+ * which spans 'span' x 'span' tiles, at (si, sj) within that span: [0] (i, j),
  * [1] (i+1, j), [2] (i, j+1), [3] (i+1, j+1). The world's north (+j) is the
- * picture's up (smaller v). A small inset keeps neighbouring cells out at
- * small mip levels. */
-static void tile_uv(AtlasCell cell, int span, int si, int sj, Vec2 uv[4])
+ * picture's up (smaller v). A small inset (the same few pixels for every
+ * picture) keeps neighbouring pictures out at small mip levels. */
+static void tile_uv(Vec2 o, float size, int span, int si, int sj, Vec2 uv[4])
 {
-    const Vec2 o = atlas_cell_origin(cell);
-    const float inset = ATLAS_CELL_UV * 0.006f, s = (ATLAS_CELL_UV - 2.0f * inset) / (float)span;
-    const float u0 = o.x + inset + (float)si * s, v1 = o.y + ATLAS_CELL_UV - inset - (float)sj * s;
+    const float inset = ATLAS_CELL_UV * 0.006f, s = (size - 2.0f * inset) / (float)span;
+    const float u0 = o.x + inset + (float)si * s, v1 = o.y + size - inset - (float)sj * s;
     uv[0] = vec2(u0, v1);
     uv[1] = vec2(u0 + s, v1);
     uv[2] = vec2(u0, v1 - s);
@@ -101,12 +104,16 @@ static void draw_tile(Renderer *r, const Land *land, const Spread *blight, const
     if (lit <= 0.0f) return;
 
     Color line, fill;
-    /* With the atlas: the tile's picture, and which part of it (see tile_uv). */
-    AtlasCell cell = ATLAS_LAND_LOW;
+    /* With the atlas: the tile's picture (a whole cell, or a quarter of the
+     * world's land cell: 'band'), and which part of it (see tile_uv). */
+    AtlasCell cell = ATLAS_LAND_CELL[0];   /* used only when 'whole_cell' */
+    AtlasBand band = ATLAS_BAND_LOW;
+    bool whole_cell = false;
     int span = ATLAS_TEXTURE_TILES, si = land_wrap(i) % ATLAS_TEXTURE_TILES, sj = land_wrap(j) % ATLAS_TEXTURE_TILES;
     const int pad = land_pad_at(land, i, j);
     if (pad >= 0) {
         cell = ATLAS_PAD;
+        whole_cell = true;
         span = tune.land_pad_radius * 2;
         si = land_delta(land->pads_i[pad] - tune.land_pad_radius, i);
         sj = land_delta(land->pads_j[pad] - tune.land_pad_radius, j);
@@ -122,18 +129,19 @@ static void draw_tile(Renderer *r, const Land *land, const Spread *blight, const
         line = color_scale(BLIGHT_LINE, beat * (1.0f + fresh));
         fill = color_scale(BLIGHT_FILL, 0.6f + 0.6f * slope_light(h00, h10, h01, h11));
         cell = ATLAS_BLIGHT;
+        whole_cell = true;
     } else if (land_tile_is_sea(land, i, j)) {
         /* Waves of light roll across the sea: a slow sine over the tiles. */
         const float wave = 0.55f + 0.45f * SDL_sinf(time * tune.sea_shimmer_speed + (float)i * 0.7f + (float)j * 0.45f);
         line = color_scale(realm_look((RealmId)land->realm)->sea_line, wave * tune.sea_line_brightness);
         fill = realm_look((RealmId)land->realm)->sea_fill;
-        cell = ATLAS_SEA;
+        band = ATLAS_BAND_SEA;
     } else {
         const float h = (h00 + h10 + h01 + h11) * 0.25f;
         line = height_color(land, h);
         fill = color_scale(line, tune.land_fill_brightness * (0.25f + 0.75f * slope_light(h00, h10, h01, h11)));
         const float t = (h - land->sea_level) / SDL_max(1.0f, land->height_max - land->sea_level);
-        cell = t < 0.3f ? ATLAS_LAND_LOW : t < 0.62f ? ATLAS_LAND_MID : ATLAS_LAND_HIGH;
+        band = t < 0.3f ? ATLAS_BAND_LOW : t < 0.62f ? ATLAS_BAND_MID : ATLAS_BAND_HIGH;
     }
     fill = color_scale(fill, lit);
     fill.a = 1.0f;   /* fills are opaque: they hide what is behind them */
@@ -142,7 +150,8 @@ static void draw_tile(Renderer *r, const Land *land, const Spread *blight, const
     if (atlas != NULL) {
         /* The picture, lit by the slope and faded by the fog; the blight throbs with its outline. */
         Vec2 uv[4];
-        tile_uv(cell, span, si, sj, uv);
+        if (whole_cell) tile_uv(atlas_cell_origin(cell), ATLAS_CELL_UV, span, si, sj, uv);
+        else tile_uv(atlas_land_origin(land->realm, band), ATLAS_QUARTER_UV, span, si, sj, uv);
         float k = tune.land_texture_brightness * lit * (0.35f + 0.65f * slope_light(h00, h10, h01, h11));
         if (cell == ATLAS_BLIGHT) k *= 0.8f + 0.25f * SDL_sinf(time * 3.0f + (float)(i * 3 + j * 5) * 0.4f);
         const Color tint = { k, k, k, 1.0f };
