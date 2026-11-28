@@ -12,4 +12,5 @@
  * table of names (used by data/achievements.txt).
  * ============================================================================= */
 
-GAME_EVENT(POD_SHOT, "pod_shot")   /* a pod was shot; value = the combo it was shot at (1 = none) */
+GAME_EVENT(LANDED,   "landed")     /* the craft touched down gently; value = 1 on the home pad, 0 elsewhere */
+GAME_EVENT(FUEL_OUT, "fuel_out")   /* the tank just ran dry */

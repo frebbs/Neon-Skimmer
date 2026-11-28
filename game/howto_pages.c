@@ -1,26 +1,27 @@
 /* =============================================================================
  * game/howto_pages.c: the words of HOW TO PLAY for the game
  *
- * The screen itself is the kit's (states/howto.c); the pages are the game's.
+ * The screen itself is the engine's (states/howto.c); the pages are the game's.
  * The words may only use the characters the vector font has (A-Z 0-9 - + .
  * : ! < > / % and space: no commas, brackets or apostrophes); a test checks
- * that.
+ * that. For the flight prototype the pages say what there is so far.
  * ============================================================================= */
 
 #include "states/howto.h"
 
 /* 'static const': one table, built into the program, never changed. */
 static const HowtoPage PAGES[] = {
-    { "CONTROLS", "KEYS AND WHAT THEY DO", { 0.3f, 0.9f, 1.0f, 1.0f }, 4, {
-        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "ARROWS OR WASD", "MOVE THE SHIP" },
-        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "HOLD CTRL", "FIRE" },
+    { "FLYING", "THE MOUSE FLIES THE CRAFT", { 0.3f, 0.9f, 1.0f, 1.0f }, 4, {
+        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "MOVE THE MOUSE", "THE CRAFT LEANS THAT WAY: FURTHER FROM THE MIDDLE LEANS MORE" },
+        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "LEFT BUTTON", "FULL THRUST ALONG THE LEAN. MIDDLE BUTTON: GENTLE THRUST" },
+        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "PAD OR KEYS", "STICK OR ARROWS LEAN. A OR SPACE: THRUST. SHIFT: GENTLE" },
         { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "ESC", "PAUSE" },
-        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "SETTINGS", "CONTROLS CHANGES THE KEYS. A GAMEPAD WORKS TOO" },
     } },
-    { "THE GAME", "WHAT IS ON THE SCREEN", { 1.0f, 0.35f, 0.85f, 1.0f }, 3, {
-        { ART_SHIP_A, { 1.0f, 1.0f, 1.0f, 1.0f }, { 0.3f, 0.9f, 1.0f, 1.0f }, false, "YOUR SHIP", "IT FLIES IN THE BAND AT THE BOTTOM AND FIRES UP" },
-        { ART_POD, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.35f, 0.85f, 1.0f }, false, "POD", "ONE SHOT DESTROYS IT. DO NOT LET IT TOUCH YOU" },
-        { ART_POD, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "COMBO", "SHOOT PODS QUICKLY ONE AFTER ANOTHER TO SCORE MORE" },
+    { "LANDING", "COME DOWN SLOW AND LEVEL", { 1.0f, 0.35f, 0.85f, 1.0f }, 4, {
+        { ART_SHIP_A, { 1.0f, 1.0f, 1.0f, 1.0f }, { 0.3f, 0.9f, 1.0f, 1.0f }, false, "YOUR SHADOW", "IT SHOWS WHERE THE GROUND IS UNDER YOU" },
+        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.3f, 0.25f, 1.0f }, false, "SINK AND DRIFT", "RED MEANS TOO FAST TO LAND. THE SEA IS NEVER SAFE" },
+        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.72f, 0.2f, 1.0f }, false, "HOME PAD", "LAND ON THE AMBER SQUARE TO REFUEL" },
+        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 0.12f, 0.3f, 1.0f, 1.0f }, false, "THE WORLD", "FLY OFF ONE EDGE AND COME BACK ON THE OTHER" },
     } },
 };
 

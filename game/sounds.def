@@ -8,4 +8,5 @@
  * with no row is silent. An X-macro list, like game/events.def.
  * ============================================================================= */
 
-GAME_EVENT_SOUND(POD_SHOT, POP, 0.9f)
+GAME_EVENT_SOUND(LANDED,   PICKUP_DROP, 0.8f)
+GAME_EVENT_SOUND(FUEL_OUT, DENIED,      0.9f)
