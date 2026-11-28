@@ -26,7 +26,7 @@
 /* Runs the intro out, so the game is in PHASE_PLAYING. */
 static void to_playing(World *w, Input *in)
 {
-    run_ticks(w, in, (int)(tune.wave_intro_time * (float)GAME_TICK_RATE) + 2);
+    run_ticks(w, in, (int)(world_intro_time(w) * (float)GAME_TICK_RATE) + 2);
 }
 
 /* ---- game/land.h: the landscape ----------------------------------------- */
@@ -67,9 +67,9 @@ static void test_land(void)
     const float seam_in = land_height_at(&a, size - 0.01f, 9.0f * tile), seam_out = land_height_at(&a, 0.0f, 9.0f * tile);
     CHECK(SDL_fabsf(seam_in - seam_out) < 1.0f);
 
-    /* The home pad is flat, at its height above the sea. */
-    const float pad = a.sea_level + tune.land_pad_height;
-    bool flat = true;
+    /* The home pad is flat, at least its height above the sea (higher where the ground is). */
+    const float pad = land_corner(&a, a.pad_i, a.pad_j);
+    bool flat = pad >= a.sea_level + tune.land_pad_height;
     for (int d = -tune.land_pad_radius; d <= tune.land_pad_radius; d++) {
         flat = flat && land_corner(&a, a.pad_i + d, a.pad_j) == pad && land_corner(&a, a.pad_i, a.pad_j - d) == pad;
     }
@@ -412,7 +412,7 @@ static void test_blight(void)
     CHECK(ok);
     /* It waits through the intro, then spreads. */
     const int start = b->grid.count;
-    run_ticks(&w, &in, (int)(tune.wave_intro_time * (float)GAME_TICK_RATE) - 2);
+    run_ticks(&w, &in, (int)(world_intro_time(&w) * (float)GAME_TICK_RATE) - 2);
     CHECK(b->grid.count == start);
     run_ticks(&w, &in, GAME_TICK_RATE * 20);
     CHECK(b->grid.count > start && blight_share(b) > 0.0f);

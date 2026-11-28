@@ -87,6 +87,12 @@ static void enter_sector(World *w, int sector)
     spawn_craft(w);
 }
 
+float world_intro_time(const World *w)
+{
+    /* A new world's first sector: longer, to read its name and line. */
+    return realm_sector_in(w->wave) == 1 ? tune.realm_intro_time : tune.wave_intro_time;
+}
+
 /* A wave, in the engine's word: here a SECTOR (game/realms.h). */
 static void start_wave(World *w, int wave)
 {
@@ -435,7 +441,7 @@ void world_update(World *w, const Input *in, float dt)
         fire(w, in, dt);
         update_shots(w, dt);
         update_camera(w, dt);
-        if (w->phase_time >= tune.wave_intro_time) set_phase(w, PHASE_PLAYING);
+        if (w->phase_time >= world_intro_time(w)) set_phase(w, PHASE_PLAYING);
         break;
     case PHASE_PLAYING:
         world_look(w, in, dt);
@@ -472,10 +478,12 @@ void world_update(World *w, const Input *in, float dt)
 
 void world_view(const World *w, Vec3 craft, float yaw, View3 *view)
 {
-    (void)w;   /* the camera depends on nothing else yet */
     const Vec3 back = vec3(-SDL_sinf(yaw) * tune.view_eye_back, tune.view_eye_height, -SDL_cosf(yaw) * tune.view_eye_back);
+    Vec3 eye = vec3_add(craft, back);
+    /* Never inside a hill: over high ground behind the craft the camera rises above it. */
+    eye.y = SDL_max(eye.y, land_height_at(&w->land, eye.x, eye.z) + tune.view_eye_clearance);
     const float deg = SDL_PI_F / 180.0f;
-    view3_init(view, vec3_add(craft, back), yaw, tune.view_pitch_degrees * deg, tune.view_fov_degrees * deg,
+    view3_init(view, eye, yaw, tune.view_pitch_degrees * deg, tune.view_fov_degrees * deg,
                vec2((float)GAME_WIDTH, (float)GAME_HEIGHT),
                vec2((float)GAME_WIDTH * 0.5f, (float)GAME_HEIGHT * tune.view_centre_y), tune.view_near);
 }

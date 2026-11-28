@@ -168,6 +168,9 @@ void skimmer_dev_scene(World *w, int stage);
  * game. The piloting option is kept for "play again"; the demo keeps its own. */
 void skimmer_apply_settings(World *w, const int *values);
 
+/* Seconds the current sector's intro lasts (a new world's is longer). */
+float world_intro_time(const World *w);
+
 /* How many blight sources wave 'wave' starts with. */
 int world_blight_sources(int wave);
 

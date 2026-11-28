@@ -118,6 +118,8 @@ TF(vector_line_width, 0.5f, 20.0f,
 TSECTION("The worlds (game/realms.def): one column each")
 TI(realm_sectors, 1, 20,
    "sectors in each world before the next world")
+TF(realm_intro_time, 0.0f, 10.0f,
+   "seconds of a new world's name and its line before its first sector starts (later sectors: wave_intro_time)")
 TFA(realm_wind, 5, 0.0f, 2000.0f,
     "the wind's push on a flying craft, units per second per second (its direction changes each sector)", "verdant dunes reef crags frost")
 TFA(realm_blight_speed, 5, 0.0f, 10.0f,
@@ -161,6 +163,8 @@ TF(view_eye_back, 0.0f, 10000.0f,
    "how far behind (south of) the craft the camera is, units")
 TF(view_eye_height, -5000.0f, 10000.0f,
    "how far above the craft the camera is, units")
+TF(view_eye_clearance, 0.0f, 5000.0f,
+   "the camera stays at least this high over the ground under it (it rises over hills behind the craft), units")
 TF(view_pitch_degrees, -89.0f, 89.0f,
    "how far the camera looks down from level, degrees")
 TF(view_fov_degrees, 10.0f, 170.0f,

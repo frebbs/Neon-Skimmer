@@ -158,7 +158,9 @@ void land_generate(Land *land, Uint64 seed, int realm)
     land->pad_count = 1;
     land->pads_i[0] = land->pad_i;
     land->pads_j[0] = land->pad_j;
-    flatten(land, land->pad_i, land->pad_j, tune.land_pad_radius, land->sea_level + tune.land_pad_height);
+    /* At the ground's height there, if that is higher: no pad in a pit. */
+    flatten(land, land->pad_i, land->pad_j, tune.land_pad_radius,
+            SDL_max(land->height[land->pad_j][land->pad_i], land->sea_level + tune.land_pad_height));
     place_outposts(land, seed);
 }
 
