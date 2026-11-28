@@ -23,8 +23,10 @@
 #define GAME_DEV_SCENE    skimmer_dev_scene     /* Debug builds: NEON_BLIGHT_STEPS (game/dev.c) */
 #define GAME_WORD_WAVE    "SECTOR"               /* the engine's screens: one stage of the game (game/realms.h) */
 #define GAME_WORD_WAVES   "SECTORS"
+const char *skimmer_ship_achievement(int ship);   /* game/ship.c */
+#define GAME_SHIP_ACHIEVEMENT skimmer_ship_achievement  /* the Hauler opens with the achievement HUNTER ACE */
 #define GAME_SHIP_STATS   skimmer_ship_stats     /* the launch screen's short line about a craft (game/ship.c) */
-#define GAME_APPLY_SETTINGS skimmer_settings_hook  /* the game's own settings (game/settings.def) reach the World; the first call adds the mouse wheel (game/wheel.c) */
+#define GAME_APPLY_SETTINGS skimmer_apply_settings  /* the game's own settings (game/settings.def) reach the World (game/world.c) */
 /* Each weapon's own firing sound (game/craft_shape.c). */
 bool skimmer_sound_for_event(const GameEvent *e, SfxId *id, float *volume);
 #define GAME_SOUND_FOR_EVENT skimmer_sound_for_event

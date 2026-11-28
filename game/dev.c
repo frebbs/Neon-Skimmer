@@ -9,6 +9,9 @@
  *   NEON_ARSENAL=1        every weapon at its top level with a full load of
  *                         ammo: footage of all five (tools/capture_media.sh).
  *                         The run then never counts.
+ *   NEON_CRASH=1          the craft starts high over its pad, falling fast:
+ *                         it crashes as the sector begins, for looking at the
+ *                         wreck (the explosion). The run then never counts.
  * ============================================================================= */
 
 #include "game/world.h"
@@ -21,8 +24,14 @@ void skimmer_dev_scene(World *w, int stage)
     if (stage == 1 && SDL_getenv("NEON_ARSENAL") != NULL) {
         for (int k = 0; k < WEAPON_COUNT; k++) {
             w->arsenal.level[k] = WEAPON_LEVEL_MAX;
-            w->arsenal.ammo[k] = tune.weapon_ammo_max[k];
+            w->arsenal.ammo[k] = arsenal_capacity(&w->arsenal, (WeaponId)k);
         }
+        w->cheated = true;
+    }
+    if (stage == 1 && SDL_getenv("NEON_CRASH") != NULL) {
+        w->craft.landed = false;
+        w->craft.pos.y = w->craft.prev_pos.y = w->craft.pos.y + 300.0f;
+        w->craft.vel = vec3(0.0f, -900.0f, 0.0f);   /* far past any landing speed */
         w->cheated = true;
     }
     const char *steps = SDL_getenv("NEON_BLIGHT_STEPS");   /* borrowed: owned by the environment */

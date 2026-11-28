@@ -259,9 +259,9 @@ void weapons_choose(World *w, const Input *in)
     for (int k = 0; k < WEAPON_COUNT; k++) {
         if (input_pressed(in, KEYS[k])) arsenal_select(&w->arsenal, (WeaponId)k);
     }
-    if (input_pressed(in, ACTION_NEXT_WEAPON) || input_pressed(in, ACTION_WHEEL_NEXT)) arsenal_cycle(&w->arsenal, +1);
-    if (input_pressed(in, ACTION_PREV_WEAPON) || input_pressed(in, ACTION_WHEEL_PREV)) arsenal_cycle(&w->arsenal, -1);
-    if (w->arsenal.selected != before) world_emit(w, EVT_WEAPON_SWITCH, (int)w->arsenal.selected);
+    if (input_pressed(in, ACTION_NEXT_WEAPON)) arsenal_cycle(&w->arsenal, +1);   /* (the wheel, a notch down, too: game/actions.def) */
+    if (input_pressed(in, ACTION_PREV_WEAPON)) arsenal_cycle(&w->arsenal, -1);
+    if (w->arsenal.selected != (int)before) world_emit(w, EVT_WEAPON_SWITCH, w->arsenal.selected);
 }
 
 /* ---- crates ------------------------------------------------------------------- */

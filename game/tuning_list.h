@@ -62,12 +62,18 @@ TF(player_tilt_angle, 0.0f, 1.5f,
    "how far it leans at full sideways speed, radians")
 
 TSECTION("The three craft (one column per craft)")
-TFA(ship_speed, 3, 0.1f, 4.0f, "x the ship's speed, per craft", "arrow dart wedge")
-TFA(ship_shot_speed, 3, 0.1f, 4.0f, "x the shot's speed, per craft (below 1: each shot is in flight longer, so it fires less often)", "arrow dart wedge")
-TIA(ship_extra_shots, 3, 0, 8, "extra shots that may be in flight at once, per craft", "arrow dart wedge")
-TFA(ship_hit_radius, 3, 0.1f, 4.0f, "x how near an enemy must come to destroy the ship, per craft (its size)", "arrow dart wedge")
-TFA(ship_draw_scale, 3, 0.1f, 4.0f, "x the drawn size, per craft", "arrow dart wedge")
-TI(ship_unlock_wave, 1, 999, "the sector whose start unlocks the Dart (its unlock text in game/ship.c names it too: the first of the DUNES)")
+TFA(craft_thrust, 3, 0.1f, 4.0f, "x the engine's thrust, per craft", "skimmer kestrel hauler")
+TFA(craft_fuel, 3, 0.1f, 4.0f, "x the tank (flight_fuel_max), per craft", "skimmer kestrel hauler")
+TFA(craft_drag, 3, 0.1f, 4.0f, "x the air's drag (the pilot_drag row), per craft: below 1 it drifts further", "skimmer kestrel hauler")
+TFA(craft_lean, 3, 0.1f, 4.0f, "x how quickly the lean follows the pilot (the pilot_attitude_ease row), per craft", "skimmer kestrel hauler")
+TFA(craft_landing, 3, 0.1f, 4.0f, "x the landing limits (sink, drift, lean), per craft: above 1 more forgiving", "skimmer kestrel hauler")
+TFA(craft_rack, 3, 0.1f, 4.0f, "x the most rounds each weapon holds (weapon_ammo_max), per craft", "skimmer kestrel hauler")
+TFA(craft_draw_scale, 3, 0.1f, 4.0f, "x the drawn size, per craft", "skimmer kestrel hauler")
+TIA(loadout_scatter, 3, 0, 999, "scatter rounds a new craft carries", "skimmer kestrel hauler")
+TIA(loadout_lance, 3, 0, 999, "lance rounds a new craft carries", "skimmer kestrel hauler")
+TIA(loadout_mortar, 3, 0, 999, "mortar rounds a new craft carries", "skimmer kestrel hauler")
+TIA(loadout_seeker, 3, 0, 999, "seeker rounds a new craft carries", "skimmer kestrel hauler")
+TI(ship_unlock_wave, 1, 999, "the sector whose start unlocks the Kestrel (its unlock text in game/ship.c names it too: the first of the DUNES)")
 
 TSECTION("HUD layout")
 TF(hud_large_scale, 0.0f, 5.0f,
@@ -94,6 +100,12 @@ TF(backdrop_mote_margin, 0.0f, 400.0f,
    "motes start and end this far outside the screen, units")
 TF(backdrop_field_strength, 0.0f, 1.0f,
    "the backdrop behind the play field, x the menus' (1 = the same)")
+TF(sky_brightness, 0.0f, 4.0f,
+   "the sky's tint at the horizon, x the world's sky colour (0: a black sky)")
+TF(sky_top, 0.0f, 1.0f,
+   "the sky's tint at the top of the screen, as a share of the horizon's")
+TF(sky_below, 0.0f, 3000.0f,
+   "how far under the horizon the sky's glow reaches (behind the farthest land), units")
 TF(firefly_size, 0.0f, 100.0f,
    "a backdrop firefly's glow size, units")
 TF(firefly_alpha, 0.0f, 3.0f,
@@ -241,8 +253,10 @@ TF(tree_picture_brightness, 0.0f, 4.0f,
 TSECTION("Trees")
 TF(tree_height, 1.0f, 5000.0f,
    "height of a tree of scale 1, units")
-TF(tree_hit_radius, 0.0f, 1000.0f,
-   "how wide a tree is solid (to each side of its trunk) at scale 1, units")
+TFA(tree_kind_height, 6, 0.1f, 5.0f,
+    "each kind's height, times tree_height", "spire orb cactus palm needle crystal")
+TFA(tree_hit_radius, 6, 0.0f, 1000.0f,
+    "how wide a tree is solid (to each side of its trunk) at scale 1, units", "spire orb cactus palm needle crystal")
 TFA(tree_density, 5, 0.0f, 1.0f,
     "in the heart of a forest, the chance that a tile holds a tree", "verdant dunes reef crags frost")
 TI(tree_forest_period, 1, 128,
@@ -253,8 +267,8 @@ TF(tree_max_slope, 0.0f, 10.0f,
    "no tree on a tile steeper than this (height change per unit across it)")
 TF(tree_line_brightness, 0.0f, 10.0f,
    "brightness of the trees (above 1 glows)")
-TF(tree_orb_share, 0.0f, 1.0f,
-   "the share of trees that are orbs rather than spires")
+TFA(tree_other_share, 5, 0.0f, 1.0f,
+    "the share of a world's trees of its other kind (orbs, dry spires, orbs, spires, frosted spires)", "verdant dunes reef crags frost")
 
 TSECTION("The map")
 TF(hud_map_size, 50.0f, 600.0f,
@@ -326,7 +340,6 @@ TIA(realm_hunters, 5, 0, 8, "the most hunters at once in this world (from hunter
 
 TSECTION("Weapons (game/arsenal.h): one column each")
 TFA(weapon_cooldown, 5, 0.01f, 10.0f, "seconds between trigger pulls at level 1", "pulse scatter lance mortar seeker")
-TIA(weapon_start_ammo, 5, 0, 999, "rounds a new craft carries (the pulse never runs out)", "pulse scatter lance mortar seeker")
 TIA(weapon_ammo_max, 5, 0, 999, "the most rounds carried", "pulse scatter lance mortar seeker")
 TIA(weapon_crate_ammo, 5, 0, 999, "rounds in an ammo crate", "pulse scatter lance mortar seeker")
 TF(weapon_level_rate, 0.1f, 1.0f, "x the time between trigger pulls for each level above the first")
@@ -360,6 +373,14 @@ TF(fx_explosion_size, 1.0f, 1000.0f,
    "an explosion's size (the craft, a burning tree: a little smaller), world units")
 TI(fx_explosion_sparks, 0, 200,
    "sparks thrown out by an explosion")
+TI(fx_crash_embers, 0, 100,
+   "glowing embers that drift up from the craft's wreck")
+TF(fx_crash_ember_size, 0.1f, 500.0f,
+   "a wreck's ember's radius, world units (they rise the faster, the bigger)")
+TI(fx_crash_smoke, 0, 40,
+   "puffs of dark smoke that linger over the craft's wreck")
+TF(fx_crash_smoke_life, 0.1f, 20.0f,
+   "how long the wreck's longest smoke lasts, seconds")
 TF(fx_exhaust_speed, 0.0f, 5000.0f,
    "how fast the exhaust leaves the engine, units per second")
 TF(fx_exhaust_size, 0.1f, 500.0f,

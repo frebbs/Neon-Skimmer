@@ -1,5 +1,5 @@
 /* =============================================================================
- * game/arsenal.c: the craft's five weapons (see arsenal.h)
+ * game/arsenal.c: the craft's five weapons on the engine's rack (see arsenal.h)
  * ============================================================================= */
 
 #include "game/arsenal.h"
@@ -8,6 +8,7 @@
 #include "core/tuning.h"
 
 _Static_assert(sizeof tune.weapon_cooldown / sizeof tune.weapon_cooldown[0] == WEAPON_COUNT, "one weapon_* column per weapon");
+_Static_assert((int)WEAPON_COUNT <= (int)RACK_MAX, "the five weapons fit the engine's rack");
 
 static const char *const NAMES[WEAPON_COUNT] = { "PULSE", "SCATTER", "LANCE", "MORTAR", "SEEKER" };
 
@@ -16,59 +17,28 @@ static bool valid(WeaponId w)
     return w >= 0 && w < WEAPON_COUNT;
 }
 
-void arsenal_init(Arsenal *a)
+void arsenal_init(Arsenal *a, ShipType ship)
 {
-    SDL_memset(a, 0, sizeof *a);
-    for (int w = 0; w < WEAPON_COUNT; w++) {
-        a->level[w] = 1;
-        a->ammo[w] = SDL_clamp(tune.weapon_start_ammo[w], 0, tune.weapon_ammo_max[w]);
-    }
-    a->selected = WEAPON_PULSE;
-}
-
-bool arsenal_ready(const Arsenal *a, WeaponId w)
-{
-    return valid(w) && (w == WEAPON_PULSE || a->ammo[w] > 0);
-}
-
-bool arsenal_select(Arsenal *a, WeaponId w)
-{
-    if (!arsenal_ready(a, w)) return false;
-    a->selected = w;
-    return true;
-}
-
-void arsenal_cycle(Arsenal *a, int step)
-{
-    for (int k = 1; k < WEAPON_COUNT; k++) {
-        const WeaponId w = (WeaponId)(((int)a->selected + step * k + WEAPON_COUNT * 4) % WEAPON_COUNT);
-        if (arsenal_select(a, w)) return;
+    rack_init(a, WEAPON_COUNT, WEAPON_LEVEL_MAX, WEAPON_PULSE);
+    a->unlimited[WEAPON_PULSE] = true;
+    const ShipDef *def = ship_def(ship);
+    for (int w = 1; w < WEAPON_COUNT; w++) {
+        a->capacity[w] = (int)((float)tune.weapon_ammo_max[w] * def->rack + 0.5f);   /* the craft's rack: more or less room */
+        rack_add(a, w, def->loadout[w]);
     }
 }
 
-int arsenal_add_ammo(Arsenal *a, WeaponId w, int rounds)
+int arsenal_capacity(const Arsenal *a, WeaponId w)
 {
-    if (!valid(w) || w == WEAPON_PULSE || rounds <= 0) return 0;
-    const int before = a->ammo[w];
-    a->ammo[w] = SDL_min(before + rounds, tune.weapon_ammo_max[w]);
-    return a->ammo[w] - before;
+    return valid(w) ? a->capacity[w] : 0;
 }
 
-bool arsenal_upgrade(Arsenal *a, WeaponId w)
-{
-    if (!valid(w) || a->level[w] >= WEAPON_LEVEL_MAX) return false;
-    a->level[w]++;
-    return true;
-}
-
-bool arsenal_spend(Arsenal *a)
-{
-    if (a->selected == WEAPON_PULSE) return false;
-    if (a->ammo[a->selected] > 0) a->ammo[a->selected]--;
-    if (a->ammo[a->selected] > 0) return false;
-    a->selected = WEAPON_PULSE;
-    return true;
-}
+bool arsenal_ready(const Arsenal *a, WeaponId w)    { return rack_ready(a, (int)w); }
+bool arsenal_select(Arsenal *a, WeaponId w)         { return rack_select(a, (int)w); }
+void arsenal_cycle(Arsenal *a, int step)            { rack_cycle(a, step); }
+int  arsenal_add_ammo(Arsenal *a, WeaponId w, int rounds) { return rack_add(a, (int)w, rounds); }
+bool arsenal_upgrade(Arsenal *a, WeaponId w)        { return rack_upgrade(a, (int)w); }
+bool arsenal_spend(Arsenal *a)                      { return rack_spend(a); }
 
 float arsenal_cooldown(const Arsenal *a, WeaponId w)
 {

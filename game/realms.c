@@ -27,26 +27,36 @@ static const char *const LINES[REALM_COUNT] = {
 };
 
 static const RealmLook LOOKS[REALM_COUNT] = {
-    /* Teal lowlands, violet hills, magenta peaks; a deep blue sea. */
+    /* Teal lowlands, violet hills, magenta peaks; a deep blue sea; lime
+     * spires and sea-green orbs; a night sky with a hint of teal. */
     [REALM_VERDANT] = { { 0.10f, 0.85f, 0.90f, 1.0f }, { 0.55f, 0.35f, 1.00f, 1.0f }, { 1.00f, 0.30f, 0.85f, 1.0f },
                         { 0.12f, 0.30f, 1.00f, 1.0f }, { 0.01f, 0.02f, 0.09f, 1.0f },
-                        { { 0.45f, 1.00f, 0.30f, 1.0f }, { 0.20f, 1.00f, 0.70f, 1.0f } } },
-    /* Amber sand, gold crests, white-hot ridges; the odd dry hollow. */
+                        { { 0.45f, 1.00f, 0.30f, 1.0f }, { 0.20f, 1.00f, 0.70f, 1.0f } },
+                        { 0.03f, 0.10f, 0.14f, 1.0f } },
+    /* Amber sand, gold crests, white-hot ridges; the odd dry hollow; green
+     * cacti and dry orange spires; a warm ember sky. */
     [REALM_DUNES]   = { { 0.95f, 0.45f, 0.10f, 1.0f }, { 1.00f, 0.70f, 0.20f, 1.0f }, { 1.00f, 0.95f, 0.70f, 1.0f },
                         { 0.60f, 0.35f, 0.15f, 1.0f }, { 0.06f, 0.03f, 0.01f, 1.0f },
-                        { { 0.65f, 0.90f, 0.25f, 1.0f }, { 1.00f, 0.55f, 0.35f, 1.0f } } },
-    /* Lime beaches, green islands; a bright cyan lagoon. */
+                        { { 0.65f, 0.90f, 0.25f, 1.0f }, { 1.00f, 0.55f, 0.35f, 1.0f } },
+                        { 0.18f, 0.07f, 0.02f, 1.0f } },
+    /* Lime beaches, green islands; a bright cyan lagoon; green palms and
+     * cyan orbs; a sea-green sky. */
     [REALM_REEF]    = { { 0.70f, 1.00f, 0.30f, 1.0f }, { 0.20f, 0.95f, 0.50f, 1.0f }, { 0.20f, 0.80f, 0.75f, 1.0f },
                         { 0.10f, 0.95f, 1.00f, 1.0f }, { 0.00f, 0.05f, 0.08f, 1.0f },
-                        { { 0.30f, 1.00f, 0.45f, 1.0f }, { 0.10f, 0.90f, 0.95f, 1.0f } } },
-    /* Deep violet valleys, blue rock, white snowy peaks. */
+                        { { 0.30f, 1.00f, 0.45f, 1.0f }, { 0.10f, 0.90f, 0.95f, 1.0f } },
+                        { 0.01f, 0.13f, 0.14f, 1.0f } },
+    /* Deep violet valleys, blue rock, white snowy peaks; pale lavender
+     * needles of rock and green spires; a violet sky. */
     [REALM_CRAGS]   = { { 0.45f, 0.20f, 0.95f, 1.0f }, { 0.35f, 0.55f, 1.00f, 1.0f }, { 0.95f, 0.95f, 1.00f, 1.0f },
                         { 0.30f, 0.20f, 0.80f, 1.0f }, { 0.02f, 0.01f, 0.06f, 1.0f },
-                        { { 0.30f, 0.90f, 0.60f, 1.0f }, { 0.65f, 0.50f, 1.00f, 1.0f } } },
-    /* Pale blue ice, white fields, a dark frozen sea; frosted trees. */
+                        { { 0.72f, 0.70f, 1.00f, 1.0f }, { 0.30f, 0.90f, 0.60f, 1.0f } },
+                        { 0.10f, 0.04f, 0.18f, 1.0f } },
+    /* Pale blue ice, white fields, a dark frozen sea; white ice crystals
+     * and frosted spires; a cold blue sky. */
     [REALM_FROST]   = { { 0.55f, 0.80f, 1.00f, 1.0f }, { 0.80f, 0.92f, 1.00f, 1.0f }, { 1.00f, 1.00f, 1.00f, 1.0f },
                         { 0.35f, 0.60f, 0.90f, 1.0f }, { 0.02f, 0.04f, 0.08f, 1.0f },
-                        { { 0.85f, 0.95f, 1.00f, 1.0f }, { 0.50f, 0.80f, 1.00f, 1.0f } } },
+                        { { 0.85f, 0.95f, 1.00f, 1.0f }, { 0.50f, 0.80f, 1.00f, 1.0f } },
+                        { 0.05f, 0.12f, 0.24f, 1.0f } },
 };
 
 static RealmId valid(RealmId r)

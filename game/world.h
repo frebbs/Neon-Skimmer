@@ -126,7 +126,7 @@ typedef struct World {
     Pickups    pickups;         /* the crates of ammo and upgrades (game/pickups.h) */
     Vec3       beam_from, beam_to;   /* the LANCE's last beam, shown for beam_time seconds */
     float      beam_time;
-    float      muzzle_flash;    /* seconds left of the guns' flash after a shot */         /* the seeders and hunters, and the hunters' bolts (game/enemies.h) */
+    float      muzzle_flash;    /* seconds left of the guns' flash after a shot */
 
     ParticleSystem particles;   /* effects only: never read by the rules */
     Particles3     effects3;    /* 3D effects (exhaust, explosions, spores): never read by the rules */
@@ -179,10 +179,6 @@ void skimmer_dev_scene(World *w, int stage);
  * calls this (GAME_APPLY_SETTINGS) after every change and every start of a
  * game. The piloting option is kept for "play again"; the demo keeps its own. */
 void skimmer_apply_settings(World *w, const int *values);
-
-/* The engine's GAME_APPLY_SETTINGS: installs the mouse wheel's watch the
- * first time (game/wheel.c), then skimmer_apply_settings. */
-void skimmer_settings_hook(World *w, const int *values);
 
 
 /* For the game's own files (game/weapons.c): an event out (to sounds,

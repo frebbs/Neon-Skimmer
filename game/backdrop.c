@@ -7,6 +7,8 @@
  *                most of the time, then a short bright flash.
  *   - SPORES:    fall in a few slow streams that sway across the screen,
  *                each spore swirling around its stream's centre line.
+ * And, behind the play field only, the SKY: a world's tint glowing at the
+ * horizon and fading up into the dark.
  * ============================================================================= */
 
 #include "game/backdrop.h"
@@ -122,6 +124,31 @@ static void draw_spores(Renderer *r, const Texture *dot, float t, float strength
             float lit  = 0.6f + 0.4f * swirl;   /* brighter on the "near" side of the swirl */
             renderer_sprite(r, dot, vec2(x, y), size, size, 0.0f, color_with_alpha(SPORE_COLOR, tune.spore_alpha * lit * strength));
         }
+    }
+}
+
+void backdrop_draw_sky(Renderer *r, float horizon_y, Color tint)
+{
+    const float k = tune.sky_brightness;
+    if (k <= 0.0f) return;
+    const Color glow = { tint.r * k, tint.g * k, tint.b * k, 1.0f };
+    const Color top  = color_scale(glow, tune.sky_top);
+    const Color none = { 0.0f, 0.0f, 0.0f, 0.0f };
+    const float w = (float)GAME_WIDTH;
+    /* Above the horizon: from the top's faint tint down to the full glow.
+     * (A horizon above the screen, when looking steeply down: only the glow
+     * under it shows, from the top.) The corners run top-left, top-right,
+     * bottom-right, bottom-left. */
+    const float h = SDL_min(horizon_y, (float)GAME_HEIGHT);
+    if (h > 0.0f) {
+        const Color sky[4] = { top, top, glow, glow };
+        renderer_rect_gradient(r, vec2(0.0f, 0.0f), vec2(w, h), sky);
+    }
+    /* Under it: the glow fading out, so the gap behind the farthest land is lit too. */
+    const float below = horizon_y + tune.sky_below;
+    if (below > 0.0f && tune.sky_below > 0.0f) {
+        const Color fade[4] = { glow, glow, none, none };
+        renderer_rect_gradient(r, vec2(0.0f, horizon_y), vec2(w, below), fade);
     }
 }
 

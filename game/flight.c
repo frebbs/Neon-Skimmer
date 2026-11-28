@@ -53,8 +53,18 @@ void flight_place(Craft *c, const Land *land, float x, float z)
     SDL_memset(c, 0, sizeof *c);
     c->pos = vec3(x, flight_rest_height(land_height_at(land, x, z)), z);
     c->prev_pos = c->pos;
-    c->fuel = tune.flight_fuel_max;
     c->landed = true;
+    flight_set_handling(c, (CraftHandling){ 1.0f, 1.0f, 1.0f, 1.0f, 1.0f });
+}
+
+void flight_set_handling(Craft *c, CraftHandling h)
+{
+    c->thrust_k = h.thrust;
+    c->fuel_max = tune.flight_fuel_max * h.fuel;
+    c->drag_k = h.drag;
+    c->lean_k = h.lean;
+    c->landing_k = h.landing;
+    c->fuel = c->fuel_max;
 }
 
 /* Keeps one coordinate inside 0 .. size by whole widths of the world,
@@ -82,9 +92,9 @@ static bool gentle_enough(const Craft *c, Piloting p, bool sea)
 {
     const float across = SDL_sqrtf(c->vel.x * c->vel.x + c->vel.z * c->vel.z);
     return !sea
-        && -c->vel.y <= tune.pilot_land_max_sink[p]
-        && across <= tune.pilot_land_max_slide[p]
-        && flight_tilt_degrees(c->attitude) <= tune.pilot_land_max_tilt[p];
+        && -c->vel.y <= tune.pilot_land_max_sink[p] * c->landing_k
+        && across <= tune.pilot_land_max_slide[p] * c->landing_k
+        && flight_tilt_degrees(c->attitude) <= tune.pilot_land_max_tilt[p] * c->landing_k;
 }
 
 FlightOutcome flight_step(Craft *c, const Land *land, const FlightInput *in, Piloting piloting, bool immortal, float dt)
@@ -98,7 +108,7 @@ FlightOutcome flight_step(Craft *c, const Land *land, const FlightInput *in, Pil
     Vec2 want = in->attitude;
     const float len = vec2_length(want);
     if (len > 1.0f) want = vec2_scale(want, 1.0f / len);
-    const float ease = tune.pilot_attitude_ease[p];
+    const float ease = tune.pilot_attitude_ease[p] * c->lean_k;
     c->attitude = ease <= 0.0f ? want : vec2_add(c->attitude, vec2_scale(vec2_sub(want, c->attitude), SDL_min(1.0f, ease * dt)));
 
     /* 2. Fuel. */
@@ -108,11 +118,11 @@ FlightOutcome flight_step(Craft *c, const Land *land, const FlightInput *in, Pil
     if (had_fuel && c->fuel <= 0.0f) outcome = FLIGHT_FUEL_OUT;
 
     const Vec3 axis = flight_axis(c->attitude);
-    const float push = c->throttle * tune.flight_thrust;
+    const float push = c->throttle * tune.flight_thrust * c->thrust_k;
 
     /* 3. On the ground: refuel on the pad; lift off only if the thrust beats gravity. */
     if (c->landed) {
-        if (c->on_pad) c->fuel = SDL_min(tune.flight_fuel_max, c->fuel + tune.flight_refuel_rate * dt);
+        if (c->on_pad) c->fuel = SDL_min(c->fuel_max, c->fuel + tune.flight_refuel_rate * dt);
         if (push * axis.y <= tune.flight_gravity) {
             c->vel = vec3(0.0f, 0.0f, 0.0f);
             return outcome;
@@ -126,7 +136,7 @@ FlightOutcome flight_step(Craft *c, const Land *land, const FlightInput *in, Pil
     c->vel.x += axis.x * push * dt;
     c->vel.y += (axis.y * push - tune.flight_gravity) * dt;
     c->vel.z += axis.z * push * dt;
-    const float keep = SDL_max(0.0f, 1.0f - tune.pilot_drag[p] * dt);
+    const float keep = SDL_max(0.0f, 1.0f - tune.pilot_drag[p] * c->drag_k * dt);
     c->vel = vec3(c->vel.x * keep, c->vel.y * keep, c->vel.z * keep);
     c->pos.x += c->vel.x * dt;
     c->pos.y += c->vel.y * dt;

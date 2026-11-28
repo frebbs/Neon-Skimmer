@@ -13,12 +13,16 @@
  *            One more in each salvo each level.
  * Every weapon but the PULSE uses one round per trigger pull; ammo and
  * upgrades come in crates (game/pickups.h). An empty weapon gives way to
- * the PULSE. Pure data and rules: the World owns the Arsenal; every number
- * is a column of the weapon_* tuning rows.
+ * the PULSE. The bookkeeping is the engine's rack (Neon Kit 0.14,
+ * systems/rack.h, grown here): this file says what the five are and fills
+ * the rack from the craft's loadout. Every number is a column of the
+ * weapon_* tuning rows.
  * ============================================================================= */
 #pragma once
 
 #include <stdbool.h>
+#include "game/ship.h"   /* ShipType: each craft its own loadout */
+#include "systems/rack.h"
 
 typedef enum WeaponId {
     WEAPON_PULSE,
@@ -31,14 +35,15 @@ typedef enum WeaponId {
 
 enum { WEAPON_LEVEL_MAX = 3 };
 
-typedef struct Arsenal {
-    int      ammo[WEAPON_COUNT];    /* rounds left (the PULSE's is not used) */
-    int      level[WEAPON_COUNT];   /* 1 .. WEAPON_LEVEL_MAX */
-    WeaponId selected;
-} Arsenal;
+/* The engine's rack: ammo[], capacity[], level[] and selected, by WeaponId. */
+typedef Rack Arsenal;
 
-/* A new craft's rack: every weapon at level 1, the starting ammo, the PULSE in hand. */
-void arsenal_init(Arsenal *a);
+/* A new craft's rack: every weapon at level 1, the craft's own loadout
+ * (game/ship.h), the PULSE in hand. Its rack holds what the craft allows. */
+void arsenal_init(Arsenal *a, ShipType ship);
+
+/* The most rounds of 'w' the rack holds. */
+int arsenal_capacity(const Arsenal *a, WeaponId w);
 
 /* True if 'w' can fire now (the PULSE always; the rest with ammo). */
 bool arsenal_ready(const Arsenal *a, WeaponId w);

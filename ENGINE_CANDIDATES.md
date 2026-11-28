@@ -19,13 +19,12 @@ example games still passing.
 - **Engine 0.11** (2026-11-28): `physics/spread.h` (moved from here, with its test), a game's own settings
   (`game/settings.def`, `GAME_APPLY_SETTINGS`), analog triggers (`input_amount`), `render3d/particle3d.h`.
 
+- **Engine 0.12, 0.13, 0.14** (2026-11-28): craft opened by achievements (`GAME_SHIP_ACHIEVEMENT`, used for the Hauler);
+  3D shapes drawn in any orientation (`mesh3_draw_oriented`, used for the craft); the mouse wheel as bindings,
+  `physics/aim3d.h` (the target lock and the falling shot's firing solution, from `game/lock.c`) and
+  `systems/rack.h` (the weapon rack, from `game/arsenal.c`).
+
 ## Next candidates (game code now, generic in idea)
-- **A weapon rack** (`game/arsenal.c`): weapons with ammo, levels, a cooldown each, choosing the next ready one, an
-  empty weapon giving way to the default. Generic in shape; its five weapons are the game's.
-- **Target lock and a ballistic firing solution** (`game/lock.c`): the target nearest an aim line within a cone and a
-  range, a lock that builds over time, and the direction to fire a falling projectile that carries the shooter's
-  velocity so that it meets a moving target. Any game with lobbed or falling shots could use it; it needs only its
-  numbers (speed, gravity, life) passed in rather than read from the game's tuning.
 - **A height map that wraps** (`game/land.c`): value noise in octaves, sea level, flattening an area. The engine has
   `physics/landgen` for side-view land; this is its 3D counterpart. It would need its colours and tuning names separated
   from the game first.
@@ -51,8 +50,9 @@ example games still passing.
 | Perspective-correct texturing, and blending between textures | textured land: hard edges where one texture meets the next | affine mapping on small tiles; each tile picks one texture |
 | Particles in 3D (simulated in the world, projected when drawn) | exhaust, wreck | done: engine 0.11 (`render3d/particle3d.h`) |
 | A stage's own name and number in the engine's words (a world and its sector) | the worlds | the engine counts "waves" (`GAME_WORD_WAVE` "SECTOR"); the world is drawn by the game |
-| A renderer that only collects vertices, for headless drawing tests | testing `mesh3_draw` | the engine's `tests/test_render3d.c` fills a `Renderer` by hand, which depends on the struct's insides |
+| A renderer that only collects vertices, for headless drawing tests | testing `mesh3_draw` | done: engine 0.13 (`renderer_begin_collect`) |
 | 3D projection and depth-sorted drawing | the whole game | done: engine 0.8, `render3d/` |
 | A campaign: missions, story between them, progress across sessions | DESIGN.md, later | not started |
-| The mouse wheel: a bindable input (notches up and down, per tick) | choosing weapons | an SDL event watch turns notches into F13 / F14 presses (`game/wheel.c`, TD-011) |
-| A Mesh3 drawn with a full orientation (its own right, up and forward axes), not only a yaw | the leaning craft | the craft's points are turned into the world each frame and drawn unturned (`game/craft_shape.c`) |
+| The mouse wheel: a bindable input (notches up and down, per tick) | choosing weapons | done: engine 0.14 |
+| A Mesh3 drawn with a full orientation | the leaning craft | done: engine 0.13 (`mesh3_draw_oriented`) |
+| A lifetime count to open a craft | the Hauler | done: engine 0.12 (`GAME_SHIP_ACHIEVEMENT`) |

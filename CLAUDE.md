@@ -59,6 +59,9 @@ ctest --test-dir build --output-on-failure    # the engine's tests with this gam
 cmake --build build --target tidy             # clang-tidy, must print no warnings
 cd build/kit/neon_skimmer && NEON_SCENE=bot NEON_SNAP=/tmp/shot NEON_SNAP_AT=4,12 ./neon_skimmer   # Debug: the bot plays, two frames saved
 ```
+The game's own Debug variables (`game/dev.c`): `NEON_BLIGHT_STEPS=N` (a land already blighted), `NEON_ARSENAL=1` (every
+weapon at its top), `NEON_CRASH=1` (the craft crashes as the sector begins). Builds and tests use the machine's threads:
+`cmake --build build -j 30`, `ctest --test-dir build -j 30` (the tidy target runs 30 at a time by itself).
 A snapshot run reads no input and writes no player files; a frame is raw BGRA 1920 x 1080
 (`magick -size 1920x1080 -depth 8 bgra:shot_4.raw shot_4.png`). Wayland gives no way to inject keyboard input: use the
 `NEON_SCENE` and snapshot variables to look at the game (`../neon-kit/src/core/app_dev.c`, `core/snap.h`).

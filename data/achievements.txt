@@ -116,6 +116,14 @@ value = 0
 count = 25
 icon  = kill
 
+[hunter_ace]
+name  = HUNTER ACE
+desc  = BRING DOWN 8 HUNTERS. OPENS THE HAULER
+event = enemy_down
+value = 1
+count = 8
+icon  = ship
+
 [dogfight]
 name  = DOGFIGHT
 desc  = BRING DOWN A HUNTER

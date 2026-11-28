@@ -69,7 +69,7 @@ void arsenal_draw_rack(const World *w, Renderer *r, float text_size)
     for (int k = 0; k < WEAPON_COUNT; k++) {
         const WeaponId weapon = (WeaponId)k;
         const Vec2 c = inventory_slot_center(&bar, k);
-        const bool ready = arsenal_ready(&w->arsenal, weapon), held = weapon == w->arsenal.selected;
+        const bool ready = arsenal_ready(&w->arsenal, weapon), held = (int)weapon == w->arsenal.selected;
         const Color col = held ? color_scale(weapon_color(weapon), 1.4f) : ready ? weapon_color(weapon) : DIM;
         draw_sign(r, weapon, vec2(c.x, c.y - bar.slot * 0.22f), bar.slot, col);
         char text[16];

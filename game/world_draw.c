@@ -29,7 +29,6 @@
 #include "render/font.h"
 #include "render/neon.h"
 
-static const Color FLAME_COLOR  = { 1.0f, 0.55f, 0.15f, 1.0f };
 static const Color SHADOW_COLOR = { 0.0f, 0.0f, 0.0f, 0.85f };
 static const Color HUD_COLOR    = { 0.3f, 0.9f, 1.0f, 1.0f };
 static const Color HUD_DIM      = { 0.3f, 0.6f, 0.8f, 0.8f };
@@ -57,7 +56,7 @@ static void draw_shadow(const World *w, Renderer *r, const View3 *v, Vec3 craft)
     /* The craft's outline (nose, wingtips, tail) laid flat on the ground, turned the way it faces. */
     const float ground = land_height_at(&w->land, craft.x, craft.z);
     /* It fades as the craft settles: on the ground it would only cover the craft. */
-    const float k = clampf((craft.y - ground - 20.0f) / 120.0f, 0.0f, 1.0f);
+    const float k = clampf((craft.y - flight_rest_height(ground) - 20.0f) / 120.0f, 0.0f, 1.0f);
     if (k <= 0.0f) return;
     const float s = tune.craft_draw_size * ship_def(w->ship)->draw_scale * 1.25f;
     const Vec3 f = view3_forward_flat(v), side = vec3(f.z, 0.0f, -f.x);
@@ -93,7 +92,7 @@ static void queue_trees(const World *w, const View3 *v)
     for (int n = 0; n < w->trees.count; n++) {
         const Tree *tree = &w->trees.items[n];
         if (!tree->active) continue;
-        const float h = tune.tree_height * tree->scale;
+        const float h = tree_size(tree);
         const Vec3 base = nearest_copy(tree->base, v->eye);
         if (!view3_sphere_visible(v, vec3_add(base, vec3(0.0f, h * 0.5f, 0.0f)), h * 0.6f, reach)) continue;
         painter3_add(&painter, view3_depth(v, base) - bias, DRAW_TREE, (Uint32)n);
@@ -102,7 +101,8 @@ static void queue_trees(const World *w, const View3 *v)
 
 /* A tree's picture from the atlas, standing on its base and facing the
  * camera (render3d/billboard.h). Its height is the tree's, times
- * tune.tree_picture_scale (a picture has its trunk and roots too). */
+ * tune.tree_picture_scale (a picture has its trunk and roots too). The
+ * atlas has VERDANT's two trees only: every other kind shows as a spire. */
 static void draw_tree_picture(const Tree *tree, Renderer *r, const View3 *v, const Texture *atlas, Vec3 base, float brightness)
 {
     const int k = (tree->kind == TREE_ORB ? 1 : 0) + (tree->blighted ? 2 : 0);
@@ -110,7 +110,7 @@ static void draw_tree_picture(const Tree *tree, Renderer *r, const View3 *v, con
     const float wu = ATLAS_TREE_WIDTH[k] * ATLAS_CELL_UV, hu = ATLAS_TREE_HEIGHT[k] * ATLAS_CELL_UV;
     const Vec2 uv0 = vec2(o.x + (ATLAS_CELL_UV - wu) * 0.5f, o.y + ATLAS_CELL_UV - hu);
     const Vec2 uv1 = vec2(uv0.x + wu, o.y + ATLAS_CELL_UV);
-    const float height = tune.tree_height * tree->scale * tune.tree_picture_scale;
+    const float height = tree_size(tree) * tune.tree_picture_scale;
     const float width = height * ATLAS_TREE_WIDTH[k] / ATLAS_TREE_HEIGHT[k];
     const float k2 = brightness * tune.tree_picture_brightness;
     billboard3_draw(r, v, atlas, base, width, height, uv0, uv1, (Color){ k2, k2, k2, 1.0f });
@@ -124,11 +124,13 @@ static void draw_tree(const World *w, Renderer *r, const View3 *v, const Texture
         draw_tree_picture(tree, r, v, atlas, base, land_fog(view3_depth(v, base)));
         return;
     }
-    /* A healthy tree in its world's colours: the outline, and a dark fill of it. */
+    /* A healthy tree in its world's colours (its main kind's or its other
+     * kind's): the outline, and a dark fill of it. */
     Color palette[3];
     SDL_memcpy(palette, tree_palette(tree->kind, tree->blighted), sizeof palette);
     if (!tree->blighted) {
-        const Color plant = realm_look((RealmId)w->land.realm)->plants[tree->kind == TREE_ORB ? 1 : 0];
+        const int realm = w->land.realm;
+        const Color plant = realm_look((RealmId)realm)->plants[tree->kind == trees_realm_kind(realm, 0) ? 0 : 1];
         palette[1] = plant;
         palette[2] = (Color){ plant.r * 0.13f, plant.g * 0.13f, plant.b * 0.13f, 1.0f };
     }
@@ -140,7 +142,7 @@ static void draw_tree(const World *w, Renderer *r, const View3 *v, const Texture
         .light = &TREE_LIGHT,
         .ambient = 0.35f,
     };
-    mesh3_draw(r, v, tree_mesh(tree->kind), base, tune.tree_height * tree->scale, tree->yaw, &style);
+    mesh3_draw(r, v, tree_mesh(tree->kind), base, tree_size(tree), tree->yaw, &style);
 }
 
 /* The enemies and the hunters' bolts, at their copies nearest the eye. */
@@ -295,23 +297,6 @@ static void draw_aim(const World *w, Renderer *r, const View3 *v, Vec3 at)
     }
 }
 
-/* After a crash: sparks flying out from the wreck, in 3D, fading. */
-static void draw_wreck(const World *w, Renderer *r, const View3 *v)
-{
-    const float t = w->dead_time, fade = clampf(1.0f - t / SDL_max(0.1f, tune.craft_respawn_time), 0.0f, 1.0f);
-    if (fade <= 0.0f) return;
-    Vec2 from, to;
-    if (!view3_project(v, w->craft.pos, &from, NULL)) return;
-    enum { SPARKS = 14 };
-    for (int k = 0; k < SPARKS; k++) {
-        const float a = (float)k * (2.0f * SDL_PI_F / (float)SPARKS);
-        const float rise = 0.4f + 0.6f * (float)((k * 7) % 5) / 4.0f;   /* a fixed spread of heights */
-        const float reach = t * tune.craft_draw_size * 9.0f;
-        const Vec3 end = vec3(w->craft.pos.x + SDL_cosf(a) * reach, w->craft.pos.y + rise * reach - 200.0f * t * t, w->craft.pos.z + SDL_sinf(a) * reach);
-        if (view3_project(v, end, &to, NULL)) neon_line(r, from, to, tune.vector_line_width, color_scale(FLAME_COLOR, fade));
-    }
-}
-
 /* The text size, bigger with Settings > Accessibility > HUD SIZE. */
 static float hud_size(const Renderer *r, float size)
 {
@@ -373,7 +358,7 @@ static void draw_flight_hud(const World *w, Renderer *r)
     font_draw_text(r, p == PILOTING_ASSISTED ? "ASSISTED" : "CLASSIC", vec2((float)GAME_WIDTH - m, y), size, FONT_ALIGN_RIGHT, HUD_DIM);
 
     /* The fuel gauge: a frame, and a bar that turns red when nearly empty. */
-    const float share = clampf(c->fuel / tune.flight_fuel_max, 0.0f, 1.0f);
+    const float share = clampf(c->fuel / SDL_max(c->fuel_max, 1.0f), 0.0f, 1.0f);
     const float gw = 360.0f, gh = size * 0.8f, cx = (float)GAME_WIDTH * 0.5f, gy = y - gh * 0.5f;
     const bool low = share < 0.2f;
     const bool blink = low && !r->style.reduce_flashing && SDL_fmodf(w->time, 0.5f) < 0.25f;
@@ -445,11 +430,16 @@ static void draw_messages(const World *w, Renderer *r)
 
 void world_draw(const World *w, Renderer *r, const Art *art, Uint64 ui_tick, float alpha)
 {
-    backdrop_draw(r, art, ui_tick, alpha, tune.backdrop_field_strength, NULL);   /* lights in the sky */
-
     const Vec3 craft = vec3_lerp(w->craft.prev_pos, w->craft.pos, alpha);
     View3 view;
     world_view(w, craft, lerpf(w->cam_prev_yaw, w->cam_yaw, alpha), &view);
+
+    /* The world's sky, then the lights in it. The horizon is where a point
+     * far ahead at the eye's height lands: the view's middle, raised by the
+     * camera's downward pitch (focal x tan(pitch)). */
+    const float horizon = view.centre.y - view.focal * view.sin_pitch / SDL_max(view.cos_pitch, 0.01f);
+    backdrop_draw_sky(r, horizon, realm_look((RealmId)w->land.realm)->sky);
+    backdrop_draw(r, art, ui_tick, alpha, tune.backdrop_field_strength, NULL);
 
     /* The scene: everything 3D into one list, sorted far to near, drawn in that order. */
     Vec3 aim = vec3(0.0f, 0.0f, 0.0f);
@@ -460,9 +450,14 @@ void world_draw(const World *w, Renderer *r, const Art *art, Uint64 ui_tick, flo
     queue_enemies(w, &view, alpha);
     arsenal_queue_pickups(w, &painter, &view, DRAW_PICKUP, alpha);
     if (w->alive) {
+        /* The shadow stands on its tile (a little nearer than it, as a tree
+         * does). The craft is always above its shadow, so it is drawn after
+         * it: near the ground its middle can be farther than the shadow's
+         * place, and the shadow would then cover its lower half. */
         const Vec3 ground = vec3(craft.x, land_height_at(&w->land, craft.x, craft.z), craft.z);
-        painter3_add(&painter, view3_depth(&view, ground) - tune.land_tile_size * 0.5f, DRAW_SHADOW, 0);
-        painter3_add(&painter, view3_depth(&view, craft), DRAW_CRAFT, 0);
+        const float shadow_depth = view3_depth(&view, ground) - tune.land_tile_size * 0.5f;
+        painter3_add(&painter, shadow_depth, DRAW_SHADOW, 0);
+        painter3_add(&painter, SDL_min(view3_depth(&view, craft), shadow_depth - 1.0f), DRAW_CRAFT, 0);
         if (world_aim(w, &aim)) painter3_add(&painter, view3_depth(&view, aim) - tune.land_tile_size * 0.5f, DRAW_AIM, 0);
     }
     particles3_add_to_painter(&w->effects3, &painter, &view, DRAW_FX, 0.0f, alpha);
@@ -491,7 +486,6 @@ void world_draw(const World *w, Renderer *r, const Art *art, Uint64 ui_tick, flo
         default: break;
         }
     }
-    if (!w->alive) draw_wreck(w, r, &view);
     arsenal_draw_beam(w, r, &view);
     draw_lock(w, r, &view);
     renderer_set_atlas(r, NULL, 0.0f, 0.0f);   /* the HUD and the effects as usual */

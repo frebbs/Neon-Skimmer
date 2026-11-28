@@ -130,6 +130,8 @@ static void spawn_craft(World *w)
 {
     const Vec3 at = world_start_position(w);
     flight_place(&w->craft, &w->land, at.x, at.z);
+    const ShipDef *ship = ship_def(w->ship);   /* its own handling (game/ship.h) */
+    flight_set_handling(&w->craft, (CraftHandling){ ship->thrust, ship->fuel, ship->drag, ship->lean, ship->landing });
     w->craft.on_pad = true;
     w->alive = true;
     w->dead_time = 0.0f;
@@ -165,9 +167,9 @@ void world_start(World *w, const GameSetup *setup)
     w->land_seed = (w->mode == MODE_CLASSIC) ? (Uint64)CLASSIC_LAND_SEED : s.seed;
     w->piloting = (s.piloting >= 0 && s.piloting < PILOTING_COUNT) ? s.piloting : PILOTING_CLASSIC;
     w->look_speed = 1.0f;   /* until the settings say otherwise (skimmer_apply_settings) */
-    w->lock.target = -1;
+    aim3_lock_clear(&w->lock);
     w->lock_mode = LOCK_AUTO;
-    arsenal_init(&w->arsenal);
+    arsenal_init(&w->arsenal, w->ship);
 
     world_emit(w, EVT_GAME_STARTED, 0);
     start_wave(w, 1);
@@ -296,9 +298,32 @@ static void exhaust(World *w)
     particles3_exhaust(&w->effects3, nozzle, down, tune.fx_exhaust_speed, FX_ENGINE, tune.fx_exhaust_size, c->throttle);
 }
 
+/* The wreck: the explosion, then embers drifting up and dark smoke that
+ * lingers over the place until the next craft comes. Looks only: the
+ * effects have their own random numbers, so the rules never see them. */
+static void crash_effects(World *w)
+{
+    const Vec3 at = w->craft.pos;
+    particles3_explosion(&w->effects3, at, FX_FLAME, tune.fx_explosion_size, tune.fx_explosion_sparks);
+    particles3_motes(&w->effects3, at, FX_FLAME, tune.fx_crash_ember_size, tune.fx_crash_embers);
+    for (int k = 0; k < tune.fx_crash_smoke; k++) {
+        /* particle3_spawn hands back a slot INSIDE the pool (or NULL when it is full): set it up now, never keep it. */
+        Particle3 *p = particle3_spawn(&w->effects3, PARTICLE3_SMOKE, at);
+        if (p == NULL) break;
+        const float a = (float)k * 2.4f;   /* spread round the wreck (2.4 radians: no two puffs line up) */
+        const float out = tune.fx_explosion_size * 0.6f;
+        p->vel = vec3(SDL_cosf(a) * out, tune.fx_explosion_size * (1.0f + 0.25f * (float)(k % 3)), SDL_sinf(a) * out);
+        p->color = (Color){ 0.16f, 0.14f, 0.2f, 0.55f };
+        p->size = tune.fx_explosion_size * 0.7f;
+        p->grow = 4.0f;
+        p->life = tune.fx_crash_smoke_life * (0.7f + 0.3f * (float)(k % 4) / 3.0f);
+        p->drag = 0.5f;
+    }
+}
+
 static void crash(World *w)
 {
-    particles3_explosion(&w->effects3, w->craft.pos, FX_FLAME, tune.fx_explosion_size, tune.fx_explosion_sparks);
+    crash_effects(w);
     w->wave_life_lost = true;
     w->alive = false;
     w->dead_time = 0.0f;
