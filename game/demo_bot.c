@@ -4,8 +4,11 @@
  * The bot flies the way a player does: the HEIGHT HOLD (game/world.h)
  * keeps it over the ground, mouse motion turns it and tips the aim, the
  * move axes lean it, CLIMB and DESCEND change the held height and FIRE
- * fires. Each tick it picks a target, the nearest blight or, with the tank
- * low, the nearest landing pad:
+ * fires. Each tick it picks a target: a hunter that has come close, the
+ * nearest seeder (the ground under it, a little ahead), the nearest blight
+ * or, with the tank low, the nearest landing pad:
+ *   - a hunter it faces and aims at straight, allowing for the shots'
+ *     fall, sliding sideways all the while to slip its bolts;
  *   - towards the blight it turns to face it, closes in, and tips the aim
  *     until the aim marker (world_aim) is on the target, then fires;
  *   - over a pad it slows, lowers the hold to 0 (the craft lands), waits
@@ -28,9 +31,47 @@ static const float BOT_STAND_OFF  = 650.0f;  /* how far from the blight it holds
 static const float BOT_TURN       = 0.06f;   /* the most it turns in a tick, radians */
 static const float BOT_REFUEL_AT  = 0.4f;    /* share of a full tank at which it heads for a pad */
 static const float BOT_SETTLE     = 220.0f;  /* this near the pad's middle (well inside it) and slow, it lands */
+static const float BOT_DOGFIGHT   = 1400.0f; /* a hunter this near is the target */
+static const float BOT_LEAD       = 0.8f;    /* seconds ahead of a seeder it aims */
 
-/* The world point of the nearest blighted tile (the shortest way round the
- * wrapping world), or false if the land is clean. */
+/* The nearest enemy of 'kind' (the short way round), its index, or -1. */
+static int nearest_enemy(const World *w, EnemyKind kind, Vec3 *at)
+{
+    int best = -1;
+    float best_d = 0.0f;
+    for (int i = 0; i < ENEMY_MAX; i++) {
+        const Enemy *n = &w->enemies.items[i];
+        if (!n->active || n->kind != kind) continue;
+        const Vec3 p = enemies_near_copy(n->pos, w->craft.pos);
+        const float d = vec3_length(vec3_sub(p, w->craft.pos));
+        if (best >= 0 && d >= best_d) continue;
+        best = i;
+        best_d = d;
+        *at = p;
+    }
+    return best;
+}
+
+/* Against a hunter: turn the guns onto the lock's solution (or straight at
+ * it until there is one), slide sideways to slip its bolts, and fire once
+ * locked, as a player with TARGET LOCK on AUTO would. */
+static bool dogfight(const World *w, Input *in, Vec3 hunter, float t, Vec2 *want)
+{
+    const Craft *c = &w->craft;
+    const Vec3 to = vec3_sub(hunter, c->pos);
+    const float flat = SDL_max(1.0f, SDL_sqrtf(to.x * to.x + to.z * to.z));
+    const Vec3 aim = w->lock.solved ? w->lock.aim : vec3_scale(to, 1.0f / SDL_max(vec3_length(to), 1.0f));
+    const float yaw_err = angle_delta(w->cam_yaw, SDL_atan2f(aim.x, aim.z));
+    const float pitch_err = SDL_asinf(clampf(-aim.y, -1.0f, 1.0f)) - w->aim_pitch;
+    in->mouse_dx = clampf(yaw_err, -BOT_TURN, BOT_TURN) / SDL_max(tune.look_mouse_turn, 1.0e-6f);
+    in->mouse_dy = clampf(pitch_err, -0.03f, 0.03f) / SDL_max(tune.look_mouse_aim, 1.0e-6f);
+    const float side = SDL_sinf(t * 0.7f) > 0.0f ? 1.0f : -1.0f;   /* slide one way, then the other */
+    *want = vec2_scale(vec2(to.z / flat * side, -to.x / flat * side), BOT_SPEED * 0.8f);
+    return w->lock.locked && SDL_fabsf(yaw_err) < 0.1f && SDL_fabsf(pitch_err) < 0.1f && w->phase == PHASE_PLAYING;
+}
+
+/* The world point of the nearest blighted tile or blighted tree (the
+ * shortest way round the wrapping world), or false if the land is clean. */
 static bool nearest_blight(const World *w, Vec2 *target)
 {
     const float tile = tune.land_tile_size;
@@ -44,6 +85,16 @@ static bool nearest_blight(const World *w, Vec2 *target)
             best = d;
             *target = vec2(((float)(ci + di) + 0.5f) * tile, ((float)(cj + dj) + 0.5f) * tile);
         }
+    }
+    /* A blighted tree passes it back to its tile: burn it (in tiles, as above). */
+    for (int n = 0; n < w->trees.count; n++) {
+        const Tree *t = &w->trees.items[n];
+        if (!t->active || !t->blighted) continue;
+        const int di = land_delta(ci, (int)SDL_floorf(t->base.x / tile)), dj = land_delta(cj, (int)SDL_floorf(t->base.z / tile));
+        const int d = di * di + dj * dj;
+        if (d >= best) continue;
+        best = d;
+        *target = vec2(w->craft.pos.x + (float)di * tile, w->craft.pos.z + (float)dj * tile);
     }
     return best < (1 << 30);
 }
@@ -71,6 +122,23 @@ static void hold_action(Input *in, Action a, bool down)
     in->pressed[a] = down && !in->was_down[a];
 }
 
+/* Leans the craft (the move axes) towards the speed it wants. */
+static void lean_towards(const World *w, Input *in, Vec2 want)
+{
+    const Craft *c = &w->craft;
+    /* Lean towards the speed it wants (a lean of 1 per 600 units per second
+     * missing, at most half the furthest), as move keys: relative to the
+     * camera, so turned back by its yaw (right and ahead). */
+    Vec2 lean = vec2_scale(vec2_sub(want, vec2(c->vel.x, c->vel.z)), 1.0f / 600.0f);
+    const float len = vec2_length(lean);
+    if (len > 0.5f) lean = vec2_scale(lean, 0.5f / len);
+    const float s = SDL_sinf(w->cam_yaw), co = SDL_cosf(w->cam_yaw);
+    const Vec2 screen = vec2(lean.x * co - lean.y * s, lean.x * s + lean.y * co);
+    const float k = 1.0f / SDL_max(tune.flight_stick_lean, 0.01f);
+    in->move_x = clampf(screen.x * k, -1.0f, 1.0f);
+    in->move_y = clampf(-screen.y * k, -1.0f, 1.0f);
+}
+
 void demo_bot_input(const World *w, Input *in, Uint64 tick)
 {
     for (int a = 0; a < ACTION_COUNT; a++) in->was_down[a] = in->down[a];
@@ -94,14 +162,27 @@ void demo_bot_input(const World *w, Input *in, Uint64 tick)
     const bool refuel = c->fuel < tune.flight_fuel_max * BOT_REFUEL_AT || (c->landed && c->on_pad && c->fuel < tune.flight_fuel_max);
     Vec2 want = vec2(BOT_WEAVE * SDL_sinf(t * 0.3f), BOT_SPEED);
     Vec2 target = vec2(0.0f, 0.0f);
-    bool fire = false, land = false, aim = false;
+    bool fire = false, land = false, aim = false, fighting = false;
     float d = 0.0f;
-    if (refuel) {
+    Vec3 enemy;
+    const int hunter = nearest_enemy(w, ENEMY_HUNTER, &enemy);
+    if (!refuel && hunter >= 0 && w->enemies.items[hunter].rest <= 0.0f && vec3_length(vec3_sub(enemy, c->pos)) < BOT_DOGFIGHT) {
+        fighting = true;
+        fire = dogfight(w, in, enemy, t, &want);
+    } else if (refuel) {
         target = nearest_pad(w);
         const Vec2 to = vec2_sub(target, here);
         d = vec2_length(to);
         want = d > 1.0f ? vec2_scale(to, SDL_min(BOT_SPEED, d * 0.6f) / d) : vec2(0.0f, 0.0f);
         land = d < BOT_SETTLE && vec2_length(vec2(c->vel.x, c->vel.z)) < 80.0f;
+    } else if (nearest_enemy(w, ENEMY_SEEDER, &enemy) >= 0) {
+        const int i = nearest_enemy(w, ENEMY_SEEDER, &enemy);
+        const Vec3 v = w->enemies.items[i].vel;
+        target = vec2(enemy.x + v.x * BOT_LEAD, enemy.z + v.z * BOT_LEAD);
+        const Vec2 to = vec2_sub(target, here);
+        d = SDL_max(vec2_length(to), 1.0f);
+        want = vec2_scale(to, clampf((d - BOT_STAND_OFF) * 0.8f, -BOT_SPEED * 0.5f, BOT_SPEED) / d);
+        aim = true;
     } else if (nearest_blight(w, &target)) {
         const Vec2 to = vec2_sub(target, here);
         d = SDL_max(vec2_length(to), 1.0f);
@@ -111,7 +192,7 @@ void demo_bot_input(const World *w, Input *in, Uint64 tick)
 
     /* Turn to face where it goes (or what it shoots): mouse motion sideways. */
     const Vec2 face = aim ? vec2_sub(target, here) : want;
-    if (vec2_length(face) > 1.0f) {
+    if (!fighting && vec2_length(face) > 1.0f) {
         const float turn = clampf(angle_delta(w->cam_yaw, SDL_atan2f(face.x, face.y)), -BOT_TURN, BOT_TURN);
         in->mouse_dx = turn / SDL_max(tune.look_mouse_turn, 1.0e-6f);
     }
@@ -124,17 +205,7 @@ void demo_bot_input(const World *w, Input *in, Uint64 tick)
         fire = vec2_length(vec2_sub(vec2(impact.x, impact.z), target)) < BOT_HIT * tune.land_tile_size && w->phase == PHASE_PLAYING;
     }
 
-    /* Lean towards the speed it wants (a lean of 1 per 600 units per second
-     * missing, at most half the furthest), as move keys: relative to the
-     * camera, so turned back by its yaw (right and ahead). */
-    Vec2 lean = vec2_scale(vec2_sub(want, vec2(c->vel.x, c->vel.z)), 1.0f / 600.0f);
-    const float len = vec2_length(lean);
-    if (len > 0.5f) lean = vec2_scale(lean, 0.5f / len);
-    const float s = SDL_sinf(w->cam_yaw), co = SDL_cosf(w->cam_yaw);
-    const Vec2 screen = vec2(lean.x * co - lean.y * s, lean.x * s + lean.y * co);
-    const float k = 1.0f / SDL_max(tune.flight_stick_lean, 0.01f);
-    in->move_x = clampf(screen.x * k, -1.0f, 1.0f);
-    in->move_y = clampf(-screen.y * k, -1.0f, 1.0f);
+    lean_towards(w, in, want);
 
     /* The held height: down to 0 to land (and while refuelling), else its own. */
     const bool waiting = c->landed && refuel;

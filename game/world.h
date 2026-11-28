@@ -41,6 +41,8 @@
 #include "core/difficulty.h"
 #include "core/game_mode.h"
 #include "game/blight.h"
+#include "game/enemies.h"
+#include "game/lock.h"
 #include "game/flight.h"
 #include "game/land.h"
 #include "render3d/view3d.h"
@@ -115,6 +117,9 @@ typedef struct World {
     Land       land;
     Trees      trees;
     Blight     blight;
+    Enemies    enemies;
+    Lock       lock;            /* the target, its lock and the lead sight (game/lock.h) */
+    LockMode   lock_mode;       /* the TARGET LOCK setting (the demo: AUTO) */         /* the seeders and hunters, and the hunters' bolts (game/enemies.h) */
 
     ParticleSystem particles;   /* effects only: never read by the rules */
     Particles3     effects3;    /* 3D effects (exhaust, explosions, spores): never read by the rules */
@@ -173,6 +178,9 @@ float world_intro_time(const World *w);
 
 /* How many blight sources wave 'wave' starts with. */
 int world_blight_sources(int wave);
+
+/* How many seeders sector 'wave' starts with (its world's extra included). */
+int world_seeders(int wave);
 
 /* Where every craft starts: resting on the middle of the home pad. */
 Vec3 world_start_position(const World *w);

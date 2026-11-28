@@ -22,6 +22,7 @@
 #include "render3d/billboard.h"
 #include "render3d/painter3d.h"
 #include "game/tree_shapes.h"
+#include "game/enemy_shapes.h"
 #include "render/font.h"
 #include "render/neon.h"
 
@@ -36,9 +37,10 @@ static const Color TITLE_COLOR  = { 1.0f, 0.3f, 0.85f, 1.0f };
 static const Color PAD_COLOR    = { 1.0f, 0.72f, 0.2f, 1.0f };
 static const Color SHOT_COLOR   = { 1.0f, 0.95f, 0.45f, 1.0f };
 static const Color BLIGHT_COLOR = { 1.0f, 0.2f, 0.35f, 1.0f };
+static const Color LOCK_COLOR   = { 1.0f, 0.25f, 0.2f, 1.0f };
 
 /* What each item of the far-to-near list is (render3d/painter3d.h, in the engine). */
-enum { DRAW_TILE, DRAW_TREE, DRAW_SHADOW, DRAW_CRAFT, DRAW_SHOT, DRAW_AIM, DRAW_FX };
+enum { DRAW_TILE, DRAW_TREE, DRAW_SHADOW, DRAW_CRAFT, DRAW_SHOT, DRAW_AIM, DRAW_FX, DRAW_ENEMY, DRAW_BOLT };
 
 /* The list of this frame's things to draw: big, so in static memory. Only
  * drawing touches it, and only inside world_draw. */
@@ -173,6 +175,106 @@ static void draw_tree(const World *w, Renderer *r, const View3 *v, const Texture
         .ambient = 0.35f,
     };
     mesh3_draw(r, v, tree_mesh(tree->kind), base, tune.tree_height * tree->scale, tree->yaw, &style);
+}
+
+/* The enemies and the hunters' bolts, at their copies nearest the eye. */
+static void queue_enemies(const World *w, const View3 *v, float alpha)
+{
+    for (int i = 0; i < ENEMY_MAX; i++) {
+        const Enemy *n = &w->enemies.items[i];
+        if (n->active) painter3_add(&painter, view3_depth(v, enemies_near_copy(vec3_lerp(n->prev_pos, n->pos, alpha), v->eye)), DRAW_ENEMY, (Uint32)i);
+    }
+    for (int b = 0; b < BOLT_MAX; b++) {
+        const Bolt *bolt = &w->enemies.bolts[b];
+        if (bolt->active) painter3_add(&painter, view3_depth(v, enemies_near_copy(bolt->pos, v->eye)), DRAW_BOLT, (Uint32)b);
+    }
+}
+
+static void draw_enemy(const World *w, Renderer *r, const View3 *v, int i, float alpha)
+{
+    const Enemy *n = &w->enemies.items[i];
+    const Vec3 at = enemies_near_copy(vec3_lerp(n->prev_pos, n->pos, alpha), v->eye);
+    const bool seeder = n->kind == ENEMY_SEEDER;
+    /* A seeder turns slowly and throbs; a hunter faces the way it looks. */
+    const float pulse = seeder ? 0.8f + 0.35f * SDL_sinf(n->age * 5.0f) : 1.0f;
+    const Mesh3Style style = {
+        .palette = enemy_palette(n->kind),
+        .line_width = tune.land_line_width,
+        .line_ref_depth = tune.view_eye_back,
+        .brightness = land_fog(view3_depth(v, at)) * tune.tree_line_brightness * pulse,
+        .light = &TREE_LIGHT,
+        .ambient = 0.4f,
+    };
+    const float size = seeder ? tune.seeder_size : tune.hunter_size;
+    /* A halo, so it reads against the land from far off. */
+    Vec2 s;
+    float depth = 1.0f;
+    if (view3_project(v, at, &s, &depth)) {
+        const float k = v->focal / SDL_max(depth, 1.0f);
+        renderer_glow(r, s, SDL_max(6.0f, size * 1.6f * k), color_scale(enemy_palette(n->kind)[1], 0.35f * pulse * land_fog(depth)));
+    }
+    mesh3_draw(r, v, enemy_mesh(n->kind), at, size, seeder ? n->age * 0.8f : n->heading, &style);
+}
+
+static void draw_bolt(const World *w, Renderer *r, const View3 *v, int b, float alpha)
+{
+    const Bolt *bolt = &w->enemies.bolts[b];
+    const Vec3 at = enemies_near_copy(vec3_lerp(bolt->prev_pos, bolt->pos, alpha), v->eye);
+    Vec2 s, tail;
+    float depth = 1.0f;
+    if (!view3_project(v, at, &s, &depth) || !view3_project(v, vec3_sub(at, vec3_scale(bolt->vel, 0.05f)), &tail, NULL)) return;
+    const float k = v->focal / SDL_max(depth, 1.0f), fog = land_fog(depth);
+    renderer_glow(r, s, SDL_max(4.0f, tune.bolt_hit_radius * 1.4f * k), color_scale(enemy_bolt_color(), 1.2f * fog));
+    neon_line(r, tail, s, SDL_max(1.5f, tune.bolt_hit_radius * 0.4f * k), color_scale(enemy_bolt_color(), 2.0f * fog));
+}
+
+static float hud_size(const Renderer *r, float size);   /* below */
+
+/* A ring of 'r' units round 's' on the screen. */
+static void ring(Renderer *r, Vec2 s, float radius, float width, Color c)
+{
+    enum { SIDES = 16 };
+    for (int k = 0; k < SIDES; k++) {
+        const float a0 = (float)k * 2.0f * SDL_PI_F / (float)SIDES, a1 = (float)(k + 1) * 2.0f * SDL_PI_F / (float)SIDES;
+        neon_line(r, vec2(s.x + SDL_cosf(a0) * radius, s.y + SDL_sinf(a0) * radius),
+                  vec2(s.x + SDL_cosf(a1) * radius, s.y + SDL_sinf(a1) * radius), width, c);
+    }
+}
+
+/* The target lock (game/lock.h): corner brackets closing in on the target
+ * as the lock builds, red and LOCK once locked; the lead sight (a ring
+ * where to point the guns) and a small cross where they point now. */
+static void draw_lock(const World *w, Renderer *r, const View3 *v)
+{
+    const Lock *lock = &w->lock;
+    if (w->lock_mode == LOCK_OFF || lock->target < 0 || !w->alive) return;
+    const Vec3 at = enemies_near_copy(lock->at, v->eye);
+    Vec2 s;
+    float depth = 1.0f;
+    if (!view3_project(v, at, &s, &depth)) return;
+    const float need = SDL_max(tune.lock_time[w->difficulty], 0.01f);
+    const float p = clampf(lock->held / need, 0.0f, 1.0f);
+    const Color c = lock->locked ? LOCK_COLOR : PAD_COLOR;
+    const float half = SDL_max(22.0f, tune.hunter_size * 1.2f * v->focal / SDL_max(depth, 1.0f)) * (2.2f - 1.2f * p);
+    const float arm = half * 0.4f, wl = tune.vector_line_width;
+    for (int k = 0; k < 4; k++) {
+        const float sx = (k & 1) ? 1.0f : -1.0f, sy = (k & 2) ? 1.0f : -1.0f;
+        const Vec2 corner = vec2(s.x + sx * half, s.y + sy * half);
+        neon_line(r, corner, vec2(corner.x - sx * arm, corner.y), wl, c);
+        neon_line(r, corner, vec2(corner.x, corner.y - sy * arm), wl, c);
+    }
+    if (lock->locked) font_draw_text(r, "LOCK", vec2(s.x, s.y + half + 8.0f), hud_size(r, tune.hud_text_size) * 0.6f, FONT_ALIGN_CENTER, c);
+    if (!lock->solved) return;
+    /* The lead sight and the guns' cross, both at the target's distance. */
+    const Vec3 from = w->craft.pos;
+    const float dist = vec3_length(vec3_sub(at, from));
+    Vec2 lead, now;
+    const Vec3 gun = world_gun_direction(w->cam_yaw, w->aim_pitch);
+    if (view3_project(v, vec3_add(from, vec3_scale(lock->aim, dist)), &lead, NULL)) ring(r, lead, 14.0f, wl, color_scale(HUD_COLOR, 1.2f));
+    if (view3_project(v, vec3_add(from, vec3_scale(gun, dist)), &now, NULL)) {
+        neon_line(r, vec2(now.x - 9.0f, now.y), vec2(now.x + 9.0f, now.y), wl, HUD_COLOR);
+        neon_line(r, vec2(now.x, now.y - 9.0f), vec2(now.x, now.y + 9.0f), wl, HUD_COLOR);
+    }
 }
 
 /* The shots: a short hot streak from where each was a moment ago. */
@@ -332,6 +434,11 @@ static void draw_map(const World *w, Renderer *r)
     snprintf(text, sizeof text, "BLIGHT %d%%", (int)(share * 100.0f + 0.5f));
     const bool danger = share >= tune.blight_lose_share * 0.75f;
     font_draw_text(r, text, vec2(right, top + tune.hud_map_size + size * 1.6f), size, FONT_ALIGN_RIGHT, danger ? BLIGHT_COLOR : HUD_DIM);
+    const int seeders = enemies_alive(&w->enemies, ENEMY_SEEDER);
+    if (seeders > 0) {   /* the sector cannot end while one is left */
+        snprintf(text, sizeof text, "SEEDERS %d", seeders);
+        font_draw_text(r, text, vec2(right, top + tune.hud_map_size + size * 3.4f), size, FONT_ALIGN_RIGHT, enemy_map_color(ENEMY_SEEDER));
+    }
 }
 
 /* The big words in the middle: the world and sector, SECTOR CLEAR, GAME OVER. */
@@ -381,6 +488,7 @@ void world_draw(const World *w, Renderer *r, const Art *art, Uint64 ui_tick, flo
     land_queue(&painter, &w->land, &view, DRAW_TILE);
     queue_trees(w, &view);
     queue_shots(w, &view);
+    queue_enemies(w, &view, alpha);
     if (w->alive) {
         const Vec3 ground = vec3(craft.x, land_height_at(&w->land, craft.x, craft.z), craft.z);
         painter3_add(&painter, view3_depth(&view, ground) - tune.land_tile_size * 0.5f, DRAW_SHADOW, 0);
@@ -406,11 +514,14 @@ void world_draw(const World *w, Renderer *r, const Art *art, Uint64 ui_tick, flo
         case DRAW_TREE:   draw_tree(w, r, &view, atlas, (int)item->index); break;
         case DRAW_SHADOW: draw_shadow(w, r, &view, craft); break;
         case DRAW_CRAFT:  draw_craft(w, r, &view, craft, attitude); break;
+        case DRAW_ENEMY:  draw_enemy(w, r, &view, (int)item->index, alpha); break;
+        case DRAW_BOLT:   draw_bolt(w, r, &view, (int)item->index, alpha); break;
         case DRAW_FX:     particle3_draw(&w->effects3, (int)item->index, r, &view, alpha, land_fog); break;
         default: break;
         }
     }
     if (!w->alive) draw_wreck(w, r, &view);
+    draw_lock(w, r, &view);
     renderer_set_atlas(r, NULL, 0.0f, 0.0f);   /* the HUD and the effects as usual */
     particles_draw(&w->particles, r, alpha, art_dot(art));
 

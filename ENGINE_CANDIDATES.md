@@ -20,6 +20,10 @@ example games still passing.
   (`game/settings.def`, `GAME_APPLY_SETTINGS`), analog triggers (`input_amount`), `render3d/particle3d.h`.
 
 ## Next candidates (game code now, generic in idea)
+- **Target lock and a ballistic firing solution** (`game/lock.c`): the target nearest an aim line within a cone and a
+  range, a lock that builds over time, and the direction to fire a falling projectile that carries the shooter's
+  velocity so that it meets a moving target. Any game with lobbed or falling shots could use it; it needs only its
+  numbers (speed, gravity, life) passed in rather than read from the game's tuning.
 - **A height map that wraps** (`game/land.c`): value noise in octaves, sea level, flattening an area. The engine has
   `physics/landgen` for side-view land; this is its 3D counterpart. It would need its colours and tuning names separated
   from the game first.

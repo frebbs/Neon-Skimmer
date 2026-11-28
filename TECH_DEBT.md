@@ -26,10 +26,11 @@ The painter's list sorts tiles, trees and the craft by the depth of one point ea
 stand on a tile. Large or long things can sort wrongly against their neighbours. This is the period's trade-off and
 is invisible at the present sizes. The fix, if it shows, is to split large things or sort by their nearest point.
 
-## TD-007: the demo bot is a modest shot
-The attract-mode bot flies with the height hold, hunts the nearest blight, fires when the aim marker is on it, and
-refuels at the nearest pad (no crash in a 4-minute probe; it clears wave 1). It only fires at blight ahead of the camera
-and ignores blighted trees, so later waves outgrow it. Better: turn towards the target first, and burn trees.
+## TD-007: the demo bot is a modest pilot
+The attract-mode bot flies with the height hold, takes on a hunter in an attack run (with TARGET LOCK on AUTO), then
+the nearest seeder, then the nearest blight or blighted tree, and refuels at the nearest pad. A 4-minute probe from
+sector 2 clears one or two sectors and loses a craft or two to hunters' bolts. Better: dodge bolts by watching them,
+plan a route over several targets.
 
 ## TD-008: first-pass generated art
 The atlas (`assets/sprites/atlas.png`, `tools/build_atlas.py`) is a first pass: the textures are made tileable by
@@ -42,3 +43,7 @@ for the craft's mesh.
 The five worlds differ by land, colours, trees, wind and blight, but share the tree shapes, the sky and the music. Each
 could have its own props (cacti, palms, ice spires), sky and sounds. The atlas pictures (sprite mode) are VERDANT's in
 every world: the worlds were made for the vector look.
+
+## TD-010: the game's test file is near its size limit
+`tests/test_neon_skimmer.c` is about 1170 lines (the limit is 1200). The next tests go in a second file (enemies and
+the lock first).

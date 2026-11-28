@@ -114,6 +114,31 @@ What a world changes is tuning (a column per world of the land_*, tree_density a
 colours (`game/realms.c`: land outline by height, sea, trees). The intro names the world and, on its first sector,
 says what it is like; the last sector ends with "<WORLD> IS CLEAN". The camera rises over high ground behind the craft.
 
+## Enemies (decided 2026-11-28)
+The blight has craft of its own (`game/enemies.h`), vector shapes like everything else:
+- **Seeders** drift low over the land, wandering, and every `seeder_seed_time` seconds plant a new blighted tile under
+  themselves. A sector cannot end while one is left: they are the blight's source, so they come first. Each sector
+  starts with more (`seeders_base`, `seeders_per_sector`), and a world may add some (`realm_seeders`). The HUD
+  counts them under the blight's share; the map shows them.
+- **Hunters**, from sector `hunter_first_sector` on, make **attack runs**: in to `hunter_range` of the craft, a
+  little below it, a burst of `hunter_burst` slow glowing bolts at where the craft is, then away for `hunter_rest`
+  seconds. A bolt that reaches the craft destroys it; a craft that keeps moving slips them. A world allows a number at
+  once (`realm_hunters`: two in CRAGS and FROST).
+- One shot brings either down (`seeder_hit_radius`, `hunter_hit_radius`), for points and an explosion.
+
+## Target lock (decided 2026-11-28)
+Shots fall, and the aim box shows only where they land, so hitting a flying enemy by eye is hard. The guns help,
+by as much as the difficulty and the **TARGET LOCK** setting allow (`game/lock.h`):
+- The **target** is the enemy, flying or low, nearest the line the guns point along, within `lock_cone_degrees` and
+  `lock_range`. Corner brackets close on it as the lock builds; held `lock_time` seconds, it is **locked** (red, LOCK).
+- The **lead sight** is a ring where the guns must point for a shot (falling, and carrying the craft's speed) to meet
+  the target where it will be; a small cross shows where they point now. Put the cross in the ring.
+- On **AUTO**, a shot fired while locked is turned onto the lead, if that is within `lock_assist_degrees` of the guns.
+  The player still has to point near the target and keep it there.
+- The difficulty sets the cone, the lock's time and the turn: generous on Easy, none on Insane (the sight only).
+  The setting has three values: AUTO, SIGHT ONLY, OFF. The demo flies with AUTO.
+- The guns can now point a little above level (`aim_min_degrees` -12), so a hunter can be hit without the lock.
+
 ## Safe landing spots
 Decided 2026-11-28: the land has **safe pads**. The home pad is in the middle of the world, and `land_outposts` outpost
 pads (4 by default) sit on dry ground, at least `land_outpost_spacing` tiles from each other. Every pad is flat, refuels a
@@ -133,7 +158,7 @@ down on the blight, or the blight spreading under a landed craft, destroys the c
   covers `blight_lose_share` of the land, or with the last craft.
 - **The map** in the top right corner shows the blight, the pads and the craft (north up); under it, the share of the
   land the blight holds.
-- Enemy craft that seed new blight are still to come.
+- Enemy craft that seed new blight and attack: see "Enemies" above.
 
 ## How it maps to the engine's fixed shape
 - **Modes:** Classic (the same lands every game), Endless (new lands every game), Daily (the lands of the day). Each
@@ -187,7 +212,7 @@ and a piece of story. Places to visit are named sites on the height map.
 2b. **The chase camera and trees.** Built: `game/render3d/` (engine candidates: see ENGINE_CANDIDATES.md),
    `game/trees.c`, `game/tree_shapes.c`.
 3. **The blight:** spreading, drawing, clearing by shooting. Sectors, five worlds and the end of a game. Built.
-4. **Enemies and objects:** growths, enemy craft, home pads.
+4. **Enemies and objects:** seeders, hunters and the target lock built; growths on the ground and structures to come.
 5. **Sound and art direction.** The engine's events give the first sounds, then the game's own (`game/sfx.def`,
    `game/music.def`).
 6. **The engine work** the game has proved it needs (above), then story and missions.

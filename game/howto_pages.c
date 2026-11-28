@@ -23,6 +23,12 @@ static const HowtoPage PAGES[] = {
         { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 0.3f, 0.9f, 1.0f, 1.0f }, false, "EACH SECTOR", "ENDS WHEN THE LAND IS CLEAN. THREE SECTORS THEN A NEW WORLD" },
         { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.3f, 0.25f, 1.0f }, false, "TOO LATE", "IF IT TAKES TOO MUCH OF THE LAND THE GAME IS LOST" },
     } },
+    { "ENEMIES", "THE BLIGHT HAS CRAFT OF ITS OWN", { 1.0f, 0.25f, 0.2f, 1.0f }, 4, {
+        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.15f, 0.4f, 1.0f }, false, "SEEDERS", "THEY PLANT NEW BLIGHT. DOWN THEM ALL TO END A SECTOR" },
+        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.4f, 0.15f, 1.0f }, false, "HUNTERS", "THEY COME IN AND FIRE BOLTS. KEEP MOVING TO SLIP THEM" },
+        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.72f, 0.2f, 1.0f }, false, "TARGET LOCK", "KEEP AN ENEMY IN THE BRACKETS UNTIL LOCK. THEN FIRE" },
+        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 0.3f, 0.9f, 1.0f, 1.0f }, false, "LEAD SIGHT", "PUT THE CROSS IN THE RING. SETTINGS: TARGET LOCK" },
+    } },
     { "LANDING", "COME DOWN SLOW AND LEVEL", { 1.0f, 0.72f, 0.2f, 1.0f }, 4, {
         { ART_SHIP_A, { 1.0f, 1.0f, 1.0f, 1.0f }, { 0.3f, 0.9f, 1.0f, 1.0f }, false, "YOUR SHADOW", "IT SHOWS WHERE THE GROUND IS UNDER YOU" },
         { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.3f, 0.25f, 1.0f }, false, "SINK AND DRIFT", "RED MEANS TOO FAST TO LAND. THE SEA IS NEVER SAFE" },
