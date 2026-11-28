@@ -35,6 +35,23 @@ colours, trees, wind and blight. After FROST the first world comes round again, 
 | ![CRAGS](docs/media/world-10.jpg) | ![FROST](docs/media/world-13.jpg) | ![Generated pictures](docs/media/pictures-still.jpg) |
 | **CRAGS** | **FROST** | **GRAPHICS: SPRITES** (generated pictures) |
 
+## Enemies and the target lock
+The blight has craft of its own. **Seeders** drift low over the land planting new blight, and every one must be
+brought down before a sector ends. **Hunters** come in from the second sector on, fire a burst of slow glowing bolts,
+pull away and come again; keep moving to slip them. Shots fall, so the guns help: keep an enemy in the brackets until
+they read **LOCK**, and a ring shows where to point for a shot to meet it. On AUTO a locked shot is turned onto the
+target by a few degrees; the difficulty sets how much, and the TARGET LOCK setting can make it a sight only, or turn it
+off.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/frebbs/Neon-Skimmer/media/enemies.webp" alt="A hunter's attack run: bolts, the lock brackets and the lead sight" width="720">
+</p>
+
+| | |
+|---|---|
+| ![The lock brackets on a hunter](docs/media/lock.jpg) | ![How to play: enemies](docs/media/how-to-enemies.jpg) |
+| **Target lock:** the brackets close in, the cross is where the guns point | **How to play:** seeders, hunters, the lock and the lead sight |
+
 ## Vectors or pictures
 Everything has a neon vector shape first; generated pictures (land textures, the landing pad, the trees) are optional
 and laid on the projected land. One setting switches between them, frame for frame:
@@ -70,10 +87,6 @@ Shift change the height it holds, and at 0 it lands by itself. With it off, Spac
 thrust, as in the flight games of 1987. The box on the ground shows where the shots land. Shoot the crimson blight off
 the land before it takes too much of it, and never touch down on it: the amber pads are always safe and refuel the craft.
 
-The blight has craft of its own: **seeders** drift low and plant new blight (every one must go before a sector ends),
-and **hunters** make attack runs with slow bolts you can slip by moving. Keep an enemy inside the brackets until they
-read LOCK, then fire: the lead sight (a ring) shows where shots will meet it.
-
 Settings has the game's own rows: PILOTING (Classic, the 1987 feel, or Assisted), MOUSE SPEED, INVERT AIM and TARGET
 LOCK (AUTO, SIGHT ONLY or OFF; how much it helps depends on the difficulty).
 
@@ -97,7 +110,8 @@ the DUNES); `tools/capture_media.sh` records the clips and screenshots above.
 
 ## How it is made
 The rules live in the World (`game/world.c`), a pure function of the seed and the input, so the tests run it
-headless: the land, the flight, the blight, the shots, the worlds, and the demo bot flying a minute in each world.
+headless: the land, the flight, the blight, the shots, the enemies, the target lock's firing solution, the worlds,
+and the demo bot flying a minute in each world.
 Every number a designer would tune is in `data/tuning.cfg` (one column per world where they differ), reloadable while
 playing a Debug build. The design is in [DESIGN.md](DESIGN.md), the shortcuts taken knowingly in
 [TECH_DEBT.md](TECH_DEBT.md).
