@@ -16,16 +16,22 @@
 
 #include <SDL3/SDL_stdinc.h>
 #include "game/land.h"
+#include "game/physics/spread.h"
 #include "render3d/painter3d.h"
 #include "render3d/view3d.h"
 #include "render/renderer.h"
+#include "render/texture.h"
 
 /* Adds every tile the view can see to 'p' as items of 'kind'. */
 void land_queue(Painter3 *p, const Land *land, const View3 *view, Uint16 kind);
 
 /* Draws the tile a queued item names ('index', as land_queue made it).
- * 'time' (seconds) moves the sea's shimmer. Reads the land only. */
-void land_draw_tile(Renderer *r, const Land *land, const View3 *view, Uint32 index, float time);
+ * 'blight' (may be NULL): one cell per tile, a taken cell is drawn
+ * blighted. 'atlas' (may be NULL): the game's atlas (game/art_atlas.h); with
+ * it the tile is filled with its picture, without it with flat colour.
+ * 'time' (seconds) moves the sea's shimmer and the blight's pulse. Reads
+ * the land and the blight only. */
+void land_draw_tile(Renderer *r, const Land *land, const Spread *blight, const Texture *atlas, const View3 *view, Uint32 index, float time);
 
 /* How far the view reaches, in game units (for fog, and for the trees). */
 float land_draw_reach(void);

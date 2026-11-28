@@ -12,5 +12,8 @@
  * table of names (used by data/achievements.txt).
  * ============================================================================= */
 
-GAME_EVENT(LANDED,   "landed")     /* the craft touched down gently; value = 1 on the home pad, 0 elsewhere */
+GAME_EVENT(LANDED,   "landed")     /* the craft touched down gently; value = 1 on the home pad, 2 on an outpost, 0 elsewhere */
 GAME_EVENT(FUEL_OUT, "fuel_out")   /* the tank just ran dry */
+GAME_EVENT(BLIGHT_CLEARED, "blight_cleared")   /* a shot cleaned blighted tiles; value = how many */
+GAME_EVENT(TREE_BURNED,    "tree_burned")      /* a shot burnt a blighted tree */
+GAME_EVENT(TREE_BLIGHTED,  "tree_blighted")    /* the blight got into trees; value = how many */

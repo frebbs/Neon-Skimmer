@@ -12,3 +12,5 @@
  * ============================================================================= */
 
 GAME_STAT(LANDINGS, "landings", "LANDINGS", STAT_ADD, LANDED, 1)
+GAME_STAT(CLEANSED, "cleansed", "TILES CLEANSED", STAT_ADD, BLIGHT_CLEARED, e->value)
+GAME_STAT(BURNED,   "burned",   "BLIGHTED TREES BURNT", STAT_ADD, TREE_BURNED, 1)

@@ -8,7 +8,8 @@
  *
  * The look (art direction, so the colours stay in code): dark fills lit by
  * their slope, outlines that run from teal in the lowlands to magenta on
- * the peaks, a deep blue sea that shimmers, and an amber home pad. Far
+ * the peaks, a deep blue sea that shimmers, amber landing pads, and the
+ * blight's throbbing crimson. Far
  * tiles fade into the dark (fog), so the window's far edge never shows as
  * a hard line.
  * ============================================================================= */
@@ -17,6 +18,7 @@
 
 #include <SDL3/SDL.h>
 #include "core/tuning.h"
+#include "game/art_atlas.h"
 
 static const Color LOW_LINE  = { 0.10f, 0.85f, 0.90f, 1.0f };   /* teal */
 static const Color MID_LINE  = { 0.55f, 0.35f, 1.00f, 1.0f };   /* violet */
@@ -24,6 +26,8 @@ static const Color HIGH_LINE = { 1.00f, 0.30f, 0.85f, 1.0f };   /* magenta */
 static const Color SEA_LINE  = { 0.12f, 0.30f, 1.00f, 1.0f };
 static const Color SEA_FILL  = { 0.01f, 0.02f, 0.09f, 1.0f };
 static const Color PAD_LINE  = { 1.00f, 0.72f, 0.20f, 1.0f };   /* amber */
+static const Color BLIGHT_LINE = { 1.00f, 0.10f, 0.25f, 1.0f };  /* crimson */
+static const Color BLIGHT_FILL = { 0.16f, 0.00f, 0.04f, 1.0f };
 
 /* Light comes from the north-west, high up: its direction, normalised by hand. */
 static const float LIGHT_X = -0.45f, LIGHT_Y = 0.80f, LIGHT_Z = 0.40f;
@@ -54,18 +58,6 @@ static float slope_light(float h00, float h10, float h01, float h11)
     return clampf(d, 0.0f, 1.0f);
 }
 
-/* The signed distance from 'a' to 'b' round the wrapping grid (-64 .. 63). */
-static int wrapped_delta(int a, int b)
-{
-    return land_wrap(b - a + LAND_CELLS / 2) - LAND_CELLS / 2;
-}
-
-static bool tile_on_pad(const Land *land, int i, int j)
-{
-    const int di = wrapped_delta(land->pad_i, i), dj = wrapped_delta(land->pad_j, j);
-    const int r = tune.land_pad_radius;
-    return di >= -r && di < r && dj >= -r && dj < r;
-}
 
 float land_draw_reach(void)
 {
@@ -80,7 +72,23 @@ float land_fog(float depth)
     return 1.0f - clampf(t, 0.0f, 1.0f);
 }
 
-static void draw_tile(Renderer *r, const Land *land, const View3 *v, int i, int j, float time)
+/* The texture coordinates of tile (i, j)'s corners in a cell whose picture
+ * spans 'span' x 'span' tiles, at (si, sj) within that span: [0] (i, j),
+ * [1] (i+1, j), [2] (i, j+1), [3] (i+1, j+1). The world's north (+j) is the
+ * picture's up (smaller v). A small inset keeps neighbouring cells out at
+ * small mip levels. */
+static void tile_uv(AtlasCell cell, int span, int si, int sj, Vec2 uv[4])
+{
+    const Vec2 o = atlas_cell_origin(cell);
+    const float inset = ATLAS_CELL_UV * 0.006f, s = (ATLAS_CELL_UV - 2.0f * inset) / (float)span;
+    const float u0 = o.x + inset + (float)si * s, v1 = o.y + ATLAS_CELL_UV - inset - (float)sj * s;
+    uv[0] = vec2(u0, v1);
+    uv[1] = vec2(u0 + s, v1);
+    uv[2] = vec2(u0, v1 - s);
+    uv[3] = vec2(u0 + s, v1 - s);
+}
+
+static void draw_tile(Renderer *r, const Land *land, const Spread *blight, const Texture *atlas, const View3 *v, int i, int j, float time)
 {
     const float tile = tune.land_tile_size;
     const float x0 = (float)i * tile, x1 = x0 + tile, z0 = (float)j * tile, z1 = z0 + tile;
@@ -96,24 +104,59 @@ static void draw_tile(Renderer *r, const Land *land, const View3 *v, int i, int 
     if (lit <= 0.0f) return;
 
     Color line, fill;
-    if (tile_on_pad(land, i, j)) {
+    /* With the atlas: the tile's picture, and which part of it (see tile_uv). */
+    AtlasCell cell = ATLAS_LAND_LOW;
+    int span = ATLAS_TEXTURE_TILES, si = land_wrap(i) % ATLAS_TEXTURE_TILES, sj = land_wrap(j) % ATLAS_TEXTURE_TILES;
+    const int pad = land_pad_at(land, i, j);
+    if (pad >= 0) {
+        cell = ATLAS_PAD;
+        span = tune.land_pad_radius * 2;
+        si = land_delta(land->pads_i[pad] - tune.land_pad_radius, i);
+        sj = land_delta(land->pads_j[pad] - tune.land_pad_radius, j);
+    }
+    if (pad >= 0) {
         line = PAD_LINE;
         fill = color_scale(PAD_LINE, tune.land_fill_brightness * (0.4f + 0.6f * slope_light(h00, h10, h01, h11)));
+    } else if (blight != NULL && spread_taken(blight, land_wrap(i), land_wrap(j))) {
+        /* The blight throbs: a slow beat over the land, quicker where it is fresh. */
+        const int age = spread_age(blight, land_wrap(i), land_wrap(j));
+        const float fresh = 1.0f - (float)SDL_min(age, 20) / 20.0f;
+        const float beat = 0.6f + 0.4f * SDL_sinf(time * (2.0f + 4.0f * fresh) + (float)(i * 3 + j * 5) * 0.4f);
+        line = color_scale(BLIGHT_LINE, beat * (1.0f + fresh));
+        fill = color_scale(BLIGHT_FILL, 0.6f + 0.6f * slope_light(h00, h10, h01, h11));
+        cell = ATLAS_BLIGHT;
     } else if (land_tile_is_sea(land, i, j)) {
         /* Waves of light roll across the sea: a slow sine over the tiles. */
         const float wave = 0.55f + 0.45f * SDL_sinf(time * tune.sea_shimmer_speed + (float)i * 0.7f + (float)j * 0.45f);
         line = color_scale(SEA_LINE, wave * tune.sea_line_brightness);
         fill = SEA_FILL;
+        cell = ATLAS_SEA;
     } else {
-        line = height_color(land, (h00 + h10 + h01 + h11) * 0.25f);
+        const float h = (h00 + h10 + h01 + h11) * 0.25f;
+        line = height_color(land, h);
         fill = color_scale(line, tune.land_fill_brightness * (0.25f + 0.75f * slope_light(h00, h10, h01, h11)));
+        const float t = (h - land->sea_level) / SDL_max(1.0f, tune.land_height_max - land->sea_level);
+        cell = t < 0.3f ? ATLAS_LAND_LOW : t < 0.62f ? ATLAS_LAND_MID : ATLAS_LAND_HIGH;
     }
     fill = color_scale(fill, lit);
     fill.a = 1.0f;   /* fills are opaque: they hide what is behind them */
     line = color_scale(line, lit * tune.land_line_brightness);
 
-    renderer_triangle(r, a, b, d, fill);
-    renderer_triangle(r, a, d, c, fill);
+    if (atlas != NULL) {
+        /* The picture, lit by the slope and faded by the fog; the blight throbs with its outline. */
+        Vec2 uv[4];
+        tile_uv(cell, span, si, sj, uv);
+        float k = tune.land_texture_brightness * lit * (0.35f + 0.65f * slope_light(h00, h10, h01, h11));
+        if (cell == ATLAS_BLIGHT) k *= 0.8f + 0.25f * SDL_sinf(time * 3.0f + (float)(i * 3 + j * 5) * 0.4f);
+        const Color tint = { k, k, k, 1.0f };
+        renderer_textured_triangle(r, atlas, a, b, d, uv[0], uv[1], uv[3], tint);
+        renderer_textured_triangle(r, atlas, a, d, c, uv[0], uv[3], uv[2], tint);
+        line = color_scale(line, tune.land_line_textured);
+        if (tune.land_line_textured <= 0.0f) return;   /* pictures without the grid */
+    } else {
+        renderer_triangle(r, a, b, d, fill);
+        renderer_triangle(r, a, d, c, fill);
+    }
     const float wl = tune.land_line_width * (0.5f + 0.5f * lit);   /* thinner far away */
     renderer_line(r, a, b, wl, line);
     renderer_line(r, b, d, wl, line);
@@ -147,7 +190,7 @@ void land_queue(Painter3 *p, const Land *land, const View3 *v, Uint16 kind)
     }
 }
 
-void land_draw_tile(Renderer *r, const Land *land, const View3 *v, Uint32 index, float time)
+void land_draw_tile(Renderer *r, const Land *land, const Spread *blight, const Texture *atlas, const View3 *v, Uint32 index, float time)
 {
-    draw_tile(r, land, v, (Sint16)(Uint16)(index >> 16), (Sint16)(Uint16)(index & 0xFFFFu), time);
+    draw_tile(r, land, blight, atlas, v, (Sint16)(Uint16)(index >> 16), (Sint16)(Uint16)(index & 0xFFFFu), time);
 }

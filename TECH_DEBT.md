@@ -2,10 +2,8 @@
 
 Shortcuts taken knowingly, with the reason and what paying each one back needs.
 
-## TD-001: the mouse steers by the pointer's place, not its movement
-The engine gives the pointer's place in game units only, so the craft's lean comes from how far the pointer is from the
-middle of the screen. The pointer can leave the window, and the operating system's cursor shows. The fix is relative
-mouse input in the engine (a captured pointer and its movement per tick). See DESIGN.md, "The technical approach".
+## TD-001: (paid) the mouse steered by the pointer's place
+Replaced by mouse-look on engine 0.9's relative mouse input (2026-11-28).
 
 ## TD-002: thrust is on or off (full, gentle, none)
 The engine gives the gamepad's triggers as buttons, so thrust has three steps instead of an analog throttle. The fix is
@@ -30,3 +28,15 @@ longer emits. The three craft will be redone as heavier, balanced and lighter ha
 The painter's list sorts tiles, trees and the craft by the depth of one point each, with a small bias for things that
 stand on a tile. Large or long things can sort wrongly against their neighbours. This is the period's trade-off and
 is invisible at the present sizes. The fix, if it shows, is to split large things or sort by their nearest point.
+
+## TD-007: the demo bot is a modest shot
+The attract-mode bot flies with the height hold, hunts the nearest blight, fires when the aim marker is on it, and
+refuels at the nearest pad (no crash in a 4-minute probe; it clears wave 1). It only fires at blight ahead of the camera
+and ignores blighted trees, so later waves outgrow it. Better: turn towards the target first, and burn trees.
+
+## TD-008: first-pass generated art
+The atlas (`assets/sprites/atlas.png`, `tools/build_atlas.py`) is a first pass: the textures are made tileable by
+mirroring, so their repeat shows as a kaleidoscope pattern (most on the rock); each tile takes one texture by its height,
+so the bands meet at hard edges; the craft is still its vector shape (a flat picture cannot show it leaning). Better:
+textures generated or edited to tile without mirroring, blending between bands (an engine feature), and textured faces
+for the craft's mesh.

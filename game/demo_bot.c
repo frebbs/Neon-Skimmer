@@ -1,11 +1,16 @@
 /* =============================================================================
  * game/demo_bot.c: the scripted player (see demo_bot.h)
  *
- * The bot flies the way a player does, through the mouse: it moves the
- * pointer to lean the craft and holds a button to thrust. Each tick it
- * picks a height to hold (a safe height over the highest ground or tree
- * just ahead) and a speed over the ground (north, weaving), and works out the
- * lean and thrust that steer towards them. It reads the World only.
+ * The bot flies the way a player does: the HEIGHT HOLD (game/world.h)
+ * keeps it over the ground, mouse motion turns it and tips the aim, the
+ * move keys lean it, and keys change the held height; the left button
+ * fires. Each tick it picks a target, the nearest blight or, with the tank
+ * low, the nearest landing pad:
+ *   - towards the blight it turns to face it, closes in, and tips the aim
+ *     until the aim marker (world_aim) is on the target, then fires;
+ *   - over a pad it slows, lowers the hold to 0 (the craft lands), waits
+ *     for a full tank, and climbs away.
+ * It reads the World only.
  * ============================================================================= */
 
 #include "game/demo_bot.h"
@@ -15,55 +20,126 @@
 #include "core/tuning.h"
 
 /* The bot's own way of flying (not tuning: it is a script, not a rule). */
-static const float BOT_HEIGHT = 220.0f;     /* units over the tallest tree that could be ahead */
-static const float BOT_SPEED  = 420.0f;     /* units per second, northwards */
-static const float BOT_WEAVE  = 300.0f;     /* units per second east-west, on a slow sine */
+static const float BOT_HEIGHT     = 320.0f;  /* the height it holds over the ground */
+static const float BOT_SPEED      = 420.0f;  /* its cruising speed over the ground, units per second */
+static const float BOT_WEAVE      = 300.0f;  /* with no blight, it tours north weaving east-west this fast */
+static const float BOT_HIT        = 1.2f;    /* fires when its aim is this many tiles from the target */
+static const float BOT_STAND_OFF  = 650.0f;  /* how far from the blight it holds while shooting it */
+static const float BOT_TURN       = 0.06f;   /* the most it turns in a tick, radians */
+static const float BOT_REFUEL_AT  = 0.4f;    /* share of a full tank at which it heads for a pad */
+static const float BOT_SETTLE     = 220.0f;  /* this near the pad's middle (well inside it) and slow, it lands */
 
-/* The highest ground under the craft now and where it will be soon. */
-static float ground_ahead(const World *w)
+/* The world point of the nearest blighted tile (the shortest way round the
+ * wrapping world), or false if the land is clean. */
+static bool nearest_blight(const World *w, Vec2 *target)
 {
-    const Craft *c = &w->craft;
-    float g = land_height_at(&w->land, c->pos.x, c->pos.z);
-    for (int s = 1; s <= 4; s++) {
-        const float t = 0.5f * (float)s;
-        g = SDL_max(g, land_height_at(&w->land, c->pos.x + c->vel.x * t, c->pos.z + c->vel.z * t));
+    const float tile = tune.land_tile_size;
+    const int ci = (int)SDL_floorf(w->craft.pos.x / tile), cj = (int)SDL_floorf(w->craft.pos.z / tile);
+    int best = 1 << 30;
+    for (int j = 0; j < LAND_CELLS; j++) {
+        for (int i = 0; i < LAND_CELLS; i++) {
+            if (!w->blight.grid.age[j][i]) continue;
+            const int di = land_delta(ci, i), dj = land_delta(cj, j), d = di * di + dj * dj;
+            if (d >= best) continue;
+            best = d;
+            *target = vec2(((float)(ci + di) + 0.5f) * tile, ((float)(cj + dj) + 0.5f) * tile);
+        }
     }
-    return g + tune.tree_height * 1.25f;   /* as if the tallest tree stood everywhere */
+    return best < (1 << 30);
+}
+
+/* The world point of the middle of the nearest landing pad. */
+static Vec2 nearest_pad(const World *w)
+{
+    const float tile = tune.land_tile_size;
+    const int ci = (int)SDL_floorf(w->craft.pos.x / tile), cj = (int)SDL_floorf(w->craft.pos.z / tile);
+    int best = 1 << 30;
+    Vec2 at = vec2(0.0f, 0.0f);
+    for (int p = 0; p < w->land.pad_count; p++) {
+        const int di = land_delta(ci, w->land.pads_i[p]), dj = land_delta(cj, w->land.pads_j[p]), d = di * di + dj * dj;
+        if (d >= best) continue;
+        best = d;
+        at = vec2((float)(ci + di) * tile, (float)(cj + dj) * tile);   /* a pad's middle is a corner */
+    }
+    return at;
+}
+
+/* Sets an action held or not, and its fresh press, as a device would. */
+static void hold_action(Input *in, Action a, bool down)
+{
+    in->down[a] = down;
+    in->pressed[a] = down && !in->was_down[a];
 }
 
 void demo_bot_input(const World *w, Input *in, Uint64 tick)
 {
     for (int a = 0; a < ACTION_COUNT; a++) in->was_down[a] = in->down[a];
-    /* On the game-over screen it taps FIRE now and then (to play again). */
-    in->down[ACTION_FIRE] = w->phase == PHASE_GAME_OVER && (tick % 30) == 0;
-    for (int a = 0; a < ACTION_COUNT; a++) in->pressed[a] = in->down[a] && !in->was_down[a];
-    in->move_x = 0.0f;
-    in->move_y = 0.0f;
-
+    for (int a = 0; a < ACTION_COUNT; a++) hold_action(in, (Action)a, false);
+    in->move_x = in->move_y = 0.0f;
+    in->mouse_dx = in->mouse_dy = 0.0f;
+    in->look_x = in->look_y = 0.0f;
+    for (int b = 0; b < INPUT_MOUSE_BUTTONS; b++) in->mouse_down[b] = false;
+    if (w->phase == PHASE_GAME_OVER) {   /* it taps FIRE now and then, to play again */
+        hold_action(in, ACTION_FIRE, (tick % 30) == 0);
+        return;
+    }
     const Craft *c = &w->craft;
     const float t = (float)tick / (float)GAME_TICK_RATE;
+    const Vec2 here = vec2(c->pos.x, c->pos.z);
 
-    /* Speed over the ground: lean towards the speed it wants (a lean of
-     * 1 per 600 units per second missing, at most half the furthest). */
-    const Vec2 want = vec2(BOT_WEAVE * SDL_sinf(t * 0.3f), BOT_SPEED);
+    /* The height hold must be on (USE switches it). */
+    hold_action(in, ACTION_USE, !w->hold_on && !in->was_down[ACTION_USE]);
+
+    /* Where to, and how fast. */
+    const bool refuel = c->fuel < tune.flight_fuel_max * BOT_REFUEL_AT || (c->landed && c->on_pad && c->fuel < tune.flight_fuel_max);
+    Vec2 want = vec2(BOT_WEAVE * SDL_sinf(t * 0.3f), BOT_SPEED);
+    Vec2 target = vec2(0.0f, 0.0f);
+    bool fire = false, land = false, aim = false;
+    float d = 0.0f;
+    if (refuel) {
+        target = nearest_pad(w);
+        const Vec2 to = vec2_sub(target, here);
+        d = vec2_length(to);
+        want = d > 1.0f ? vec2_scale(to, SDL_min(BOT_SPEED, d * 0.6f) / d) : vec2(0.0f, 0.0f);
+        land = d < BOT_SETTLE && vec2_length(vec2(c->vel.x, c->vel.z)) < 80.0f;
+    } else if (nearest_blight(w, &target)) {
+        const Vec2 to = vec2_sub(target, here);
+        d = SDL_max(vec2_length(to), 1.0f);
+        want = vec2_scale(to, clampf((d - BOT_STAND_OFF) * 0.8f, -BOT_SPEED * 0.5f, BOT_SPEED) / d);
+        aim = true;
+    }
+
+    /* Turn to face where it goes (or what it shoots): mouse motion sideways. */
+    const Vec2 face = aim ? vec2_sub(target, here) : want;
+    if (vec2_length(face) > 1.0f) {
+        const float turn = clampf(angle_delta(w->cam_yaw, SDL_atan2f(face.x, face.y)), -BOT_TURN, BOT_TURN);
+        in->mouse_dx = turn / SDL_max(tune.look_mouse_turn, 1.0e-6f);
+    }
+    /* Aim: tip the aim until the marker reaches the target, then fire. */
+    Vec3 impact;
+    if (aim && world_aim(w, &impact)) {
+        const float reach = vec2_length(vec2_sub(vec2(impact.x, impact.z), here));
+        const float tip = clampf((reach - d) * 0.0004f, -0.03f, 0.03f);   /* short: tip up (smaller pitch); long: down */
+        in->mouse_dy = tip / SDL_max(tune.look_mouse_aim, 1.0e-6f);
+        fire = vec2_length(vec2_sub(vec2(impact.x, impact.z), target)) < BOT_HIT * tune.land_tile_size && w->phase == PHASE_PLAYING;
+    }
+
+    /* Lean towards the speed it wants (a lean of 1 per 600 units per second
+     * missing, at most half the furthest), as move keys: relative to the
+     * camera, so turned back by its yaw (right and ahead). */
     Vec2 lean = vec2_scale(vec2_sub(want, vec2(c->vel.x, c->vel.z)), 1.0f / 600.0f);
     const float len = vec2_length(lean);
     if (len > 0.5f) lean = vec2_scale(lean, 0.5f / len);
-
-    /* Height: the climb it wants, then the push that gives it. */
-    const float error = ground_ahead(w) + BOT_HEIGHT - c->pos.y;
-    const float want_vy = clampf(error * 1.5f, -250.0f, 350.0f);
-    const float need = (want_vy - c->vel.y) * 3.0f + tune.flight_gravity;   /* units per second per second, upwards */
-    const float share = need / SDL_max(1.0f, tune.flight_thrust * flight_axis(lean).y);
-
-    /* The pointer works relative to the camera: turn the lean (over the
-     * ground) back by the camera's yaw into the screen's right and away. */
     const float s = SDL_sinf(w->cam_yaw), co = SDL_cosf(w->cam_yaw);
     const Vec2 screen = vec2(lean.x * co - lean.y * s, lean.x * s + lean.y * co);
-    in->mouse_seen = true;
-    in->mouse_moved = true;
-    in->mouse_x = (float)GAME_WIDTH * 0.5f + screen.x * tune.flight_mouse_range;
-    in->mouse_y = (float)GAME_HEIGHT * 0.5f - screen.y * tune.flight_mouse_range;
-    in->mouse_down[INPUT_MOUSE_LEFT] = c->landed || share > tune.flight_half_thrust + 0.1f;
-    in->mouse_down[INPUT_MOUSE_MIDDLE] = !in->mouse_down[INPUT_MOUSE_LEFT] && share > tune.flight_half_thrust * 0.5f;
+    const float k = 1.0f / SDL_max(tune.flight_stick_lean, 0.01f);
+    in->move_x = clampf(screen.x * k, -1.0f, 1.0f);
+    in->move_y = clampf(-screen.y * k, -1.0f, 1.0f);
+
+    /* The held height: down to 0 to land (and while refuelling), else its own. */
+    const bool waiting = c->landed && refuel;
+    const float wanted = (land || waiting) ? 0.0f : BOT_HEIGHT;
+    hold_action(in, ACTION_JUMP, w->hold_on && w->hold_height < wanted - 10.0f);
+    hold_action(in, ACTION_DASH, w->hold_on && w->hold_height > wanted + (wanted > 0.0f ? 10.0f : 0.0f));
+    in->mouse_down[INPUT_MOUSE_LEFT] = fire;
 }

@@ -36,6 +36,17 @@ to master), and **piloting options** give a more forgiving flight. Piloting is c
   angle limits are tuning values.
 - All of these numbers live in `data/tuning.cfg` and are found by playing, not copied.
 
+### The height hold (decided 2026-11-28)
+Aiming by leaning forward fights the flying (the lean also speeds the craft up and costs height near the ground), so
+the craft has a **height hold**, on by default (`hold_default`):
+- an autopilot works the engine to keep the craft a set height over the ground, looking ahead along its travel so it
+  climbs before a hill;
+- with it on, the thrust buttons change the held height (left button / Space / pad A up; middle button / Shift / left
+  shoulder down); lowered to 0 it brings the craft down gently and lands it;
+- E (pad Y) switches it off for the full 1987 feel, and on again at the height the craft is at.
+- The **guns point below the nose** (`shot_pitch_degrees`, 30), so a level craft hits the ground ahead, and an **aim
+  marker** on the ground (the square a shot cleans) shows where the shots will land, from their real arc.
+
 ### Piloting options (separate from the difficulty)
 The difficulty sets what the world does: the speed of the spread, the enemies, the fuel. Piloting sets how the craft
 responds to its pilot. Any piloting option can go with any difficulty.
@@ -47,7 +58,15 @@ responds to its pilot. Any piloting option can go with any difficulty.
 - Each option is a set of tuning values, not separate code paths, so all three run the same rules. Which option a run
   used is recorded with its score.
 
-### Controls
+### Controls (decided 2026-11-28: mouse-look)
+Leaning with the pointer and aiming by leaning proved too hard, so the game uses **mouse-look**, the layout of modern
+flight and shooting games: the mouse turns the camera (the facing, the way to fly and to fire) and tips the aim nearer
+or farther; the left button fires; W A S D lean the craft relative to the view; Space and Shift climb and descend (the
+height hold's height, or thrust with the hold off); E switches the hold. The engine captures the pointer while playing
+(`GAME_MOUSE_LOOK`, engine 0.9). Gamepad: left stick flies, right stick looks and aims. The guns follow the aim, not
+the craft's lean. The camera no longer swings by itself (`view_follow_rate` 0).
+
+### Controls (earlier, replaced by mouse-look)
 - **Mouse (the default):** as above. The pointer is captured and its movement per tick steers the craft.
 - **Gamepad:** the left stick sets the attitude (its deflection gives the tilt, the same mapping as the mouse's distance
   from the centre). A is full thrust and the left shoulder is the gentle thrust. Once the engine reads analog triggers,
@@ -71,16 +90,26 @@ responds to its pilot. Any piloting option can go with any difficulty.
 - **Objects on the land** are low-poly vector shapes, also projected and depth-sorted: home pads, structures, growths of the
   blight and enemy craft.
 
+## Safe landing spots
+Decided 2026-11-28: the land has **safe pads**. The home pad is in the middle of the world, and `land_outposts` outpost
+pads (4 by default) sit on dry ground, at least `land_outpost_spacing` tiles from each other. Every pad is flat, refuels a
+craft resting on it, and is **never taken by the blight** (nor is the ground just round it). Anywhere else, touching
+down on the blight, or the blight spreading under a landed craft, destroys the craft.
+
 ## The threat: the blight
-- The blight **spreads from tile to tile** across the land by simple, seeded rules: over time, the area it covers grows
-  from its sources.
-- Blighted tiles change colour and pulse. What grows on them turns hostile.
-- **Shooting** clears blighted tiles and destroys its growths. **Enemy craft** seed new blight and attack the player
-  (later waves).
-- **A wave** ends when the land is clean (or when the blight falls below a threshold, to be tuned). Then there is a pause
-  for refuelling and rearming, and the next wave starts with more sources and faster spread.
-- **The game ends** when the lives run out, or when the blight covers too much of the world (a lose condition to be
-  tuned).
+- Each wave the blight starts from a few **sources** (more each wave), on land and at least `blight_source_distance`
+  tiles from the home pad. Through the wave intro it waits; then it **spreads from tile to tile** at seeded steps,
+  faster in later waves and on harder levels. It never takes the sea or the pads.
+- **It gets into the trees.** A tree on blighted ground is blighted for good (crimson and magenta), and takes its tile
+  back at every step until it is shot down.
+- **Shooting:** FIRE sends shots from the guns, below the nose, with the craft's own speed, falling under gravity. The
+  aim marker shows where they land. A shot on the ground cleans the tiles round where it lands; a shot into a blighted
+  tree burns it; a healthy tree only stops it.
+- **A wave ends** when no tile and no tree is blighted (a bonus by wave number). **The game is lost** when the blight
+  covers `blight_lose_share` of the land, or with the last craft.
+- **The map** in the top right corner shows the blight, the pads and the craft (north up); under it, the share of the
+  land the blight holds.
+- Enemy craft that seed new blight are still to come.
 
 ## How it maps to the engine's fixed shape
 - **Modes:** Classic (the same world and waves every game), Endless (a new world every game), Daily (the world of the day).
@@ -89,6 +118,13 @@ responds to its pilot. Any piloting option can go with any difficulty.
 - **Three craft:** heavier, balanced and lighter handling (thrust, fuel, mass). This fits the engine as it is.
 - **Events, stats, achievements:** blight cleared, landing made, pads reached, waves cleared and so on, through the lists in
   `game/`.
+
+## The look with pictures (decided 2026-11-28)
+Generated art (Z-Image-Turbo on the local ComfyUI, `assets/SOURCES.md`) packed in one atlas (`tools/build_atlas.py`,
+`game/art_atlas.h`): textured ground (moss lowland, violet heath, cracked rock with magenta veins on the peaks, a dark
+sea, the crimson blight, an amber pad plate) and pictures of the trees, healthy and blighted, standing as billboards.
+With pictures on there is **no grid** (`land_line_textured` = 0); with GRAPHICS set to VECTOR, or no atlas file, the game
+is the neon wireframe it was. The craft, shots, aim marker and HUD stay neon vectors either way.
 
 ## The technical approach
 - **The rules stay 2D-free and pure.** The World holds the craft's 3D position, velocity and attitude, the height map and
@@ -121,6 +157,8 @@ and a piece of story. Places to visit are named sites on the height map.
    Built: `game/land.c`, `game/view3d.c`, `game/land_draw.c`.
 2. **The flight:** the craft with mouse attitude, thrust, gravity, fuel, landing and crashing. Tests for each rule.
    Built: `game/flight.c`, with Classic and Assisted piloting as columns of the `pilot_*` tuning rows.
+2c. **Safe pads, the blight and shooting.** Built: `game/blight.c`, `game/shots.c`, `game/minimap.c`, outposts in
+   `game/land.c`, and the spreading grid as an engine candidate, `game/physics/spread.c`.
 2b. **The chase camera and trees.** Built: `game/render3d/` (engine candidates: see ENGINE_CANDIDATES.md),
    `game/trees.c`, `game/tree_shapes.c`.
 3. **The blight:** spreading, drawing, clearing by shooting. Waves and the end of a game.

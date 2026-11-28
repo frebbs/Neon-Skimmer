@@ -2,11 +2,12 @@
  * game/world.h: one play session of Neon Skimmer (all the state of a game
  * in progress)
  *
- * THE FLIGHT PROTOTYPE. This World holds the land (game/land.h) and one
- * craft flown over it by the flight model (game/flight.h): lean with the
- * mouse or the stick, thrust against gravity, land gently or crash, and
- * keep clear of the trees. The camera swings round behind the craft's
- * travel. There is nothing to shoot yet and no blight (DESIGN.md).
+ * THE GAME SO FAR. This World holds the land (game/land.h) with its trees
+ * and safe landing pads, one craft flown over it by the flight model
+ * (game/flight.h), its shots (game/shots.h) and the BLIGHT (game/blight.h),
+ * which spreads over the land each wave. Shoot it clean to end the wave;
+ * land only where it is not (a pad is always safe); if it covers too much
+ * of the land, or the last craft is lost, the game is over.
  *
  * The World is plain data plus the rules that change it. It never draws
  * during an update and never touches the window, so the tests can run whole
@@ -39,10 +40,12 @@
 #include "render/art.h"
 #include "core/difficulty.h"
 #include "core/game_mode.h"
+#include "game/blight.h"
 #include "game/flight.h"
 #include "game/land.h"
 #include "render3d/view3d.h"
 #include "game/ship.h"
+#include "game/shots.h"
 #include "game/trees.h"
 
 /* kit: the screens ask for PHASE_PLAYING (play time counts) and
@@ -97,11 +100,17 @@ typedef struct World {
     Craft      craft;
     bool       alive;           /* false from a crash until the next craft waits on the pad */
     float      dead_time;       /* seconds since the crash (while !alive) */
-    bool       use_mouse;       /* the pointer steers (it moved last); otherwise the stick or keys */
+    float      aim_pitch;       /* radians below level that the guns point (the mouse's up and down) */
+    bool       hold_on;         /* the HEIGHT HOLD: an autopilot keeps the craft hold_height over the ground */
+    float      hold_height;     /* units over the ground it holds (0: it settles and lands) */
     float      cam_yaw, cam_prev_yaw;   /* the camera's facing (radians, 0 = north): it swings round
                                            behind the craft's travel; the controls are relative to it */
+    float      fire_cooldown;   /* seconds until the next shot may leave */
+    bool       wave_life_lost;  /* a craft was lost this wave (the "flawless" flag) */
+    Shot       shots[SHOT_MAX];
     Land       land;
     Trees      trees;
+    Blight     blight;
 
     ParticleSystem particles;   /* effects only: never read by the rules */
     EventQueue     events;      /* kit: this tick's events; the App dispatches them */
@@ -145,12 +154,28 @@ void world_cheat_clear_wave(World *w);              /* the wave ends now */
 
 /* ---- the game's own (the drawing, the demo bot and the tests use these) -- */
 
+/* How many blight sources wave 'wave' starts with. */
+int world_blight_sources(int wave);
+
 /* Where every craft starts: resting on the middle of the home pad. */
 Vec3 world_start_position(const World *w);
 
-/* What the pilot asks for this tick, from the mouse, the stick or the keys.
- * Uses (and updates) which device steers: the one that moved last. */
+/* What the pilot asks for this tick: the lean from the move keys (W A S D)
+ * or the left stick, relative to the way the camera faces (W = ahead); the
+ * thrust from the height hold, or (hold off) from JUMP and DASH. */
 FlightInput world_controls(World *w, const Input *in);
+
+/* Looking round (MOUSE-LOOK): the mouse's sideways motion or the right
+ * stick turns the camera (the facing, the way to fly and fire); its up and
+ * down motion tips the guns' aim nearer or farther. */
+void world_look(World *w, const Input *in, float dt);
+
+/* The way the guns point for a camera facing 'yaw' with the aim 'pitch'
+ * radians below level. A unit vector. */
+Vec3 world_gun_direction(float yaw, float pitch);
+
+/* Where a shot fired now would land ('impact'); false if nowhere. */
+bool world_aim(const World *w, Vec3 *impact);
 
 /* The camera for drawing the world with the craft at 'craft' and the
  * camera facing 'yaw' (both between two ticks): behind the craft and

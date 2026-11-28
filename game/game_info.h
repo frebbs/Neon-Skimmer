@@ -16,4 +16,5 @@
 #define GAME_TAGLINE      "SKIM LOW. STOP THE BLIGHT."  /* the line under it */
 #define GAME_WINDOW_NAME  "Neon Skimmer"         /* the window's title */
 #define GAME_SAVE_ORG     "neonkit"              /* SDL pref path: the folder of the maker ...  */
+#define GAME_MOUSE_LOOK   1                      /* the engine captures the pointer while playing: the mouse turns and aims (Input.mouse_dx/dy) */
 #define GAME_SAVE_APP     "neon_skimmer"         /* ... and the game: ~/.local/share/neonkit/neon_skimmer/ */

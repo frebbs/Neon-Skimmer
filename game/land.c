@@ -95,6 +95,36 @@ static void flatten(Land *land, int ci, int cj, int radius, float height)
     }
 }
 
+/* True if a pad at (i, j) would be at least tune.land_outpost_spacing tiles
+ * (each way, round the wrapping world) from every pad already placed. */
+static bool far_from_pads(const Land *land, int i, int j)
+{
+    for (int p = 0; p < land->pad_count; p++) {
+        const int d = SDL_max(SDL_abs(land_delta(land->pads_i[p], i)), SDL_abs(land_delta(land->pads_j[p], j)));
+        if (d < tune.land_outpost_spacing) return false;
+    }
+    return true;
+}
+
+/* The outposts: tried at places picked by the seed's hash, kept where the
+ * ground is dry and far enough from every other pad, then flattened at the
+ * height of the ground there (at least the pad height above the sea). */
+static void place_outposts(Land *land, Uint64 seed)
+{
+    enum { SALT_OUTPOST = 40, TRIES = 64 };
+    const int wanted = SDL_min(tune.land_outposts, (int)LAND_PADS_MAX - 1);
+    for (int t = 0; t < TRIES * wanted && land->pad_count < wanted + 1; t++) {
+        const int i = (int)(lattice(seed, SALT_OUTPOST, t, 0) * (float)LAND_CELLS);
+        const int j = (int)(lattice(seed, SALT_OUTPOST, t, 1) * (float)LAND_CELLS);
+        const float h = land->height[j][i];
+        if (h <= land->sea_level + 1.0f || !far_from_pads(land, i, j)) continue;
+        flatten(land, i, j, tune.land_pad_radius, SDL_max(h, land->sea_level + tune.land_pad_height));
+        land->pads_i[land->pad_count] = i;
+        land->pads_j[land->pad_count] = j;
+        land->pad_count++;
+    }
+}
+
 void land_generate(Land *land, Uint64 seed)
 {
     SDL_memset(land, 0, sizeof *land);
@@ -121,7 +151,11 @@ void land_generate(Land *land, Uint64 seed)
     /* The home pad: in the middle of the world, a little above the sea. */
     land->pad_i = LAND_CELLS / 2;
     land->pad_j = LAND_CELLS / 2;
+    land->pad_count = 1;
+    land->pads_i[0] = land->pad_i;
+    land->pads_j[0] = land->pad_j;
     flatten(land, land->pad_i, land->pad_j, tune.land_pad_radius, land->sea_level + tune.land_pad_height);
+    place_outposts(land, seed);
 }
 
 float land_corner(const Land *land, int i, int j)
@@ -156,6 +190,26 @@ float land_noise(Uint64 seed, int salt, int period, int i, int j)
 float land_hash01(Uint64 seed, int salt, int i, int j)
 {
     return lattice(seed, salt, i, j);
+}
+
+int land_pad_at(const Land *land, int i, int j)
+{
+    const int r = tune.land_pad_radius;
+    for (int p = 0; p < land->pad_count; p++) {
+        const int di = land_delta(land->pads_i[p], i), dj = land_delta(land->pads_j[p], j);
+        if (di >= -r && di < r && dj >= -r && dj < r) return p;
+    }
+    return -1;
+}
+
+bool land_near_pad(const Land *land, int i, int j, int margin)
+{
+    const int r = tune.land_pad_radius + margin;
+    for (int p = 0; p < land->pad_count; p++) {
+        const int di = land_delta(land->pads_i[p], i), dj = land_delta(land->pads_j[p], j);
+        if (di >= -r && di < r && dj >= -r && dj < r) return true;
+    }
+    return false;
 }
 
 float land_world_size(void)

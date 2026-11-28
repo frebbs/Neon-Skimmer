@@ -16,6 +16,9 @@
 #include "core/tuning.h"
 #include "game/backdrop.h"
 #include "game/land_draw.h"
+#include "game/art_atlas.h"
+#include "game/minimap.h"
+#include "render3d/billboard.h"
 #include "render3d/painter3d.h"
 #include "game/tree_shapes.h"
 #include "render/font.h"
@@ -30,9 +33,11 @@ static const Color HUD_DIM      = { 0.3f, 0.6f, 0.8f, 0.8f };
 static const Color HUD_WARN     = { 1.0f, 0.3f, 0.25f, 1.0f };
 static const Color TITLE_COLOR  = { 1.0f, 0.3f, 0.85f, 1.0f };
 static const Color PAD_COLOR    = { 1.0f, 0.72f, 0.2f, 1.0f };
+static const Color SHOT_COLOR   = { 1.0f, 0.95f, 0.45f, 1.0f };
+static const Color BLIGHT_COLOR = { 1.0f, 0.2f, 0.35f, 1.0f };
 
 /* What each item of the far-to-near list is (render3d/painter3d.h, in the engine). */
-enum { DRAW_TILE, DRAW_TREE, DRAW_SHADOW, DRAW_CRAFT };
+enum { DRAW_TILE, DRAW_TREE, DRAW_SHADOW, DRAW_CRAFT, DRAW_SHOT, DRAW_AIM };
 
 /* The list of this frame's things to draw: big, so in static memory. Only
  * drawing touches it, and only inside world_draw. */
@@ -126,12 +131,32 @@ static void queue_trees(const World *w, const View3 *v)
     }
 }
 
-static void draw_tree(const World *w, Renderer *r, const View3 *v, int n)
+/* A tree's picture from the atlas, standing on its base and facing the
+ * camera (render3d/billboard.h). Its height is the tree's, times
+ * tune.tree_picture_scale (a picture has its trunk and roots too). */
+static void draw_tree_picture(const Tree *tree, Renderer *r, const View3 *v, const Texture *atlas, Vec3 base, float brightness)
+{
+    const int k = (tree->kind == TREE_ORB ? 1 : 0) + (tree->blighted ? 2 : 0);
+    const Vec2 o = atlas_cell_origin((AtlasCell)(ATLAS_TREE_SPIRE + k));
+    const float wu = ATLAS_TREE_WIDTH[k] * ATLAS_CELL_UV, hu = ATLAS_TREE_HEIGHT[k] * ATLAS_CELL_UV;
+    const Vec2 uv0 = vec2(o.x + (ATLAS_CELL_UV - wu) * 0.5f, o.y + ATLAS_CELL_UV - hu);
+    const Vec2 uv1 = vec2(uv0.x + wu, o.y + ATLAS_CELL_UV);
+    const float height = tune.tree_height * tree->scale * tune.tree_picture_scale;
+    const float width = height * ATLAS_TREE_WIDTH[k] / ATLAS_TREE_HEIGHT[k];
+    const float k2 = brightness * tune.tree_picture_brightness;
+    billboard3_draw(r, v, atlas, base, width, height, uv0, uv1, (Color){ k2, k2, k2, 1.0f });
+}
+
+static void draw_tree(const World *w, Renderer *r, const View3 *v, const Texture *atlas, int n)
 {
     const Tree *tree = &w->trees.items[n];
     const Vec3 base = nearest_copy(tree->base, v->eye);
+    if (atlas != NULL) {
+        draw_tree_picture(tree, r, v, atlas, base, land_fog(view3_depth(v, base)));
+        return;
+    }
     const Mesh3Style style = {
-        .palette = tree_palette(tree->kind),
+        .palette = tree_palette(tree->kind, tree->blighted),
         .line_width = tune.land_line_width,
         .line_ref_depth = tune.view_eye_back,
         .brightness = land_fog(view3_depth(v, base)) * tune.tree_line_brightness,
@@ -139,6 +164,55 @@ static void draw_tree(const World *w, Renderer *r, const View3 *v, int n)
         .ambient = 0.35f,
     };
     mesh3_draw(r, v, tree_mesh(tree->kind), base, tune.tree_height * tree->scale, tree->yaw, &style);
+}
+
+/* The shots: a short hot streak from where each was a moment ago. */
+static void queue_shots(const World *w, const View3 *v)
+{
+    for (int i = 0; i < SHOT_MAX; i++) {
+        if (w->shots[i].active) painter3_add(&painter, view3_depth(v, w->shots[i].pos), DRAW_SHOT, (Uint32)i);
+    }
+}
+
+static void draw_shot(const World *w, Renderer *r, const View3 *v, int i, float alpha)
+{
+    const Shot *s = &w->shots[i];
+    const Vec3 at = vec3_lerp(s->prev_pos, s->pos, alpha);
+    const Vec3 tail = vec3_sub(at, vec3_scale(s->vel, 0.03f));   /* where it was 30 ms ago */
+    Vec2 a, b;
+    float depth = 1.0f;
+    if (!view3_project(v, at, &a, &depth) || !view3_project(v, tail, &b, NULL)) return;
+    const float width = SDL_max(1.5f, tune.vector_line_width * 2.0f * tune.view_eye_back / SDL_max(depth, 1.0f));
+    neon_line(r, b, a, width, color_scale(SHOT_COLOR, land_fog(depth) * 1.5f));
+}
+
+/* The aim marker: where the shots would land, drawn on the ground as the
+ * square of tiles a shot there cleans, with a cross at its middle. It
+ * hugs the land (each corner at the ground's height) and pulses gently. */
+static void draw_aim(const World *w, Renderer *r, const View3 *v, Vec3 at)
+{
+    const float half = ((float)tune.shot_clean_radius + 0.5f) * tune.land_tile_size;
+    const float lift = 4.0f;   /* just above the ground, so it is drawn on it */
+    const float pulse = 0.75f + 0.25f * SDL_sinf(w->time * 6.0f);
+    const float dx[5] = { -half, half, half, -half, -half }, dz[5] = { -half, -half, half, half, -half };
+    Vec2 q[5];
+    for (int k = 0; k < 5; k++) {
+        const float x = at.x + dx[k], z = at.z + dz[k];
+        if (!view3_project(v, vec3(x, land_height_at(&w->land, x, z) + lift, z), &q[k], NULL)) return;
+    }
+    const Color c = color_scale(SHOT_COLOR, pulse);
+    for (int k = 0; k < 4; k++) neon_line(r, q[k], q[k + 1], tune.vector_line_width, c);
+    /* The cross: two arms, each from one side of the middle to the other. */
+    const float arm = half * 0.4f;
+    const float ax[2][2] = { { -arm, arm }, { 0.0f, 0.0f } }, az[2][2] = { { 0.0f, 0.0f }, { -arm, arm } };
+    for (int k = 0; k < 2; k++) {
+        Vec2 a, b;
+        const float x0 = at.x + ax[k][0], z0 = at.z + az[k][0], x1 = at.x + ax[k][1], z1 = at.z + az[k][1];
+        if (view3_project(v, vec3(x0, land_height_at(&w->land, x0, z0) + lift, z0), &a, NULL)
+            && view3_project(v, vec3(x1, land_height_at(&w->land, x1, z1) + lift, z1), &b, NULL)) {
+            neon_line(r, a, b, tune.vector_line_width, c);
+        }
+    }
 }
 
 /* After a crash: sparks flying out from the wreck, in 3D, fading. */
@@ -211,6 +285,10 @@ static void draw_flight_hud(const World *w, Renderer *r)
     x += font_text_width(text, size) + gap;
     snprintf(text, sizeof text, "DRIFT %03d", (int)across);
     font_draw_text(r, text, vec2(x, y), size, FONT_ALIGN_LEFT, across > tune.pilot_land_max_slide[p] ? HUD_WARN : HUD_DIM);
+    /* The height hold, on the line above: the height it keeps, or OFF. */
+    if (w->hold_on) snprintf(text, sizeof text, "HOLD %04d", (int)w->hold_height);
+    else snprintf(text, sizeof text, "HOLD OFF   E: ON");
+    font_draw_text(r, text, vec2(m, y - size * 1.8f), size, FONT_ALIGN_LEFT, w->hold_on ? HUD_COLOR : HUD_DIM);
     font_draw_text(r, p == PILOTING_ASSISTED ? "ASSISTED" : "CLASSIC", vec2((float)GAME_WIDTH - m, y), size, FONT_ALIGN_RIGHT, HUD_DIM);
 
     /* The fuel gauge: a frame, and a bar that turns red when nearly empty. */
@@ -227,10 +305,23 @@ static void draw_flight_hud(const World *w, Renderer *r)
     const char *status = NULL;
     Color status_color = HUD_COLOR;
     if (!w->alive) { status = "CRASHED"; status_color = HUD_WARN; }
-    else if (c->landed && c->on_pad) { status = share < 1.0f ? "ON THE PAD: REFUELLING" : "ON THE PAD"; status_color = PAD_COLOR; }
+    else if (c->landed && c->on_pad) { status = share < 1.0f ? "ON A PAD: REFUELLING" : "ON A PAD"; status_color = PAD_COLOR; }
     else if (c->landed) status = "LANDED";
     else if (c->fuel <= 0.0f) { status = "OUT OF FUEL"; status_color = HUD_WARN; }
-    if (status != NULL) font_draw_text(r, status, vec2(cx, y - size * 2.0f), size, FONT_ALIGN_CENTER, status_color);
+    if (status != NULL) font_draw_text(r, status, vec2(cx, y - size * 2.8f), size, FONT_ALIGN_CENTER, status_color);
+}
+
+/* Top right, under the strip: the map, and the share of the land the blight holds. */
+static void draw_map(const World *w, Renderer *r)
+{
+    const float right = (float)GAME_WIDTH - tune.hud_margin, top = tune.hud_strip_height + tune.hud_margin;
+    minimap_draw(w, r, right, top);
+    const float size = hud_size(r, tune.hud_text_size) * 0.7f;
+    const float share = blight_share(&w->blight);
+    char text[32];
+    snprintf(text, sizeof text, "BLIGHT %d%%", (int)(share * 100.0f + 0.5f));
+    const bool danger = share >= tune.blight_lose_share * 0.75f;
+    font_draw_text(r, text, vec2(right, top + tune.hud_map_size + size * 1.6f), size, FONT_ALIGN_RIGHT, danger ? BLIGHT_COLOR : HUD_DIM);
 }
 
 /* The big words in the middle: WAVE n, WAVE CLEAR, GAME OVER. */
@@ -246,6 +337,9 @@ static void draw_messages(const World *w, Renderer *r)
         font_draw_text(r, "WAVE CLEAR", vec2(cx, cy - big * 0.5f), big * 0.8f, FONT_ALIGN_CENTER, HUD_COLOR);
     } else if (w->phase == PHASE_GAME_OVER) {
         font_draw_text(r, "GAME OVER", vec2(cx, cy - big * 0.5f), big, FONT_ALIGN_CENTER, TITLE_COLOR);
+        if (blight_share(&w->blight) >= tune.blight_lose_share) {
+            font_draw_text(r, "THE BLIGHT HAS TAKEN THE LAND", vec2(cx, cy + big * 0.35f), big * 0.35f, FONT_ALIGN_CENTER, BLIGHT_COLOR);
+        }
         if (w->phase_time >= tune.game_over_input_delay) {
             font_draw_text(r, "FIRE: PLAY AGAIN   ESC: TITLE", vec2(cx, cy + big * 0.9f), big * 0.35f, FONT_ALIGN_CENTER, HUD_DIM);
         }
@@ -261,30 +355,44 @@ void world_draw(const World *w, Renderer *r, const Art *art, Uint64 ui_tick, flo
     world_view(w, craft, lerpf(w->cam_prev_yaw, w->cam_yaw, alpha), &view);
 
     /* The scene: everything 3D into one list, sorted far to near, drawn in that order. */
+    Vec3 aim = vec3(0.0f, 0.0f, 0.0f);
     painter3_clear(&painter);
     land_queue(&painter, &w->land, &view, DRAW_TILE);
     queue_trees(w, &view);
+    queue_shots(w, &view);
     if (w->alive) {
         const Vec3 ground = vec3(craft.x, land_height_at(&w->land, craft.x, craft.z), craft.z);
         painter3_add(&painter, view3_depth(&view, ground) - tune.land_tile_size * 0.5f, DRAW_SHADOW, 0);
         painter3_add(&painter, view3_depth(&view, craft), DRAW_CRAFT, 0);
+        if (world_aim(w, &aim)) painter3_add(&painter, view3_depth(&view, aim) - tune.land_tile_size * 0.5f, DRAW_AIM, 0);
     }
     painter3_sort(&painter);
+    /* The atlas, when there is one (and pictures are on): the whole scene
+     * from one texture, its flat shapes from its white cell. */
+    const Texture *atlas = art_get(art, ART_ATLAS);
+    if (atlas != NULL) {
+        const Vec2 white = atlas_white();
+        renderer_set_atlas(r, atlas, white.x, white.y);
+    }
     const Vec2 attitude = vec2_lerp(w->craft.prev_attitude, w->craft.attitude, alpha);
     for (int k = 0; k < painter.count; k++) {
         const Painter3Item *item = &painter.items[k];
         switch (item->kind) {
-        case DRAW_TILE:   land_draw_tile(r, &w->land, &view, item->index, w->time); break;
-        case DRAW_TREE:   draw_tree(w, r, &view, (int)item->index); break;
+        case DRAW_TILE:   land_draw_tile(r, &w->land, &w->blight.grid, atlas, &view, item->index, w->time); break;
+        case DRAW_SHOT:   draw_shot(w, r, &view, (int)item->index, alpha); break;
+        case DRAW_AIM:    draw_aim(w, r, &view, aim); break;
+        case DRAW_TREE:   draw_tree(w, r, &view, atlas, (int)item->index); break;
         case DRAW_SHADOW: draw_shadow(w, r, &view, craft); break;
         case DRAW_CRAFT:  draw_craft(w, r, &view, craft, attitude); break;
         default: break;
         }
     }
     if (!w->alive) draw_wreck(w, r, &view);
+    renderer_set_atlas(r, NULL, 0.0f, 0.0f);   /* the HUD and the effects as usual */
     particles_draw(&w->particles, r, alpha, art_dot(art));
 
     draw_top_strip(w, r);
     draw_flight_hud(w, r);
+    draw_map(w, r);
     draw_messages(w, r);
 }

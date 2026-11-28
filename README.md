@@ -4,14 +4,23 @@ A new arcade game built on Neon Kit, an engine for arcade games written in code 
 runs today is a starter: a ship that moves and shoots.
 
 ## Controls
-- **Mouse:** move the pointer away from the middle of the screen to lean the craft that way. The left button is full
-  thrust and the middle button is gentle thrust.
-- **Gamepad:** the left stick leans, A is thrust and the left shoulder is gentle thrust.
-- **Keyboard:** the arrows or WASD lean, Space is thrust and Shift is gentle thrust.
-- Land slowly and level. Land on the amber pad to refuel. Esc pauses.
+| | Keyboard and mouse | Gamepad |
+|---|---|---|
+| Look round (and so the way to fly and fire) | move the mouse left / right | right stick |
+| Aim nearer / farther | move the mouse down / up | right stick |
+| Fire | left button (or Ctrl) | X |
+| Fly forward / back / left / right | W / S / A / D | left stick |
+| Climb / descend | Space / Shift | A / left shoulder |
+| Height hold on / off | E | Y |
+| Pause | Esc | Start |
+
+The height hold (on at the start) keeps the craft over the ground: Space and Shift change the height it holds, and at 0
+it lands by itself. With it off, Space is full thrust and Shift gentle thrust, as in the flight games of 1987. The box
+on the ground shows where the shots land. Shoot the crimson blight off the land before it takes too much of it, and
+never touch down on it: the amber pads are always safe and refuel the craft.
 
 ## Build and run
-Needs the Neon Kit engine, version 0.8 or later, beside this folder (`../neon-kit`), and what the engine needs: CMake 3.25+, Ninja, a C17 compiler,
+Needs the Neon Kit engine, version 0.9 or later, beside this folder (`../neon-kit`), and what the engine needs: CMake 3.25+, Ninja, a C17 compiler,
 SDL3, Python 3, and the Vulkan shader tools.
 
 ```sh
@@ -22,3 +31,7 @@ ctest --test-dir build --output-on-failure
 ```
 
 The engine somewhere else: add `-DNEON_KIT_DIR=/path/to/neon-kit` to the first line.
+
+## Licence
+The code is MIT ([LICENSE](LICENSE)); the art is CC BY-NC 4.0 ([assets/LICENSE](assets/LICENSE)), with every prompt, seed and model
+in [assets/SOURCES.md](assets/SOURCES.md). It builds on Neon Kit, the engine, in its own repository.
