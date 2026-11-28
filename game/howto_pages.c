@@ -23,6 +23,13 @@ static const HowtoPage PAGES[] = {
         { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 0.3f, 0.9f, 1.0f, 1.0f }, false, "EACH SECTOR", "ENDS WHEN THE LAND IS CLEAN. THREE SECTORS THEN A NEW WORLD" },
         { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.3f, 0.25f, 1.0f }, false, "TOO LATE", "IF IT TAKES TOO MUCH OF THE LAND THE GAME IS LOST" },
     } },
+    { "WEAPONS", "FIVE ON THE RACK. AMMO AND UPGRADES IN CRATES", { 1.0f, 0.75f, 0.2f, 1.0f }, 5, {
+        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 0.3f, 0.9f, 1.0f, 1.0f }, false, "1 TO 5 / WHEEL", "CHOOSE A WEAPON. TAB OR RIGHT BUTTON: THE NEXT ONE" },
+        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.75f, 0.2f, 1.0f }, false, "PULSE / SCATTER", "THE PULSE NEVER RUNS OUT. SCATTER SPRAYS A PATCH" },
+        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.45f, 0.15f, 1.0f }, false, "LANCE / MORTAR", "A STRAIGHT BEAM. A SHELL THAT CLEANS A WIDE CIRCLE" },
+        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.3f, 0.9f, 1.0f }, false, "SEEKER", "MISSILES THAT FIND THE LOCKED TARGET" },
+        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "CRATES", "FLY OVER THEM. AMMO FROM SEEDERS. UPGRADES FROM HUNTERS" },
+    } },
     { "ENEMIES", "THE BLIGHT HAS CRAFT OF ITS OWN", { 1.0f, 0.25f, 0.2f, 1.0f }, 4, {
         { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.15f, 0.4f, 1.0f }, false, "SEEDERS", "THEY PLANT NEW BLIGHT. DOWN THEM ALL TO END A SECTOR" },
         { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.4f, 0.15f, 1.0f }, false, "HUNTERS", "THEY COME IN AND FIRE BOLTS. KEEP MOVING TO SLIP THEM" },

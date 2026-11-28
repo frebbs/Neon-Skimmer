@@ -33,6 +33,7 @@ static const float BOT_REFUEL_AT  = 0.4f;    /* share of a full tank at which it
 static const float BOT_SETTLE     = 220.0f;  /* this near the pad's middle (well inside it) and slow, it lands */
 static const float BOT_DOGFIGHT   = 1400.0f; /* a hunter this near is the target */
 static const float BOT_LEAD       = 0.8f;    /* seconds ahead of a seeder it aims */
+static const float BOT_CRATE_REACH = 1400.0f; /* a crate this near is worth a detour */
 
 /* The nearest enemy of 'kind' (the short way round), its index, or -1. */
 static int nearest_enemy(const World *w, EnemyKind kind, Vec3 *at)
@@ -115,6 +116,24 @@ static Vec2 nearest_pad(const World *w)
     return at;
 }
 
+/* The nearest crate within 'reach' of the craft (in 2D), or false. */
+static bool nearest_crate(const World *w, float reach, Vec2 *at)
+{
+    bool found = false;
+    float best = reach;
+    for (int i = 0; i < PICKUP_MAX; i++) {
+        const Pickup *c = &w->pickups.items[i];
+        if (!c->active) continue;
+        const Vec3 p = enemies_near_copy(c->pos, w->craft.pos);
+        const float d = vec2_length(vec2(p.x - w->craft.pos.x, p.z - w->craft.pos.z));
+        if (d >= best) continue;
+        best = d;
+        *at = vec2(p.x, p.z);
+        found = true;
+    }
+    return found;
+}
+
 /* Sets an action held or not, and its fresh press, as a device would. */
 static void hold_action(Input *in, Action a, bool down)
 {
@@ -137,6 +156,27 @@ static void lean_towards(const World *w, Input *in, Vec2 want)
     const float k = 1.0f / SDL_max(tune.flight_stick_lean, 0.01f);
     in->move_x = clampf(screen.x * k, -1.0f, 1.0f);
     in->move_y = clampf(-screen.y * k, -1.0f, 1.0f);
+}
+
+/* Takes 'want' in hand (its number key) if it is ready and not already held. */
+static void choose_weapon(const World *w, Input *in, WeaponId want)
+{
+    static const Action KEYS[WEAPON_COUNT] = { ACTION_WEAPON_1, ACTION_WEAPON_2, ACTION_WEAPON_3, ACTION_WEAPON_4, ACTION_WEAPON_5 };
+    if (w->arsenal.selected != want && arsenal_ready(&w->arsenal, want)) hold_action(in, KEYS[want], !in->was_down[KEYS[want]]);
+}
+
+/* The weapon for the job: the lance against a hunter; the mortar (else a
+ * seeker) against a seeder; the mortar (else the scatter) against blight;
+ * the pulse otherwise. */
+static WeaponId weapon_for(const World *w, bool fighting, bool blight)
+{
+    if (fighting) return arsenal_ready(&w->arsenal, WEAPON_LANCE) ? WEAPON_LANCE : WEAPON_PULSE;
+    if (!blight) {   /* a seeder: the mortar's burst catches it, a seeker finds it */
+        if (arsenal_ready(&w->arsenal, WEAPON_MORTAR)) return WEAPON_MORTAR;
+        return arsenal_ready(&w->arsenal, WEAPON_SEEKER) && w->lock.target >= 0 ? WEAPON_SEEKER : WEAPON_PULSE;
+    }
+    if (arsenal_ready(&w->arsenal, WEAPON_MORTAR)) return WEAPON_MORTAR;
+    return arsenal_ready(&w->arsenal, WEAPON_SCATTER) ? WEAPON_SCATTER : WEAPON_PULSE;
 }
 
 void demo_bot_input(const World *w, Input *in, Uint64 tick)
@@ -162,7 +202,7 @@ void demo_bot_input(const World *w, Input *in, Uint64 tick)
     const bool refuel = c->fuel < tune.flight_fuel_max * BOT_REFUEL_AT || (c->landed && c->on_pad && c->fuel < tune.flight_fuel_max);
     Vec2 want = vec2(BOT_WEAVE * SDL_sinf(t * 0.3f), BOT_SPEED);
     Vec2 target = vec2(0.0f, 0.0f);
-    bool fire = false, land = false, aim = false, fighting = false;
+    bool fire = false, land = false, aim = false, fighting = false, blight = false;
     float d = 0.0f;
     Vec3 enemy;
     const int hunter = nearest_enemy(w, ENEMY_HUNTER, &enemy);
@@ -175,6 +215,10 @@ void demo_bot_input(const World *w, Input *in, Uint64 tick)
         d = vec2_length(to);
         want = d > 1.0f ? vec2_scale(to, SDL_min(BOT_SPEED, d * 0.6f) / d) : vec2(0.0f, 0.0f);
         land = d < BOT_SETTLE && vec2_length(vec2(c->vel.x, c->vel.z)) < 80.0f;
+    } else if (nearest_crate(w, BOT_CRATE_REACH, &target)) {   /* a crate close by: fly through it */
+        const Vec2 to = vec2_sub(target, here);
+        d = vec2_length(to);
+        want = d > 1.0f ? vec2_scale(to, SDL_min(BOT_SPEED, d * 1.2f) / d) : vec2(0.0f, 0.0f);
     } else if (nearest_enemy(w, ENEMY_SEEDER, &enemy) >= 0) {
         const int i = nearest_enemy(w, ENEMY_SEEDER, &enemy);
         const Vec3 v = w->enemies.items[i].vel;
@@ -187,8 +231,9 @@ void demo_bot_input(const World *w, Input *in, Uint64 tick)
         const Vec2 to = vec2_sub(target, here);
         d = SDL_max(vec2_length(to), 1.0f);
         want = vec2_scale(to, clampf((d - BOT_STAND_OFF) * 0.8f, -BOT_SPEED * 0.5f, BOT_SPEED) / d);
-        aim = true;
+        aim = blight = true;
     }
+    choose_weapon(w, in, weapon_for(w, fighting, blight));
 
     /* Turn to face where it goes (or what it shoots): mouse motion sideways. */
     const Vec2 face = aim ? vec2_sub(target, here) : want;

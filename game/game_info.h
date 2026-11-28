@@ -12,6 +12,10 @@
  * ============================================================================= */
 #pragma once
 
+#include <stdbool.h>
+#include "audio/sfx.h"         /* SfxId: the sound hook below */
+#include "core/events.h"       /* GameEvent */
+
 #define GAME_NAME         "NEON SKIMMER"         /* the logo on the title screen (the vector font: A-Z 0-9 and a few signs) */
 #define GAME_TAGLINE      "SKIM LOW. STOP THE BLIGHT."  /* the line under it */
 #define GAME_WINDOW_NAME  "Neon Skimmer"         /* the window's title */
@@ -20,6 +24,9 @@
 #define GAME_WORD_WAVE    "SECTOR"               /* the engine's screens: one stage of the game (game/realms.h) */
 #define GAME_WORD_WAVES   "SECTORS"
 #define GAME_SHIP_STATS   skimmer_ship_stats     /* the launch screen's short line about a craft (game/ship.c) */
-#define GAME_APPLY_SETTINGS skimmer_apply_settings  /* the game's own settings (game/settings.def) reach the World (game/world.c) */
+#define GAME_APPLY_SETTINGS skimmer_settings_hook  /* the game's own settings (game/settings.def) reach the World; the first call adds the mouse wheel (game/wheel.c) */
+/* Each weapon's own firing sound (game/craft_shape.c). */
+bool skimmer_sound_for_event(const GameEvent *e, SfxId *id, float *volume);
+#define GAME_SOUND_FOR_EVENT skimmer_sound_for_event
 #define GAME_MOUSE_LOOK   1                      /* the engine captures the pointer while playing: the mouse turns and aims (Input.mouse_dx/dy) */
 #define GAME_SAVE_APP     "neon_skimmer"         /* ... and the game: ~/.local/share/neonkit/neon_skimmer/ */

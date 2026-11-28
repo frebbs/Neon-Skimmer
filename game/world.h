@@ -43,6 +43,8 @@
 #include "game/blight.h"
 #include "game/enemies.h"
 #include "game/lock.h"
+#include "game/arsenal.h"
+#include "game/pickups.h"
 #include "game/flight.h"
 #include "game/land.h"
 #include "render3d/view3d.h"
@@ -119,7 +121,12 @@ typedef struct World {
     Blight     blight;
     Enemies    enemies;
     Lock       lock;            /* the target, its lock and the lead sight (game/lock.h) */
-    LockMode   lock_mode;       /* the TARGET LOCK setting (the demo: AUTO) */         /* the seeders and hunters, and the hunters' bolts (game/enemies.h) */
+    LockMode   lock_mode;       /* the TARGET LOCK setting (the demo: AUTO) */
+    Arsenal    arsenal;         /* the five weapons, their ammo and levels (game/arsenal.h) */
+    Pickups    pickups;         /* the crates of ammo and upgrades (game/pickups.h) */
+    Vec3       beam_from, beam_to;   /* the LANCE's last beam, shown for beam_time seconds */
+    float      beam_time;
+    float      muzzle_flash;    /* seconds left of the guns' flash after a shot */         /* the seeders and hunters, and the hunters' bolts (game/enemies.h) */
 
     ParticleSystem particles;   /* effects only: never read by the rules */
     Particles3     effects3;    /* 3D effects (exhaust, explosions, spores): never read by the rules */
@@ -172,6 +179,16 @@ void skimmer_dev_scene(World *w, int stage);
  * calls this (GAME_APPLY_SETTINGS) after every change and every start of a
  * game. The piloting option is kept for "play again"; the demo keeps its own. */
 void skimmer_apply_settings(World *w, const int *values);
+
+/* The engine's GAME_APPLY_SETTINGS: installs the mouse wheel's watch the
+ * first time (game/wheel.c), then skimmer_apply_settings. */
+void skimmer_settings_hook(World *w, const int *values);
+
+
+/* For the game's own files (game/weapons.c): an event out (to sounds,
+ * stats and achievements), and points (times the difficulty's multiplier). */
+void world_emit(World *w, EventType type, int value);
+void world_add_score(World *w, int points);
 
 /* Seconds the current sector's intro lasts (a new world's is longer). */
 float world_intro_time(const World *w);

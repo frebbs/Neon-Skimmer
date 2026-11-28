@@ -30,6 +30,12 @@ set(NEON_GAME_SOURCES
         game/realms.c
         game/enemies.c
         game/lock.c
+        game/arsenal.c
+        game/pickups.c
+        game/weapons.c
+        game/wheel.c
+        game/craft_shape.c
+        game/arsenal_draw.c
         game/enemy_shapes.c
         game/land_draw.c
         game/trees.c
@@ -45,4 +51,4 @@ set(NEON_GAME_SOURCES
 )
 
 # The game's own tests (tests/test_<name>.c in this folder).
-set(NEON_GAME_TESTS neon_skimmer)
+set(NEON_GAME_TESTS neon_skimmer arsenal)

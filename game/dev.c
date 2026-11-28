@@ -6,6 +6,9 @@
  *                         steps at once, into the trees too: footage and
  *                         checks with a land already taken
  *                         (tools/capture_media.sh). The run then never counts.
+ *   NEON_ARSENAL=1        every weapon at its top level with a full load of
+ *                         ammo: footage of all five (tools/capture_media.sh).
+ *                         The run then never counts.
  * ============================================================================= */
 
 #include "game/world.h"
@@ -15,6 +18,13 @@
 
 void skimmer_dev_scene(World *w, int stage)
 {
+    if (stage == 1 && SDL_getenv("NEON_ARSENAL") != NULL) {
+        for (int k = 0; k < WEAPON_COUNT; k++) {
+            w->arsenal.level[k] = WEAPON_LEVEL_MAX;
+            w->arsenal.ammo[k] = tune.weapon_ammo_max[k];
+        }
+        w->cheated = true;
+    }
     const char *steps = SDL_getenv("NEON_BLIGHT_STEPS");   /* borrowed: owned by the environment */
     if (stage != 1 || steps == NULL) return;
     const int n = SDL_clamp(SDL_atoi(steps), 0, 1000);

@@ -14,6 +14,7 @@
 #include <stdbool.h>
 #include "game/land.h"
 #include "game/trees.h"
+#include "game/arsenal.h"
 #include "render3d/math3d.h"
 
 enum { SHOT_MAX = 24, SHOT_HITS_MAX = SHOT_MAX };
@@ -22,6 +23,8 @@ typedef struct Shot {
     Vec3  pos, prev_pos;   /* prev_pos: last tick's, for drawing a streak */
     Vec3  vel;
     float life;            /* seconds left */
+    WeaponId weapon;       /* what fired it: the PULSE, a SCATTER pellet, a MORTAR shell, a SEEKER (game/arsenal.h) */
+    int   target;          /* a SEEKER's target (an enemy's index), or -1 */
     bool  active;
 } Shot;
 
@@ -34,10 +37,14 @@ typedef struct ShotHit {
     ShotHitKind kind;
     Vec3        at;
     int         tree;
+    WeaponId    weapon;   /* what the shot was */
 } ShotHit;
 
-/* Fires one shot from 'pos' at 'vel' if the pool has room; true if it did. */
+/* Fires one shot from 'pos' at 'vel' if the pool has room; true if it did.
+ * A PULSE shot (shots_fire), or any weapon's (shots_fire_weapon, lasting
+ * 'life' seconds). A SEEKER does not fall. */
 bool shots_fire(Shot shots[SHOT_MAX], Vec3 pos, Vec3 vel);
+bool shots_fire_weapon(Shot shots[SHOT_MAX], Vec3 pos, Vec3 vel, WeaponId weapon, float life, int target);
 
 /* Moves every shot one tick (gravity, the world's wrap) and ends those that
  * hit something or ran out of time. The hits are written to 'hits' (room
