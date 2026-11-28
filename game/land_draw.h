@@ -16,7 +16,7 @@
 
 #include <SDL3/SDL_stdinc.h>
 #include "game/land.h"
-#include "game/physics/spread.h"
+#include "physics/spread.h"
 #include "render3d/painter3d.h"
 #include "render3d/view3d.h"
 #include "render/renderer.h"

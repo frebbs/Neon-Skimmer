@@ -18,7 +18,7 @@
 #include <stdbool.h>
 #include "core/rng.h"
 #include "game/land.h"
-#include "game/physics/spread.h"
+#include "physics/spread.h"
 #include "game/trees.h"
 
 typedef struct Blight {

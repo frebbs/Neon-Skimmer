@@ -20,7 +20,6 @@
 #include "game/land.h"
 #include "render3d/view3d.h"
 #include "game/trees.h"
-#include "game/physics/spread.h"
 
 /* Runs the intro out, so the game is in PHASE_PLAYING. */
 static void to_playing(World *w, Input *in)
@@ -73,55 +72,6 @@ static void test_land(void)
         flat = flat && land_corner(&a, a.pad_i + d, a.pad_j) == pad && land_corner(&a, a.pad_i, a.pad_j - d) == pad;
     }
     CHECK(flat);
-}
-
-/* ---- physics/spread.h: the engine candidate -------------------------------- */
-
-static void test_spread(void)
-{
-    static Spread s, t;
-    Rng rng, rng2;
-    spread_init(&s, 16, 8, false);
-    CHECK(s.w == 16 && s.h == 8 && s.count == 0);
-    /* Blocked cells are never taken; outside a grid that does not wrap is nothing. */
-    spread_block(&s, 3, 3, true);
-    CHECK(!spread_take(&s, 3, 3) && !spread_take(&s, -1, 0) && !spread_taken(&s, 99, 0));
-    CHECK(spread_take(&s, 5, 4) && s.count == 1 && spread_age(&s, 5, 4) == 1);
-    /* With chance 1 it grows every step, never into the blocked cell, and the count stays true. */
-    rng_seed(&rng, 7, 1);
-    for (int k = 0; k < 40; k++) spread_step(&s, &rng, 1.0f);
-    int counted = 0;
-    for (int y = 0; y < s.h; y++) {
-        for (int x = 0; x < s.w; x++) counted += spread_taken(&s, x, y);
-    }
-    CHECK(counted == s.count && s.count > 1 && !spread_taken(&s, 3, 3) && s.count <= 16 * 8 - 1);
-    CHECK(spread_age(&s, 5, 4) > 1);   /* the first cell has aged */
-    /* With chance 0 nothing new is taken. */
-    const int before = s.count;
-    CHECK(spread_step(&s, &rng, 0.0f) == 0 && s.count == before);
-    /* Clearing an area. */
-    const int cleared = spread_clear_area(&s, 5, 4, 1);
-    CHECK(cleared > 0 && s.count == before - cleared && !spread_taken(&s, 5, 4));
-    /* Blocking a taken cell clears it. */
-    spread_take(&s, 10, 1);
-    const int c2 = s.count;
-    spread_block(&s, 10, 1, true);
-    CHECK(s.count == c2 - 1 && !spread_taken(&s, 10, 1));
-    /* A grid that wraps: the cell left of 0 is the last one. */
-    spread_init(&t, 8, 8, true);
-    CHECK(spread_take(&t, -1, 0) && spread_taken(&t, 7, 0));
-    /* The same seed spreads the same way. */
-    spread_init(&s, 32, 32, true);
-    spread_init(&t, 32, 32, true);
-    spread_take(&s, 4, 4);
-    spread_take(&t, 4, 4);
-    rng_seed(&rng, 99, 1);
-    rng_seed(&rng2, 99, 1);
-    for (int k = 0; k < 30; k++) {
-        spread_step(&s, &rng, 0.4f);
-        spread_step(&t, &rng2, 0.4f);
-    }
-    CHECK(SDL_memcmp(&s, &t, sizeof s) == 0 && s.count > 1);
 }
 
 /* ---- game/land.h: the pads ---------------------------------------------- */
@@ -928,7 +878,6 @@ static void test_words(void)
 int main(void)
 {
     printf("test_neon_skimmer\n");
-    test_spread();
     test_land();
     test_pads();
     test_trees();

@@ -32,7 +32,6 @@ set(NEON_GAME_SOURCES
         game/blight.c
         game/shots.c
         game/minimap.c
-        game/physics/spread.c
         game/tree_shapes.c
         game/demo_bot.c
         game/dev.c
