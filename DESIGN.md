@@ -1,0 +1,126 @@
+# Neon Skimmer: design
+
+Neon Skimmer is a 3D flight game in the style of the late 1980s. A heavy thrust craft skims low over a glowing landscape to
+stop a blight that spreads across the land. It is built on Neon Kit, and it is also the engine's first 3D-projected game,
+which tests how far the engine can stretch.
+
+## Inspiration, and what is our own
+The game belongs to the family of 1987-era home-computer flight games, with *Lander* on the Acorn Archimedes as its
+nearest relative: one craft, gravity and inertia, steered by the mouse over a landscape seen from behind. Mark Moxon's
+annotated source of that game is read to understand the techniques of the period (projecting a landscape, drawing it
+from back to front, a simple flight model). No code, data, constants, layouts, art or sound are taken from it. The name, the
+world, the look, the threat, the story and the missions belong to Neon Skimmer.
+
+Decided 2026-11-28: the name is **Neon Skimmer**. The goal is a **spreading threat**, and the controls are **mouse-first**
+with **full gamepad support**. The default handling keeps the **faithful feel** of the period (heavy, momentum-driven, hard
+to master), and **piloting options** give a more forgiving flight. Piloting is chosen separately from the difficulty.
+
+## Pillars
+1. **The flight is the game.** Gravity, thrust and inertia, with nothing to dampen them. Flying well is the skill, and a
+   crash comes from the player's own mistake, never from the camera or the controls.
+2. **Low is dangerous and rewarding.** The blight lives on the ground: it has to be fought close to the land, where one
+   slip ends a life.
+3. **A world worth crossing.** A large landscape that wraps at its edges, with places on it that matter (home pads, sites
+   to protect, the blight's sources). Story, missions and places to visit are built on this later.
+4. **Neon vectors.** A dark world drawn in glowing lines and fills, with hot colour where the action is.
+
+## The craft and its flight
+- The **mouse sets the craft's attitude**: moving the pointer away from the centre tips the craft in that direction.
+  Distance from the centre gives the tilt, direction gives the heading. Steering never changes speed directly: thrust does.
+- **Left button: main thrust** along the craft's axis. Pointing it away from straight down turns lift into sideways speed.
+  **Right button: fire.** **Middle button (or a key): a gentler half thrust** for fine hovering (to be confirmed in play).
+- Constant **gravity**, a little **air drag**, and **momentum** that carries on after thrust stops.
+- **Fuel** burns while thrusting and is refilled on a home pad. Running dry means falling.
+- **Landing**: touching the ground slowly and nearly level is a landing, and anything else is a crash. Crash speed and
+  angle limits are tuning values.
+- All of these numbers live in `data/tuning.cfg` and are found by playing, not copied.
+
+### Piloting options (separate from the difficulty)
+The difficulty sets what the world does: the speed of the spread, the enemies, the fuel. Piloting sets how the craft
+responds to its pilot. Any piloting option can go with any difficulty.
+- **Classic:** the faithful feel. Direct attitude control, no assistance, strict landing limits.
+- **Assisted:** the attitude eases towards where the pilot points instead of snapping there. There is a little more drag,
+  so the craft drifts less, and the landing limits are wider.
+- **Steady (possible third):** auto-levelling when there is no input, and a hover assist that holds the height while
+  half thrust is held.
+- Each option is a set of tuning values, not separate code paths, so all three run the same rules. Which option a run
+  used is recorded with its score.
+
+### Controls
+- **Mouse (the default):** as above. The pointer is captured and its movement per tick steers the craft.
+- **Gamepad:** the left stick sets the attitude (its deflection gives the tilt, the same mapping as the mouse's distance
+  from the centre). The right trigger is analog thrust, so it gives the half thrust for free. The right shoulder or face
+  button fires.
+- **Keyboard (fallback):** keys tilt the attitude at a fixed rate. Space is thrust and a second key fires. Assisted
+  piloting is recommended with it.
+
+## The world
+- A **height-map landscape** made from the seed: a square grid that wraps, so flying off one edge brings the craft back on
+  the opposite edge. There are hills, valleys, flat ground and sea (sea level clamps the land).
+- The camera sits behind and above the craft. Only a window of the grid round it is drawn, as **tiles projected to the
+  screen**, from farthest to nearest.
+- **Objects on the land** are low-poly vector shapes, also projected and depth-sorted: home pads, structures, growths of the
+  blight and enemy craft.
+
+## The threat: the blight
+- The blight **spreads from tile to tile** across the land by simple, seeded rules: over time, the area it covers grows
+  from its sources.
+- Blighted tiles change colour and pulse. What grows on them turns hostile.
+- **Shooting** clears blighted tiles and destroys its growths. **Enemy craft** seed new blight and attack the player
+  (later waves).
+- **A wave** ends when the land is clean (or when the blight falls below a threshold, to be tuned). Then there is a pause
+  for refuelling and rearming, and the next wave starts with more sources and faster spread.
+- **The game ends** when the lives run out, or when the blight covers too much of the world (a lose condition to be
+  tuned).
+
+## How it maps to the engine's fixed shape
+- **Modes:** Classic (the same world and waves every game), Endless (a new world every game), Daily (the world of the day).
+  A story/mission campaign is a fourth way to play, which the engine does not yet offer (see below).
+- **Difficulties:** the engine's four scale gravity forgiveness, fuel, spread speed and enemy aggression.
+- **Three craft:** heavier, balanced and lighter handling (thrust, fuel, mass). This fits the engine as it is.
+- **Events, stats, achievements:** blight cleared, landing made, pads reached, waves cleared and so on, through the lists in
+  `game/`.
+
+## The technical approach
+- **The rules stay 2D-free and pure.** The World holds the craft's 3D position, velocity and attitude, the height map and
+  the blight grid. It is updated from seed and input alone, so the tests can fly whole games headless.
+- **3D in the game, at first.** The engine's renderer batches 2D triangles and has no depth buffer. The game projects its
+  own points through a simple perspective camera and sorts tiles and objects from back to front (the painter's algorithm,
+  as machines of the period did). Then it sends 2D triangles and lines to the renderer. This needs no engine change to
+  start.
+- **What moves to the engine** once it proves itself (each under the engine's own rules, on a branch there, and only
+  with approval):
+  1. **Relative mouse input** (a captured pointer and its movement per tick). Today the engine gives only the pointer's
+     place in game units, which is enough for a first prototype but not for the faithful feel.
+  2. **Analog gamepad input:** both axes of both sticks and analog triggers, each with a dead zone. Today the engine gives
+     buttons, the triggers as buttons, and one sideways axis.
+  3. **A game's own settings:** a setting the game defines (here, the piloting option) shown on the engine's settings
+     screens and stored in its save file, and a score table that can tell piloting options apart.
+  4. **A 3D-projection helper** (a camera, perspective projection, clipping to the near plane, depth sorting of a batch),
+     shared by any game that projects a world.
+  5. **A campaign mode**: missions with goals, a story told between them, progress saved across sessions, places
+     unlocked. The engine's three modes and one score table per mode do not cover it yet.
+  6. **Story screens or dialogue** beyond the engine's speech bubbles, if missions need them.
+
+## Later: story, missions, places
+Not designed yet. The world of waves is built first, because missions are made from its parts: a mission is a place on
+the map, a starting state of the blight, a goal (clean this valley, protect that site, reach that pad on the fuel given)
+and a piece of story. Places to visit are named sites on the height map.
+
+## Build order
+1. **The landscape prototype:** a seeded height map, projected and drawn in neon, with the camera following a point.
+2. **The flight:** the craft with mouse attitude, thrust, gravity, fuel, landing and crashing. Tests for each rule.
+3. **The blight:** spreading, drawing, clearing by shooting. Waves and the end of a game.
+4. **Enemies and objects:** growths, enemy craft, home pads.
+5. **Sound and art direction.** The engine's events give the first sounds, then the game's own (`game/sfx.def`,
+   `game/music.def`).
+6. **The engine work** the game has proved it needs (above), then story and missions.
+
+## Open questions
+- What does the blight look like and what is it? (The story will answer this.)
+- What do the three craft look like?
+- What is the art direction of the land: wire contours, filled tiles, or both?
+- What is the half-thrust control on the mouse: the middle button, the mouse wheel, or a key?
+- Is a third piloting option (Steady) worth having, or are two enough?
+- Does a run on Assisted piloting go in its own score table, or the same one with a mark?
+- How large is the world, and how far ahead can the player see?
