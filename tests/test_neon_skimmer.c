@@ -16,16 +16,17 @@
 #include "systems/achievements.h"
 #include "systems/stats.h"
 #include "core/paths.h"
+#include "systems/save.h"   /* the game settings list: GAME_SETTING_* */
 
 #include "game/land.h"
+#include "game/realms.h"
 #include "render3d/view3d.h"
 #include "game/trees.h"
-#include "game/physics/spread.h"
 
 /* Runs the intro out, so the game is in PHASE_PLAYING. */
 static void to_playing(World *w, Input *in)
 {
-    run_ticks(w, in, (int)(tune.wave_intro_time * (float)GAME_TICK_RATE) + 2);
+    run_ticks(w, in, (int)(world_intro_time(w) * (float)GAME_TICK_RATE) + 2);
 }
 
 /* ---- game/land.h: the landscape ----------------------------------------- */
@@ -33,9 +34,9 @@ static void to_playing(World *w, Input *in)
 static void test_land(void)
 {
     static Land a, b, c;   /* 64 KB each: static, not on the stack */
-    land_generate(&a, 77);
-    land_generate(&b, 77);
-    land_generate(&c, 78);
+    land_generate(&a, 77, 0);
+    land_generate(&b, 77, 0);
+    land_generate(&c, 78, 0);
     CHECK(SDL_memcmp(&a, &b, sizeof a) == 0);   /* the same seed makes the same land */
     CHECK(SDL_memcmp(&a, &c, sizeof a) != 0);   /* another seed, another land */
 
@@ -45,9 +46,9 @@ static void test_land(void)
     for (int j = 0; j < LAND_CELLS; j++) {
         for (int i = 0; i < LAND_CELLS; i++) {
             const float h = a.height[j][i];
-            in_range = in_range && h >= a.sea_level && h <= tune.land_height_max;
+            in_range = in_range && h >= a.sea_level && h <= a.height_max;
             sea  += land_tile_is_sea(&a, i, j);
-            high += h > a.sea_level + (tune.land_height_max - a.sea_level) * 0.5f;
+            high += h > a.sea_level + (a.height_max - a.sea_level) * 0.5f;
         }
     }
     CHECK(in_range && sea > 0 && high > 0);
@@ -66,62 +67,13 @@ static void test_land(void)
     const float seam_in = land_height_at(&a, size - 0.01f, 9.0f * tile), seam_out = land_height_at(&a, 0.0f, 9.0f * tile);
     CHECK(SDL_fabsf(seam_in - seam_out) < 1.0f);
 
-    /* The home pad is flat, at its height above the sea. */
-    const float pad = a.sea_level + tune.land_pad_height;
-    bool flat = true;
+    /* The home pad is flat, at least its height above the sea (higher where the ground is). */
+    const float pad = land_corner(&a, a.pad_i, a.pad_j);
+    bool flat = pad >= a.sea_level + tune.land_pad_height;
     for (int d = -tune.land_pad_radius; d <= tune.land_pad_radius; d++) {
         flat = flat && land_corner(&a, a.pad_i + d, a.pad_j) == pad && land_corner(&a, a.pad_i, a.pad_j - d) == pad;
     }
     CHECK(flat);
-}
-
-/* ---- physics/spread.h: the engine candidate -------------------------------- */
-
-static void test_spread(void)
-{
-    static Spread s, t;
-    Rng rng, rng2;
-    spread_init(&s, 16, 8, false);
-    CHECK(s.w == 16 && s.h == 8 && s.count == 0);
-    /* Blocked cells are never taken; outside a grid that does not wrap is nothing. */
-    spread_block(&s, 3, 3, true);
-    CHECK(!spread_take(&s, 3, 3) && !spread_take(&s, -1, 0) && !spread_taken(&s, 99, 0));
-    CHECK(spread_take(&s, 5, 4) && s.count == 1 && spread_age(&s, 5, 4) == 1);
-    /* With chance 1 it grows every step, never into the blocked cell, and the count stays true. */
-    rng_seed(&rng, 7, 1);
-    for (int k = 0; k < 40; k++) spread_step(&s, &rng, 1.0f);
-    int counted = 0;
-    for (int y = 0; y < s.h; y++) {
-        for (int x = 0; x < s.w; x++) counted += spread_taken(&s, x, y);
-    }
-    CHECK(counted == s.count && s.count > 1 && !spread_taken(&s, 3, 3) && s.count <= 16 * 8 - 1);
-    CHECK(spread_age(&s, 5, 4) > 1);   /* the first cell has aged */
-    /* With chance 0 nothing new is taken. */
-    const int before = s.count;
-    CHECK(spread_step(&s, &rng, 0.0f) == 0 && s.count == before);
-    /* Clearing an area. */
-    const int cleared = spread_clear_area(&s, 5, 4, 1);
-    CHECK(cleared > 0 && s.count == before - cleared && !spread_taken(&s, 5, 4));
-    /* Blocking a taken cell clears it. */
-    spread_take(&s, 10, 1);
-    const int c2 = s.count;
-    spread_block(&s, 10, 1, true);
-    CHECK(s.count == c2 - 1 && !spread_taken(&s, 10, 1));
-    /* A grid that wraps: the cell left of 0 is the last one. */
-    spread_init(&t, 8, 8, true);
-    CHECK(spread_take(&t, -1, 0) && spread_taken(&t, 7, 0));
-    /* The same seed spreads the same way. */
-    spread_init(&s, 32, 32, true);
-    spread_init(&t, 32, 32, true);
-    spread_take(&s, 4, 4);
-    spread_take(&t, 4, 4);
-    rng_seed(&rng, 99, 1);
-    rng_seed(&rng2, 99, 1);
-    for (int k = 0; k < 30; k++) {
-        spread_step(&s, &rng, 0.4f);
-        spread_step(&t, &rng2, 0.4f);
-    }
-    CHECK(SDL_memcmp(&s, &t, sizeof s) == 0 && s.count > 1);
 }
 
 /* ---- game/land.h: the pads ---------------------------------------------- */
@@ -129,8 +81,8 @@ static void test_spread(void)
 static void test_pads(void)
 {
     static Land land;
-    land_generate(&land, 51);
-    CHECK(land.pad_count >= 2 && land.pad_count <= tune.land_outposts + 1);
+    land_generate(&land, 51, 0);
+    CHECK(land.pad_count >= 2 && land.pad_count <= tune.land_outposts[0] + 1);
     CHECK(land.pads_i[0] == land.pad_i && land.pads_j[0] == land.pad_j);
     for (int p = 0; p < land.pad_count; p++) {
         /* Each pad is flat, above the sea, its own tiles report it, and it is far from the others. */
@@ -154,7 +106,7 @@ static void test_trees(void)
 {
     static Land land;
     static Trees a, b;
-    land_generate(&land, 41);
+    land_generate(&land, 41, 0);
     trees_plant(&a, &land, 41);
     trees_plant(&b, &land, 41);
     CHECK(a.count > 50 && a.count <= TREE_MAX && SDL_memcmp(&a, &b, sizeof a) == 0);   /* woods, the same every time */
@@ -219,7 +171,7 @@ static void in_the_air(Craft *c, const Land *land, float height)
 static void test_flight_forces(void)
 {
     static Land land;
-    land_generate(&land, 31);
+    land_generate(&land, 31, 0);
     Craft c;
 
     /* The attitude: level is straight up; the furthest lean is the tuned tilt. */
@@ -279,7 +231,7 @@ static void test_flight_forces(void)
 static void test_flight_fuel(void)
 {
     static Land land;
-    land_generate(&land, 32);
+    land_generate(&land, 32, 0);
     Craft c;
     in_the_air(&c, &land, 2500.0f);
     const FlightInput full = { { 0.0f, 0.0f }, 1.0f };
@@ -314,7 +266,7 @@ static FlightOutcome touch_down(const Land *land, float sink, float drift, Vec2 
 static void test_flight_landing(void)
 {
     static Land land;
-    land_generate(&land, 33);
+    land_generate(&land, 33, 0);
     Craft c;
     const Vec2 level = { 0.0f, 0.0f };
     const float sink_ok = tune.pilot_land_max_sink[PILOTING_CLASSIC] * 0.5f;
@@ -357,7 +309,7 @@ static void test_flight_landing(void)
 static void test_flight_wrap(void)
 {
     static Land land;
-    land_generate(&land, 34);
+    land_generate(&land, 34, 0);
     Craft c;
     in_the_air(&c, &land, 2500.0f);
     const float size = land_world_size();
@@ -460,7 +412,7 @@ static void test_blight(void)
     CHECK(ok);
     /* It waits through the intro, then spreads. */
     const int start = b->grid.count;
-    run_ticks(&w, &in, (int)(tune.wave_intro_time * (float)GAME_TICK_RATE) - 2);
+    run_ticks(&w, &in, (int)(world_intro_time(&w) * (float)GAME_TICK_RATE) - 2);
     CHECK(b->grid.count == start);
     run_ticks(&w, &in, GAME_TICK_RATE * 20);
     CHECK(b->grid.count > start && blight_share(b) > 0.0f);
@@ -900,6 +852,31 @@ static void test_bot_session(void)
     CHECK(stats.value[STAT_GAMES] >= 1 && w.events.dropped == 0);
 }
 
+/* The demo bot flies a minute in every world (wind, peaks, sea) without
+ * losing more than one craft, and cleans some blight in each. */
+static void test_bot_worlds(void)
+{
+    static World w;
+    for (int r = 0; r < REALM_COUNT; r++) {
+        Input in;
+        memset(&in, 0, sizeof in);
+        GameSetup setup = { .mode = MODE_ENDLESS, .difficulty = DIFFICULTY_NORMAL, .seed = 2027, .demo = true };
+        world_start(&w, &setup);
+        for (int k = 0; k < r * realm_sector_count(); k++) world_cheat_skip_wave(&w);
+        const int lives = w.lives;
+        int cleaned = 0;
+        for (int t = 0; t < GAME_TICK_RATE * 60 && w.phase != PHASE_GAME_OVER; t++) {
+            demo_bot_input(&w, &in, (Uint64)t);
+            world_update(&w, &in, GAME_TICK_DT);
+            for (int e = 0; e < w.events.count; e++) cleaned += w.events.items[e].type == EVT_BLIGHT_CLEARED ? w.events.items[e].value : 0;
+        }
+        printf("  %s: %d craft lost, %d tiles cleaned, %d%% blight\n", realm_name((RealmId)r), lives - w.lives, cleaned,
+               (int)(blight_share(&w.blight) * 100.0f));
+        CHECK(lives - w.lives <= 1);
+        CHECK(cleaned > 0);
+    }
+}
+
 /* The vector font only has A-Z 0-9 - + . : ! < > / % and space: every word
  * the game puts on the kit's screens must stay inside it. */
 static bool drawable(const char *s)
@@ -925,10 +902,113 @@ static void test_words(void)
     }
 }
 
+/* The worlds (game/realms.h): which sector is where, each world's land
+ * different, a new land every sector, the wind, words that can be drawn. */
+static void test_realms(void)
+{
+    const int n = realm_sector_count();
+    CHECK(realm_of_sector(1) == REALM_VERDANT && realm_sector_in(1) == 1);
+    CHECK(realm_of_sector(n) == REALM_VERDANT && realm_last_sector(n));
+    CHECK(realm_of_sector(n + 1) == REALM_DUNES && realm_sector_in(n + 1) == 1 && !realm_last_sector(n + 1));
+    CHECK(realm_of_sector(n * REALM_COUNT + 1) == REALM_VERDANT);   /* round again */
+    CHECK(realm_of_sector(0) == REALM_VERDANT);                      /* out of range: the first */
+    /* Each world's land is its own: its sea, its highest peaks. */
+    static Land lands[REALM_COUNT];
+    for (int r = 0; r < REALM_COUNT; r++) {
+        land_generate(&lands[r], 99, r);
+        CHECK(lands[r].realm == r && lands[r].height_max == tune.land_height_max[r]);
+        CHECK(SDL_fabsf(lands[r].sea_level - tune.land_sea_level[r] * tune.land_height_max[r]) < 0.01f);
+        CHECK(lands[r].pad_count >= 1 && lands[r].pad_count <= tune.land_outposts[r] + 1);
+        CHECK(drawable(realm_name((RealmId)r)) && drawable(realm_line((RealmId)r)));
+    }
+    int sea[REALM_COUNT] = { 0 };
+    for (int r = 0; r < REALM_COUNT; r++) {
+        for (int j = 0; j < LAND_CELLS; j++) {
+            for (int i = 0; i < LAND_CELLS; i++) sea[r] += land_tile_is_sea(&lands[r], i, j);
+        }
+    }
+    CHECK(sea[REALM_REEF] > sea[REALM_VERDANT] && sea[REALM_VERDANT] > sea[REALM_DUNES]);
+    /* A game: each sector a new land of its world; the wind blows in the windy worlds only. */
+    static World w;
+    GameSetup s = { .mode = MODE_ENDLESS, .seed = 12 };
+    world_start(&w, &s);
+    CHECK(w.land.realm == REALM_VERDANT && w.wind.x == 0.0f && w.wind.y == 0.0f && w.alive && w.craft.on_pad);
+    const float first = w.land.height[10][10];
+    for (int k = 1; k < n; k++) world_cheat_skip_wave(&w);
+    CHECK(w.wave == n && w.land.realm == REALM_VERDANT && w.land.height[10][10] != first);
+    world_cheat_skip_wave(&w);
+    CHECK(w.wave == n + 1 && w.land.realm == REALM_DUNES && w.alive && w.craft.on_pad);
+    CHECK(vec2_length(w.wind) > 0.0f);
+    /* The same game seed makes the same sector. */
+    static World again;
+    world_start(&again, &s);
+    for (int k = 0; k < n; k++) world_cheat_skip_wave(&again);
+    CHECK(SDL_memcmp(again.land.height, w.land.height, sizeof w.land.height) == 0);
+}
+
+/* The left trigger: thrust as far as it is pulled (engine 0.11's input_amount). */
+static void test_analog_thrust(void)
+{
+    World w;
+    GameSetup s = { .mode = MODE_ENDLESS, .seed = 5 };
+    world_start(&w, &s);
+    w.hold_on = false;   /* the pilot works the engine, not the height hold */
+    Input in;
+    SDL_memset(&in, 0, sizeof in);
+    CHECK(world_controls(&w, &in).throttle == 0.0f);
+    in.amount[ACTION_CLIMB] = 0.3f;   /* pulled a little: not "down", still some thrust */
+    CHECK(SDL_fabsf(world_controls(&w, &in).throttle - 0.3f) < 0.001f);
+    in.down[ACTION_DESCEND] = true;   /* the gentle thrust, if more */
+    CHECK(SDL_fabsf(world_controls(&w, &in).throttle - SDL_max(0.3f, tune.flight_half_thrust)) < 0.001f);
+    in.amount[ACTION_CLIMB] = 0.0f;
+    in.down[ACTION_CLIMB] = true;     /* a key: full */
+    CHECK(world_controls(&w, &in).throttle == 1.0f);
+}
+
+/* The game's own settings (game/settings.def): piloting, mouse speed, invert. */
+static void test_settings(void)
+{
+    World w;
+    GameSetup s = { .mode = MODE_ENDLESS, .seed = 5 };
+    world_start(&w, &s);
+    CHECK(w.piloting == PILOTING_CLASSIC && w.look_speed == 1.0f && !w.look_invert);
+    int v[GAME_SETTING_COUNT] = { 0 };
+    v[GAME_SETTING_PILOTING]     = 1;
+    v[GAME_SETTING_MOUSE_SPEED]  = save_game_setting_default(GAME_SETTING_MOUSE_SPEED);
+    v[GAME_SETTING_MOUSE_INVERT] = 1;
+    skimmer_apply_settings(&w, v);
+    CHECK(w.piloting == PILOTING_ASSISTED && w.setup.piloting == PILOTING_ASSISTED);   /* kept for "play again" */
+    CHECK(SDL_fabsf(w.look_speed - 1.0f) < 0.001f);   /* the default step is as tuned */
+    CHECK(w.look_invert);
+    /* Inverted: the mouse moved up aims nearer (steeper). */
+    Input in;
+    SDL_memset(&in, 0, sizeof in);
+    const float before = w.aim_pitch;
+    in.mouse_dy = -10.0f;
+    world_look(&w, &in, GAME_TICK_DT);
+    CHECK(w.aim_pitch > before);
+    /* The fastest step turns faster than the slowest. */
+    v[GAME_SETTING_MOUSE_SPEED] = 0;
+    skimmer_apply_settings(&w, v);
+    const float slow = w.look_speed;
+    v[GAME_SETTING_MOUSE_SPEED] = save_game_setting_count(GAME_SETTING_MOUSE_SPEED) - 1;
+    skimmer_apply_settings(&w, v);
+    CHECK(w.look_speed > slow && slow > 0.0f);
+    /* The demo keeps Classic whatever the player chose. */
+    GameSetup d = { .mode = MODE_ENDLESS, .seed = 5, .demo = true };
+    world_start(&w, &d);
+    v[GAME_SETTING_PILOTING] = 1;
+    skimmer_apply_settings(&w, v);
+    CHECK(w.piloting == PILOTING_CLASSIC);
+    /* A fresh game with the setup kept: Assisted again. */
+    s.piloting = PILOTING_ASSISTED;
+    world_start(&w, &s);
+    CHECK(w.piloting == PILOTING_ASSISTED);
+}
+
 int main(void)
 {
     printf("test_neon_skimmer\n");
-    test_spread();
     test_land();
     test_pads();
     test_trees();
@@ -941,6 +1021,9 @@ int main(void)
     test_camera();
     test_hold();
     test_aim();
+    test_settings();
+    test_realms();
+    test_analog_thrust();
     test_blight();
     test_shots();
     test_waves();
@@ -951,6 +1034,7 @@ int main(void)
     test_waves_and_cheats();
     test_ship_unlocks();
     test_bot_session();
+    test_bot_worlds();
     test_words();
     return test_finish();
 }

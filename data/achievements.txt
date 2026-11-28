@@ -69,21 +69,44 @@ icon  = skill
 
 [clear_skies]
 name  = CLEAR SKIES
-desc  = CLEAR A WAVE
+desc  = CLEAR A SECTOR
 event = wave_cleared
 
 [untouched]
 name  = UNTOUCHED
-desc  = CLEAR A WAVE WITHOUT LOSING A LIFE
+desc  = CLEAR A SECTOR WITHOUT LOSING A LIFE
 event = wave_cleared
 flawless = 1
 min_wave = 3
 
 [wave_ten]
 name  = TEN DOWN
-desc  = CLEAR WAVE 10
+desc  = CLEAR 10 SECTORS
 event = wave_cleared
 min_wave = 10
+
+# The worlds (game/realms.def): three sectors each (tune.realm_sectors), so
+# VERDANT ends with sector 3 and FROST begins with sector 13. Keep in step.
+[verdant_clean]
+name  = GREEN AGAIN
+desc  = CLEAN THE LAST SECTOR OF VERDANT
+event = wave_cleared
+min_wave = 3
+icon  = cosmos
+
+[world_tour]
+name  = WORLD TOUR
+desc  = REACH THE FROST
+event = wave_started
+min_wave = 13
+icon  = cosmos
+
+[full_circle]
+name  = FULL CIRCLE
+desc  = CLEAN ALL FIVE WORLDS
+event = wave_cleared
+min_wave = 15
+icon  = cosmos
 
 [five_figures]
 name  = FIVE FIGURES
@@ -93,7 +116,7 @@ min_score = 10000
 
 [the_hard_way]
 name  = THE HARD WAY
-desc  = CLEAR WAVE 5 ON HARD OR INSANE
+desc  = CLEAR 5 SECTORS ON HARD OR INSANE
 event = wave_cleared
 min_wave = 5
 min_difficulty = hard

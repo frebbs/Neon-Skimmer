@@ -19,7 +19,7 @@ set(NEON_GAME_EXE neon_skimmer)
 # The oldest engine version this game builds with. The build stops with a
 # clear message on an older engine; the engine's CHANGELOG.md says what each
 # version changed for a game.
-set(NEON_GAME_NEEDS_KIT 0.10)
+set(NEON_GAME_NEEDS_KIT 0.11)
 
 # The game's own code, relative to this folder. New .c files go in this list.
 set(NEON_GAME_SOURCES
@@ -27,12 +27,12 @@ set(NEON_GAME_SOURCES
         game/world_draw.c
         game/flight.c
         game/land.c
+        game/realms.c
         game/land_draw.c
         game/trees.c
         game/blight.c
         game/shots.c
         game/minimap.c
-        game/physics/spread.c
         game/tree_shapes.c
         game/demo_bot.c
         game/dev.c

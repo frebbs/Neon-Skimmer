@@ -13,11 +13,11 @@ example games still passing.
 - **Engine 0.9: pictures in 3D** (2026-11-28): `renderer_textured_triangle`, the atlas mode (`renderer_set_atlas`)
   and `render3d/billboard.h`, written in the engine directly (they change the renderer) for this game's generated art.
 
-## Ready to move: `game/physics/spread.h`
-Something spreading over a grid of cells (a blight, fire, water, a rumour): cells clear or taken, blocked cells never
-taken, a seeded step where each taken cell may pass it to one neighbour (two passes, so the visiting order does not
-matter), ages for drawing, clearing an area, a grid that wraps or not. Written to engine standards with its tests
-(`test_spread` in `tests/test_neon_skimmer.c`). It would sit beside the engine's `physics/flow.h` and `physics/tilemap.h`.
+- **Engine 0.10: a game's own actions** (2026-11-28): `game/actions.def`, bindable mouse buttons, the controls screen
+  built from the list.
+
+- **Engine 0.11** (2026-11-28): `physics/spread.h` (moved from here, with its test), a game's own settings
+  (`game/settings.def`, `GAME_APPLY_SETTINGS`), analog triggers (`input_amount`), `render3d/particle3d.h`.
 
 ## Next candidates (game code now, generic in idea)
 - **A height map that wraps** (`game/land.c`): value noise in octaves, sea level, flattening an area. The engine has
@@ -39,11 +39,12 @@ matter), ages for drawing, clearing an area, a grid that wraps or not. Written t
 | The right stick | looking with a pad | done: engine 0.9, then axes in 0.10 (`GAME_AXIS`) |
 | A game's own actions, words and default bindings; bindable mouse buttons | the controls screen said JUMP, DASH, USE SPECIAL for climb, descend, hold | done: engine 0.10 (`game/actions.def`) |
 | The controls screen could not be left (BACK, Esc) | changing the controls | fixed: engine 0.10 |
-| Analog triggers | analog thrust | full / gentle / off thrust (TD-002) |
-| A sensitivity and invert setting for mouse-look | mouse-look | tuning values only |
-| Settings defined by a game, shown on the engine's screens and saved | the piloting option | `GameSetup.piloting` stays 0 (TD-003) |
+| Analog triggers | analog thrust | done: engine 0.11 (`input_amount`) |
+| A sensitivity and invert setting for mouse-look | mouse-look | done as the game's own settings (engine 0.11) |
+| Settings defined by a game, shown on the engine's screens and saved | the piloting option | done: engine 0.11 (`game/settings.def`) |
 | Perspective-correct texturing, and blending between textures | textured land: hard edges where one texture meets the next | affine mapping on small tiles; each tile picks one texture |
-| Particles in 3D (simulated in the world, projected when drawn) | exhaust, wreck | sparks drawn from the crash time (TD-004) |
+| Particles in 3D (simulated in the world, projected when drawn) | exhaust, wreck | done: engine 0.11 (`render3d/particle3d.h`) |
+| A stage's own name and number in the engine's words (a world and its sector) | the worlds | the engine counts "waves" (`GAME_WORD_WAVE` "SECTOR"); the world is drawn by the game |
 | A renderer that only collects vertices, for headless drawing tests | testing `mesh3_draw` | the engine's `tests/test_render3d.c` fills a `Renderer` by hand, which depends on the struct's insides |
 | 3D projection and depth-sorted drawing | the whole game | done: engine 0.8, `render3d/` |
 | A campaign: missions, story between them, progress across sessions | DESIGN.md, later | not started |

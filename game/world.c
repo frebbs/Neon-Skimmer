@@ -16,6 +16,8 @@
  * ============================================================================= */
 
 #include "game/world.h"
+#include "game/realms.h"
+#include "systems/save.h"   /* the game settings list: GAME_SETTING_*, save_game_setting_count */
 
 #include <SDL3/SDL.h>
 #include "core/config.h"
@@ -59,14 +61,48 @@ static void add_score(World *w, int points)
     emit(w, EVT_SCORE_CHANGED, gained);
 }
 
+static void spawn_craft(World *w);   /* below */
+
+/* A sector's land seed: each sector a new land, the same one every time
+ * from the same game seed (CLASSIC: from its fixed seed). */
+static Uint64 sector_land_seed(const World *w, int sector)
+{
+    return w->land_seed + (Uint64)(SDL_max(sector, 1) - 1) * 7919u;
+}
+
+/* A new sector: a new land of its world, its trees, the blight's grid, the
+ * wind, and the craft resting on the home pad with a full tank. */
+static void enter_sector(World *w, int sector)
+{
+    const RealmId realm = realm_of_sector(sector);
+    const Uint64 seed = sector_land_seed(w, sector);
+    land_generate(&w->land, seed, (int)realm);
+    trees_plant(&w->trees, &w->land, seed);
+    blight_init(&w->blight, &w->land);
+    SDL_memset(w->shots, 0, sizeof w->shots);
+    particles3_clear(&w->effects3);
+    enum { SALT_WIND = 77 };
+    const float a = land_hash01(seed, SALT_WIND, sector, 0) * 2.0f * SDL_PI_F;
+    w->wind = vec2_scale(vec2(SDL_cosf(a), SDL_sinf(a)), tune.realm_wind[realm]);
+    spawn_craft(w);
+}
+
+float world_intro_time(const World *w)
+{
+    /* A new world's first sector: longer, to read its name and line. */
+    return realm_sector_in(w->wave) == 1 ? tune.realm_intro_time : tune.wave_intro_time;
+}
+
+/* A wave, in the engine's word: here a SECTOR (game/realms.h). */
 static void start_wave(World *w, int wave)
 {
+    enter_sector(w, wave);
     w->wave = wave;
     w->wave_life_lost = false;
     /* CLASSIC brings the same waves every game: its randomness restarts
      * from the wave's number. The other modes carry on from the seed. */
     if (w->mode == MODE_CLASSIC) rng_seed(&w->rng, 1000u + (Uint64)wave, 1u);
-    blight_seed(&w->blight, &w->land, &w->rng, world_blight_sources(wave));
+    blight_seed(&w->blight, &w->land, &w->rng, world_blight_sources(wave) + tune.realm_extra_sources[realm_of_sector(wave)]);
     set_phase(w, PHASE_WAVE_INTRO);
     emit(w, EVT_WAVE_STARTED, 0);
 }
@@ -111,15 +147,13 @@ void world_start(World *w, const GameSetup *setup)
     w->shake_strength = 1.0f;
     rng_seed(&w->rng, s.seed, 1u);
     particles_init(&w->particles, s.seed ^ 0x5EEDull);   /* effects have their own randomness (render/particle.h) */
+    particles3_init(&w->effects3, s.seed ^ 0x3DFull);
 
     /* ENDLESS and DAILY make their land from the game's seed (the Daily
      * seed is the day's), CLASSIC always from the same one. */
     w->land_seed = (w->mode == MODE_CLASSIC) ? (Uint64)CLASSIC_LAND_SEED : s.seed;
-    land_generate(&w->land, w->land_seed);
-    trees_plant(&w->trees, &w->land, w->land_seed);
-    blight_init(&w->blight, &w->land);
     w->piloting = (s.piloting >= 0 && s.piloting < PILOTING_COUNT) ? s.piloting : PILOTING_CLASSIC;
-    spawn_craft(w);
+    w->look_speed = 1.0f;   /* until the settings say otherwise (skimmer_apply_settings) */
 
     emit(w, EVT_GAME_STARTED, 0);
     start_wave(w, 1);
@@ -179,11 +213,24 @@ static void update_hold(World *w, const Input *in, float dt)
 void world_look(World *w, const Input *in, float dt)
 {
     /* The mouse's motion, and the LOOK axes (the arrow keys, the right stick: game/actions.def). */
-    w->cam_yaw += in->mouse_dx * tune.look_mouse_turn + in->axis[AXIS_LOOK_X] * tune.look_stick_turn * dt;
+    w->cam_yaw += in->mouse_dx * tune.look_mouse_turn * w->look_speed + in->axis[AXIS_LOOK_X] * tune.look_stick_turn * dt;
     const float deg = SDL_PI_F / 180.0f;
-    /* Up the screen (negative) aims farther, at a shallower angle. */
-    w->aim_pitch = clampf(w->aim_pitch + in->mouse_dy * tune.look_mouse_aim + in->axis[AXIS_LOOK_Y] * tune.look_stick_aim * dt,
+    /* Up the screen (negative) aims farther, at a shallower angle; INVERT AIM swaps that. */
+    const float mouse_dy = w->look_invert ? -in->mouse_dy : in->mouse_dy;
+    w->aim_pitch = clampf(w->aim_pitch + mouse_dy * tune.look_mouse_aim * w->look_speed + in->axis[AXIS_LOOK_Y] * tune.look_stick_aim * dt,
                           tune.aim_min_degrees * deg, tune.aim_max_degrees * deg);
+}
+
+void skimmer_apply_settings(World *w, const int *values)
+{
+    /* MOUSE SPEED: its steps spread evenly from the slowest to the fastest. */
+    const int steps = save_game_setting_count(GAME_SETTING_MOUSE_SPEED) - 1;
+    const float t = steps > 0 ? (float)values[GAME_SETTING_MOUSE_SPEED] / (float)steps : 0.5f;
+    w->look_speed  = tune.look_speed_slowest + (tune.look_speed_fastest - tune.look_speed_slowest) * t;
+    w->look_invert = values[GAME_SETTING_MOUSE_INVERT] != 0;
+    if (w->demo) return;   /* the demo flies as the bot was tuned (Classic) */
+    const int p = values[GAME_SETTING_PILOTING];
+    w->piloting = w->setup.piloting = (p >= 0 && p < PILOTING_COUNT) ? (Piloting)p : PILOTING_CLASSIC;
 }
 
 FlightInput world_controls(World *w, const Input *in)
@@ -200,14 +247,37 @@ FlightInput world_controls(World *w, const Input *in)
         f.throttle = hold_throttle(w);
         return f;
     }
-    /* Hold off: CLIMB (Space, pad A) full thrust, DESCEND (Shift, left shoulder) the gentle thrust. */
-    if (input_down(in, ACTION_CLIMB)) f.throttle = 1.0f;
-    else if (input_down(in, ACTION_DESCEND)) f.throttle = tune.flight_half_thrust;
+    /* Hold off: CLIMB (Space, pad A: full thrust; the left trigger: as far as
+     * it is pulled), DESCEND (Shift, left shoulder) the gentle thrust. */
+    const float climb = input_amount(in, ACTION_CLIMB);
+    f.throttle = SDL_max(climb, input_down(in, ACTION_DESCEND) ? tune.flight_half_thrust : 0.0f);
     return f;
+}
+
+/* The effects' colours (vector look): flame, blight spores. */
+static const Color FX_FLAME  = { 1.0f, 0.55f, 0.15f, 1.0f };
+static const Color FX_SPORE  = { 1.0f, 0.2f, 0.35f, 1.0f };
+static const Color FX_ENGINE = { 0.3f, 0.8f, 1.0f, 1.0f };
+
+/* The land as the effects' ground (render3d/particle3d.h). */
+static float fx_ground(const void *ctx, float x, float z)
+{
+    return land_height_at((const Land *)ctx, x, z);
+}
+
+/* The engine's exhaust, while it burns: down along the craft's "up" axis, tilted by its lean. */
+static void exhaust(World *w)
+{
+    const Craft *c = &w->craft;
+    if (c->throttle <= 0.0f) return;
+    const Vec3 down = vec3_normalise(vec3(-c->attitude.x, -1.0f, -c->attitude.y), vec3(0.0f, -1.0f, 0.0f));
+    const Vec3 nozzle = vec3_add(c->pos, vec3_scale(down, tune.craft_draw_size * 0.5f));
+    particles3_exhaust(&w->effects3, nozzle, down, tune.fx_exhaust_speed, FX_ENGINE, tune.fx_exhaust_size, c->throttle);
 }
 
 static void crash(World *w)
 {
+    particles3_explosion(&w->effects3, w->craft.pos, FX_FLAME, tune.fx_explosion_size, tune.fx_explosion_sparks);
     w->wave_life_lost = true;
     w->alive = false;
     w->dead_time = 0.0f;
@@ -256,12 +326,14 @@ static void update_shots(World *w, float dt)
         if (h->kind == SHOT_HIT_GROUND) {
             const int cleaned = blight_clean(&w->blight, h->at.x, h->at.z, tune.shot_clean_radius);
             if (cleaned > 0) {
+                particles3_motes(&w->effects3, h->at, FX_SPORE, tune.fx_mote_size, SDL_min(cleaned, tune.fx_motes_max));
                 emit(w, EVT_BLIGHT_CLEARED, cleaned);
                 add_score(w, tune.score_blight_tile * cleaned);
             }
         } else if (h->tree >= 0 && w->trees.items[h->tree].blighted) {
             Tree *t = &w->trees.items[h->tree];
             t->active = false;
+            particles3_explosion(&w->effects3, vec3_add(t->base, vec3(0.0f, tune.fx_explosion_size, 0.0f)), FX_FLAME, tune.fx_explosion_size * 0.6f, tune.fx_explosion_sparks / 2);
             blight_clean(&w->blight, t->base.x, t->base.z, 0);
             emit(w, EVT_TREE_BURNED, 0);
             add_score(w, tune.score_tree_burned);
@@ -288,7 +360,13 @@ static void update_craft(World *w, const Input *in, float dt)
     }
     update_hold(w, in, dt);
     const FlightInput f = world_controls(w, in);
+    /* The world's wind pushes a craft in the air (game/realms.h). */
+    if (!w->craft.landed) {
+        w->craft.vel.x += w->wind.x * dt;
+        w->craft.vel.z += w->wind.y * dt;
+    }
     const FlightOutcome outcome = flight_step(&w->craft, &w->land, &f, w->piloting, w->cheat_immortal, dt);
+    exhaust(w);
     /* The trees are solid: the craft's underside inside one is a crash. */
     const Vec3 underside = vec3(w->craft.pos.x, w->craft.pos.y - tune.flight_clearance, w->craft.pos.z);
     if (outcome != FLIGHT_CRASHED && !w->cheat_immortal && trees_hit(&w->trees, underside) >= 0) {
@@ -334,7 +412,7 @@ static void update_camera(World *w, float dt)
  * levels); the wave ends when it is gone, the game when it covers too much. */
 static void update_blight(World *w, float dt)
 {
-    const float chance = tune.blight_spread_chance * (1.0f + tune.blight_spread_gain * wave_pressure(w->wave, w->difficulty));
+    const float chance = tune.blight_spread_chance * tune.realm_blight_speed[realm_of_sector(w->wave)] * (1.0f + tune.blight_spread_gain * wave_pressure(w->wave, w->difficulty));
     const int trees = blight_update(&w->blight, &w->trees, &w->rng, chance, dt);
     if (trees > 0) emit(w, EVT_TREE_BLIGHTED, trees);
     if (w->blight.grid.count == 0 && trees_blighted(&w->trees) == 0) {
@@ -354,6 +432,7 @@ void world_update(World *w, const Input *in, float dt)
     w->time       += dt;
     w->phase_time += dt;
     particles_update(&w->particles, dt);
+    particles3_update(&w->effects3, dt, fx_ground, &w->land);
 
     switch (w->phase) {
     case PHASE_WAVE_INTRO:
@@ -362,7 +441,7 @@ void world_update(World *w, const Input *in, float dt)
         fire(w, in, dt);
         update_shots(w, dt);
         update_camera(w, dt);
-        if (w->phase_time >= tune.wave_intro_time) set_phase(w, PHASE_PLAYING);
+        if (w->phase_time >= world_intro_time(w)) set_phase(w, PHASE_PLAYING);
         break;
     case PHASE_PLAYING:
         world_look(w, in, dt);
@@ -399,10 +478,12 @@ void world_update(World *w, const Input *in, float dt)
 
 void world_view(const World *w, Vec3 craft, float yaw, View3 *view)
 {
-    (void)w;   /* the camera depends on nothing else yet */
     const Vec3 back = vec3(-SDL_sinf(yaw) * tune.view_eye_back, tune.view_eye_height, -SDL_cosf(yaw) * tune.view_eye_back);
+    Vec3 eye = vec3_add(craft, back);
+    /* Never inside a hill: over high ground behind the craft the camera rises above it. */
+    eye.y = SDL_max(eye.y, land_height_at(&w->land, eye.x, eye.z) + tune.view_eye_clearance);
     const float deg = SDL_PI_F / 180.0f;
-    view3_init(view, vec3_add(craft, back), yaw, tune.view_pitch_degrees * deg, tune.view_fov_degrees * deg,
+    view3_init(view, eye, yaw, tune.view_pitch_degrees * deg, tune.view_fov_degrees * deg,
                vec2((float)GAME_WIDTH, (float)GAME_HEIGHT),
                vec2((float)GAME_WIDTH * 0.5f, (float)GAME_HEIGHT * tune.view_centre_y), tune.view_near);
 }

@@ -62,14 +62,14 @@ static int power_of_two_below(int n)
 }
 
 /* Raw noise, 0..1, at corner (i, j). */
-static float noise(Uint64 seed, int i, int j)
+static float noise(Uint64 seed, int realm, int i, int j)
 {
-    int period = power_of_two_below(tune.land_base_period);
+    int period = power_of_two_below(tune.land_base_period[realm]);
     float sum = 0.0f, amplitude = 1.0f, total = 0.0f;
     for (int o = 0; o < tune.land_octaves && period >= 1; o++) {
         sum += octave_value(seed, o, period, i, j) * amplitude;
         total += amplitude;
-        amplitude *= tune.land_roughness;
+        amplitude *= tune.land_roughness[realm];
         period /= 2;
     }
     return total > 0.0f ? sum / total : 0.0f;
@@ -112,7 +112,7 @@ static bool far_from_pads(const Land *land, int i, int j)
 static void place_outposts(Land *land, Uint64 seed)
 {
     enum { SALT_OUTPOST = 40, TRIES = 64 };
-    const int wanted = SDL_min(tune.land_outposts, (int)LAND_PADS_MAX - 1);
+    const int wanted = SDL_min(tune.land_outposts[land->realm], (int)LAND_PADS_MAX - 1);
     for (int t = 0; t < TRIES * wanted && land->pad_count < wanted + 1; t++) {
         const int i = (int)(lattice(seed, SALT_OUTPOST, t, 0) * (float)LAND_CELLS);
         const int j = (int)(lattice(seed, SALT_OUTPOST, t, 1) * (float)LAND_CELLS);
@@ -125,27 +125,31 @@ static void place_outposts(Land *land, Uint64 seed)
     }
 }
 
-void land_generate(Land *land, Uint64 seed)
+void land_generate(Land *land, Uint64 seed, int realm)
 {
     SDL_memset(land, 0, sizeof *land);
+    const int sz = (int)(sizeof tune.land_shape / sizeof tune.land_shape[0]);
+    realm = (realm >= 0 && realm < sz) ? realm : 0;
+    land->realm = realm;
+    land->height_max = tune.land_height_max[realm];
     /* Stretch the noise so the lowest corner is 0 and the highest 1: the
      * average of several octaves crowds round the middle otherwise. */
     float lo = 1.0f, hi = 0.0f;
     for (int j = 0; j < LAND_CELLS; j++) {
         for (int i = 0; i < LAND_CELLS; i++) {
-            const float n = noise(seed, i, j);
+            const float n = noise(seed, realm, i, j);
             land->height[j][i] = n;
             lo = SDL_min(lo, n);
             hi = SDL_max(hi, n);
         }
     }
     const float span = hi > lo ? hi - lo : 1.0f;
-    land->sea_level = tune.land_sea_level * tune.land_height_max;
+    land->sea_level = tune.land_sea_level[realm] * land->height_max;
     for (int j = 0; j < LAND_CELLS; j++) {
         for (int i = 0; i < LAND_CELLS; i++) {
             /* A power above 1 widens the valleys and sharpens the peaks. */
-            const float n = SDL_powf((land->height[j][i] - lo) / span, tune.land_shape);
-            land->height[j][i] = SDL_max(n * tune.land_height_max, land->sea_level);
+            const float n = SDL_powf((land->height[j][i] - lo) / span, tune.land_shape[realm]);
+            land->height[j][i] = SDL_max(n * land->height_max, land->sea_level);
         }
     }
     /* The home pad: in the middle of the world, a little above the sea. */
@@ -154,7 +158,9 @@ void land_generate(Land *land, Uint64 seed)
     land->pad_count = 1;
     land->pads_i[0] = land->pad_i;
     land->pads_j[0] = land->pad_j;
-    flatten(land, land->pad_i, land->pad_j, tune.land_pad_radius, land->sea_level + tune.land_pad_height);
+    /* At the ground's height there, if that is higher: no pad in a pit. */
+    flatten(land, land->pad_i, land->pad_j, tune.land_pad_radius,
+            SDL_max(land->height[land->pad_j][land->pad_i], land->sea_level + tune.land_pad_height));
     place_outposts(land, seed);
 }
 

@@ -17,5 +17,8 @@
 #define GAME_WINDOW_NAME  "Neon Skimmer"         /* the window's title */
 #define GAME_SAVE_ORG     "neonkit"              /* SDL pref path: the folder of the maker ...  */
 #define GAME_DEV_SCENE    skimmer_dev_scene     /* Debug builds: NEON_BLIGHT_STEPS (game/dev.c) */
+#define GAME_WORD_WAVE    "SECTOR"               /* the engine's screens: one stage of the game (game/realms.h) */
+#define GAME_WORD_WAVES   "SECTORS"
+#define GAME_APPLY_SETTINGS skimmer_apply_settings  /* the game's own settings (game/settings.def) reach the World (game/world.c) */
 #define GAME_MOUSE_LOOK   1                      /* the engine captures the pointer while playing: the mouse turns and aims (Input.mouse_dx/dy) */
 #define GAME_SAVE_APP     "neon_skimmer"         /* ... and the game: ~/.local/share/neonkit/neon_skimmer/ */

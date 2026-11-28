@@ -35,7 +35,7 @@ void trees_plant(Trees *t, const Land *land, Uint64 seed)
             /* How wooded this place is: 0 outside the woods, rising to 1 in their hearts. */
             const float forest = land_noise(seed, SALT_FOREST, tune.tree_forest_period, i, j);
             const float woods = clampf((forest - tune.tree_forest_edge) / SDL_max(0.01f, 1.0f - tune.tree_forest_edge), 0.0f, 1.0f);
-            if (land_hash01(seed, SALT_CHANCE, i, j) >= woods * tune.tree_density) continue;
+            if (land_hash01(seed, SALT_CHANCE, i, j) >= woods * tune.tree_density[land->realm]) continue;
             if (!fertile(land, i, j)) continue;
             const float x = ((float)i + 0.5f + (land_hash01(seed, SALT_JITTER_X, i, j) - 0.5f) * 0.6f) * tile;
             const float z = ((float)j + 0.5f + (land_hash01(seed, SALT_JITTER_Z, i, j) - 0.5f) * 0.6f) * tile;

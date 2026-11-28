@@ -67,7 +67,7 @@ TFA(ship_shot_speed, 3, 0.1f, 4.0f, "x the shot's speed, per craft (below 1: eac
 TIA(ship_extra_shots, 3, 0, 8, "extra shots that may be in flight at once, per craft", "arrow dart wedge")
 TFA(ship_hit_radius, 3, 0.1f, 4.0f, "x how near an enemy must come to destroy the ship, per craft (its size)", "arrow dart wedge")
 TFA(ship_draw_scale, 3, 0.1f, 4.0f, "x the drawn size, per craft", "arrow dart wedge")
-TI(ship_unlock_wave, 1, 999, "the wave whose start unlocks the Dart (its unlock text in game/ship.c names it too)")
+TI(ship_unlock_wave, 1, 999, "the sector whose start unlocks the Dart (its unlock text in game/ship.c names it too: the first of the DUNES)")
 
 TSECTION("HUD layout")
 TF(hud_large_scale, 0.0f, 5.0f,
@@ -115,21 +115,33 @@ TF(spore_alpha, 0.0f, 2.0f,
 TF(vector_line_width, 0.5f, 20.0f,
    "line width of the vector shapes (GRAPHICS = VECTORS), units")
 
-TSECTION("Land")
+TSECTION("The worlds (game/realms.def): one column each")
+TI(realm_sectors, 1, 20,
+   "sectors in each world before the next world")
+TF(realm_intro_time, 0.0f, 10.0f,
+   "seconds of a new world's name and its line before its first sector starts (later sectors: wave_intro_time)")
+TFA(realm_wind, 5, 0.0f, 2000.0f,
+    "the wind's push on a flying craft, units per second per second (its direction changes each sector)", "verdant dunes reef crags frost")
+TFA(realm_blight_speed, 5, 0.0f, 10.0f,
+    "x how fast the blight spreads", "verdant dunes reef crags frost")
+TIA(realm_extra_sources, 5, 0, 32,
+    "blight sources each sector of this world adds to the usual count", "verdant dunes reef crags frost")
+
+TSECTION("Land (the columns: one per world)")
 TF(land_tile_size, 10.0f, 2000.0f,
    "width of one land tile, units")
-TF(land_height_max, 0.0f, 20000.0f,
-   "height of the highest peak above 0, units")
-TF(land_sea_level, 0.0f, 1.0f,
-   "the sea: land below this share of land_height_max is flat sea, 0..1")
-TI(land_base_period, 1, 128,
-   "tiles between the coarsest noise points (the size of the hills); rounded down to a power of two")
+TFA(land_height_max, 5, 0.0f, 20000.0f,
+    "height of the highest peak above 0, units", "verdant dunes reef crags frost")
+TFA(land_sea_level, 5, 0.0f, 1.0f,
+    "the sea: land below this share of land_height_max is flat sea, 0..1", "verdant dunes reef crags frost")
+TIA(land_base_period, 5, 1, 128,
+    "tiles between the coarsest noise points (the size of the hills); rounded down to a power of two", "verdant dunes reef crags frost")
 TI(land_octaves, 1, 8,
    "how many layers of noise, from hills down to roughness")
-TF(land_roughness, 0.0f, 1.0f,
-   "how strong each finer layer of noise is, against the one before")
-TF(land_shape, 0.1f, 5.0f,
-   "above 1: wider valleys and sharper peaks; below 1: rounder hills")
+TFA(land_roughness, 5, 0.0f, 1.0f,
+    "how strong each finer layer of noise is, against the one before", "verdant dunes reef crags frost")
+TFA(land_shape, 5, 0.1f, 5.0f,
+    "above 1: wider valleys and sharper peaks; below 1: rounder hills", "verdant dunes reef crags frost")
 TI(land_pad_radius, 1, 16,
    "half the width of the flat home pad, tiles")
 TI(land_pad_ramp, 0, 16,
@@ -137,8 +149,8 @@ TI(land_pad_ramp, 0, 16,
 TF(land_pad_height, 0.0f, 5000.0f,
    "how high the pad sits above the sea, units")
 
-TI(land_outposts, 0, 7,
-   "how many outpost pads besides the home pad (safe places to land and refuel)")
+TIA(land_outposts, 5, 0, 7,
+    "how many outpost pads besides the home pad (safe places to land and refuel)", "verdant dunes reef crags frost")
 TI(land_outpost_spacing, 4, 64,
    "tiles (each way) at least between two pads")
 
@@ -151,6 +163,8 @@ TF(view_eye_back, 0.0f, 10000.0f,
    "how far behind (south of) the craft the camera is, units")
 TF(view_eye_height, -5000.0f, 10000.0f,
    "how far above the craft the camera is, units")
+TF(view_eye_clearance, 0.0f, 5000.0f,
+   "the camera stays at least this high over the ground under it (it rises over hills behind the craft), units")
 TF(view_pitch_degrees, -89.0f, 89.0f,
    "how far the camera looks down from level, degrees")
 TF(view_fov_degrees, 10.0f, 170.0f,
@@ -229,8 +243,8 @@ TF(tree_height, 1.0f, 5000.0f,
    "height of a tree of scale 1, units")
 TF(tree_hit_radius, 0.0f, 1000.0f,
    "how wide a tree is solid (to each side of its trunk) at scale 1, units")
-TF(tree_density, 0.0f, 1.0f,
-   "in the heart of a forest, the chance that a tile holds a tree")
+TFA(tree_density, 5, 0.0f, 1.0f,
+    "in the heart of a forest, the chance that a tile holds a tree", "verdant dunes reef crags frost")
 TI(tree_forest_period, 1, 128,
    "tiles between the noise points that place the forests (their size)")
 TF(tree_forest_edge, 0.0f, 1.0f,
@@ -274,11 +288,29 @@ TF(craft_respawn_time, 0.0f, 30.0f,
 TF(craft_draw_size, 1.0f, 1000.0f,
    "drawn size of the craft, units of the world")
 
+TSECTION("3D effects (render3d/particle3d.h): looks only, never the rules")
+TF(fx_explosion_size, 1.0f, 1000.0f,
+   "an explosion's size (the craft, a burning tree: a little smaller), world units")
+TI(fx_explosion_sparks, 0, 200,
+   "sparks thrown out by an explosion")
+TF(fx_exhaust_speed, 0.0f, 5000.0f,
+   "how fast the exhaust leaves the engine, units per second")
+TF(fx_exhaust_size, 0.1f, 500.0f,
+   "an exhaust puff's radius at full thrust, world units")
+TF(fx_mote_size, 0.1f, 500.0f,
+   "a blight spore's radius when a shot cleans the blight, world units")
+TI(fx_motes_max, 0, 100,
+   "the most spores one shot's cleaning sends up")
+
 TSECTION("Mouse-look and the aim")
 TF(look_mouse_turn, 0.0f, 0.1f,
    "mouse-look: how far the camera turns per pixel the mouse moves sideways, radians")
 TF(look_mouse_aim, 0.0f, 0.1f,
    "mouse-look: how far the aim tips per pixel the mouse moves up or down, radians")
+TF(look_speed_slowest, 0.05f, 10.0f,
+   "MOUSE SPEED at its lowest step, times the mouse-look rates above")
+TF(look_speed_fastest, 0.05f, 10.0f,
+   "MOUSE SPEED at its highest step, times the mouse-look rates above (the middle step should be 1)")
 TF(look_stick_turn, 0.0f, 20.0f,
    "how fast the right stick turns the camera at full push, radians per second")
 TF(look_stick_aim, 0.0f, 20.0f,

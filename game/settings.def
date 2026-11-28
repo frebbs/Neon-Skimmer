@@ -1,0 +1,13 @@
+/* =============================================================================
+ * game/settings.def: Neon Skimmer's own settings (engine 0.11)
+ *
+ * Shown on the engine's settings screen, saved as game_<name>, and handed to
+ * skimmer_apply_settings (game/world.c) after every change and every start of
+ * a game (GAME_APPLY_SETTINGS in game/game_info.h). The format is in the
+ * engine's systems/save.h. An X-macro list: no #pragma once on purpose.
+ * ============================================================================= */
+
+/*           id           save name      words            values default  words for each value */
+GAME_SETTING(PILOTING,    "piloting",    "PILOTING",      2,     0,       "CLASSIC|ASSISTED")
+GAME_SETTING(MOUSE_SPEED, "mouse_speed", "MOUSE SPEED",   9,     4,       "")
+GAME_SETTING(MOUSE_INVERT,"mouse_invert","INVERT AIM",    2,     0,       "OFF|ON")

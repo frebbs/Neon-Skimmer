@@ -44,6 +44,7 @@
 #include "game/flight.h"
 #include "game/land.h"
 #include "render3d/view3d.h"
+#include "render3d/particle3d.h"
 #include "game/ship.h"
 #include "game/shots.h"
 #include "game/trees.h"
@@ -67,8 +68,8 @@ typedef struct GameSetup {
     int        speed_percent;   /* the game speed setting (100 / 85 / 70); 0 = 100 */
     ShipType   ship;            /* the craft flown (game/ship.h); 0 = the balanced one */
     bool       cheat_ship;      /* that craft is only open thanks to the dev cheat: the run is marked cheated */
-    Piloting   piloting;        /* the game's own: how the craft answers its pilot (0 = Classic). The engine
-                                   leaves it at 0 until it can show a game's own settings (DESIGN.md). */
+    Piloting   piloting;        /* the game's own: how the craft answers its pilot (0 = Classic), from the
+                                   PILOTING setting (game/settings.def, skimmer_apply_settings) */
 } GameSetup;
 
 typedef struct World {
@@ -77,7 +78,8 @@ typedef struct World {
     Difficulty difficulty;      /* kit */
     ShipType   ship;            /* kit: the craft flown */
     Uint64     seed;
-    Uint64     land_seed;       /* the seed the land was made from (fixed in CLASSIC) */
+    Uint64     land_seed;       /* the seed the lands are made from (fixed in CLASSIC): each sector's is made from it */
+    Vec2       wind;            /* this sector's wind (x east, y north), units per second per second (game/realms.h) */
     Rng        rng;             /* the rules' randomness (seeded from 'seed') */
 
     WorldPhase phase;           /* kit */
@@ -100,6 +102,8 @@ typedef struct World {
     Craft      craft;
     bool       alive;           /* false from a crash until the next craft waits on the pad */
     float      dead_time;       /* seconds since the crash (while !alive) */
+    float      look_speed;      /* the MOUSE SPEED setting: times the tuned mouse-look rates (1 = as tuned) */
+    bool       look_invert;     /* the INVERT AIM setting: the mouse moved up aims nearer */
     float      aim_pitch;       /* radians below level that the guns point (the mouse's up and down) */
     bool       hold_on;         /* the HEIGHT HOLD: an autopilot keeps the craft hold_height over the ground */
     float      hold_height;     /* units over the ground it holds (0: it settles and lands) */
@@ -113,6 +117,7 @@ typedef struct World {
     Blight     blight;
 
     ParticleSystem particles;   /* effects only: never read by the rules */
+    Particles3     effects3;    /* 3D effects (exhaust, explosions, spores): never read by the rules */
     EventQueue     events;      /* kit: this tick's events; the App dispatches them */
 } World;
 
@@ -157,6 +162,14 @@ void world_cheat_clear_wave(World *w);              /* the wave ends now */
 /* Debug builds: the engine's GAME_DEV_SCENE hook (game/dev.c): at stage 0
  * before a scene's NEON_WAVE jump, at stage 1 after it (NEON_BLIGHT_STEPS). */
 void skimmer_dev_scene(World *w, int stage);
+
+/* The game's own settings (game/settings.def), by GameSettingId: the engine
+ * calls this (GAME_APPLY_SETTINGS) after every change and every start of a
+ * game. The piloting option is kept for "play again"; the demo keeps its own. */
+void skimmer_apply_settings(World *w, const int *values);
+
+/* Seconds the current sector's intro lasts (a new world's is longer). */
+float world_intro_time(const World *w);
 
 /* How many blight sources wave 'wave' starts with. */
 int world_blight_sources(int wave);
