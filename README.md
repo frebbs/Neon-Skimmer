@@ -57,6 +57,15 @@ trees, wind and blight. After FROST the first world comes round again, harder.
 | ![CRAGS](docs/media/world-10.jpg) | ![FROST](docs/media/world-13.jpg) | ![The landing pad](docs/media/craft.jpg) |
 | **CRAGS** high peaks, narrow valleys, a crosswind | **FROST** ice fields, slow blight everywhere | **The craft**, engine pods lit by the thrust |
 
+## ▸ Three craft
+
+Each of the game's own design, with its own handling and starting loadout, turning on the launch screen:
+
+| | | |
+|---|---|---|
+| ![The Skimmer](docs/media/craft-0.jpg) | ![The Kestrel](docs/media/craft-1.jpg) | ![The Hauler](docs/media/craft-2.jpg) |
+| **SKIMMER** the delta wing: balanced, a bit of everything | **KESTREL** a light needle with forward-swept wings: quick, a small tank, lance-heavy (reach the DUNES) | **HAULER** a broad four-engined lifter: sluggish, a big tank, mortar-heavy (bring down 8 hunters) |
+
 ## ▸ The arsenal
 
 <p align="center">
