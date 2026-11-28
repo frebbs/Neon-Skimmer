@@ -57,6 +57,7 @@ static const float BOT_APPROACH   = 600.0f;  /* this near the pad it drops to BO
 static const float BOT_LOW        = 110.0f;  /* the height it holds over the ground on the last of the way in */
 static const float BOT_LOW_DODGE  = 0.5f;    /* the most it leans to slip a bolt that near the ground */
 static const float BOT_LAND_LEAN  = 0.15f;  /* the most it leans while it comes down (the landing limits allow little) */
+static const float BOT_TOUCH      = 60.0f;   /* this near the ground, a dodge leans no more than a landing may */
 static const float BOT_SETTLE     = 220.0f;  /* this near the pad's middle (well inside it) and slow, it lands */
 static const float BOT_DOGFIGHT   = 1400.0f; /* a hunter this near is the target */
 static const float BOT_LEAD       = 0.8f;    /* seconds ahead of a seeder it aims */
@@ -568,8 +569,9 @@ void demo_bot_input(const World *w, Input *in, Uint64 tick)
     if (dodge) p.want = vec2_scale(slide, BOT_SPEED);
     float most = vec2_length(p.want) > BOT_SPEED ? 0.9f : 0.5f;   /* how hard it may lean */
     if (p.land) most = BOT_LAND_LEAN;   /* coming down: nearly level, or the touch-down is a crash */
-    const bool low = c->pos.y - land_height_at(&w->land, c->pos.x, c->pos.z) < BOT_LOW;
-    if (dodge) most = low ? BOT_LOW_DODGE : 1.0f;   /* near the ground a hard lean would touch a wing down */
+    const float above = c->pos.y - land_height_at(&w->land, c->pos.x, c->pos.z);
+    /* Near the ground a hard lean would touch a wing down; all but on it, a lean past the landing's is a crash. */
+    if (dodge) most = above < BOT_TOUCH ? BOT_LAND_LEAN : above < BOT_LOW ? BOT_LOW_DODGE : 1.0f;
     lean_towards(w, in, p.want, most);
 
     /* The held height: down to 0 to land (and while refuelling), else its own. */

@@ -166,6 +166,7 @@ void world_start(World *w, const GameSetup *setup)
      * seed is the day's), CLASSIC always from the same one. */
     w->land_seed = (w->mode == MODE_CLASSIC) ? (Uint64)CLASSIC_LAND_SEED : s.seed;
     w->piloting = (s.piloting >= 0 && s.piloting < PILOTING_COUNT) ? s.piloting : PILOTING_CLASSIC;
+    w->piloting_flown = PILOTING_CLASSIC;   /* raised by every tick flown (update_craft) */
     w->look_speed = 1.0f;   /* until the settings say otherwise (skimmer_apply_settings) */
     aim3_lock_clear(&w->lock);
     sound_cues_reset(&w->cues);
@@ -239,8 +240,9 @@ void world_look(World *w, const Input *in, float dt)
     /* The target round where the guns now point (none with the lock off, or once the craft is gone). */
     const Vec3 gun = world_gun_direction(w->cam_yaw, w->aim_pitch);
     const float cone = (w->lock_mode == LOCK_OFF || !w->alive) ? 0.0f : tune.lock_cone_degrees[w->difficulty] * deg;
-    lock_update(&w->lock, &w->enemies, vec3_add(w->craft.pos, vec3_scale(gun, tune.shot_muzzle)), w->craft.vel, gun, cone,
-                tune.lock_time[w->difficulty], dt);
+    const Vec3 muzzle = vec3_add(w->craft.pos, vec3_scale(gun, tune.shot_muzzle));
+    lock_update(&w->lock, &w->enemies, muzzle, w->craft.vel, gun, cone, tune.lock_time[w->difficulty], dt);
+    lock_solve_for(&w->lock, &w->enemies, (WeaponId)w->arsenal.selected, muzzle, w->craft.vel);   /* the lead sight: the weapon in hand */
 }
 
 void skimmer_apply_settings(World *w, const int *values)
@@ -275,6 +277,7 @@ FlightInput world_controls(World *w, const Input *in)
      * it is pulled), DESCEND (Shift, left shoulder) the gentle thrust. */
     const float climb = input_amount(in, ACTION_CLIMB);
     f.throttle = SDL_max(climb, input_down(in, ACTION_DESCEND) ? tune.flight_half_thrust : 0.0f);
+    f.gentle = input_down(in, ACTION_DESCEND) && climb <= tune.flight_half_thrust;   /* Steady: the hover (game/flight.h) */
     return f;
 }
 
@@ -355,6 +358,7 @@ bool world_aim(const World *w, Vec3 *impact)
  * one on the pad (or game over on the last life). */
 static void update_craft(World *w, const Input *in, float dt)
 {
+    if (w->piloting > w->piloting_flown) w->piloting_flown = w->piloting;   /* the score's mark (game/options.c) */
     if (!w->alive) {
         w->craft.prev_pos = w->craft.pos;
         w->craft.prev_attitude = w->craft.attitude;

@@ -105,6 +105,7 @@ typedef struct World {
     float      shake_strength;       /* kit: 0..1 from the settings (accessibility) */
 
     Piloting   piloting;        /* how the craft answers (game/flight.h) */
+    Piloting   piloting_flown;  /* the most helpful option flown this run (Classic < Assisted < Steady): its score's mark */
     Craft      craft;
     bool       alive;           /* false from a crash until the next craft waits on the pad */
     float      dead_time;       /* seconds since the crash (while !alive) */

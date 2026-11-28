@@ -173,11 +173,13 @@ static void fire_lance(World *w, Vec3 from, Vec3 dir)
     particles3_explosion(&w->effects3, at, FX_LANCE, tune.fx_explosion_size * 0.35f, 10);
 }
 
-/* The way the guns point, turned onto the target when TARGET LOCK allows. */
-static Vec3 aimed(const World *w, Vec3 gun)
+/* The way to fire 'weapon' from 'from': the guns' own way, turned onto the
+ * weapon's own solution for the locked target when TARGET LOCK is on AUTO
+ * and the turn is within the difficulty's and the weapon's share (game/lock.h). */
+static Vec3 aimed(const World *w, WeaponId weapon, Vec3 from, Vec3 gun)
 {
     if (w->lock_mode != LOCK_AUTO) return gun;
-    return lock_fire_direction(&w->lock, gun, tune.lock_assist_degrees[w->difficulty] * SDL_PI_F / 180.0f);
+    return lock_weapon_direction(&w->lock, &w->enemies, weapon, from, w->craft.vel, gun, lock_assist_radians(w->difficulty, weapon));
 }
 
 /* One trigger pull of 'weapon' from 'from' along the guns 'gun'. */
@@ -187,7 +189,7 @@ static void pull_trigger(World *w, WeaponId weapon, Vec3 from, Vec3 gun)
     const int level = w->arsenal.level[weapon];
     switch (weapon) {
     case WEAPON_PULSE: {
-        const Vec3 v = vec3_add(c->vel, vec3_scale(aimed(w, gun), tune.shot_speed));
+        const Vec3 v = vec3_add(c->vel, vec3_scale(aimed(w, WEAPON_PULSE, from, gun), tune.shot_speed));
         if (level < WEAPON_LEVEL_MAX) {
             shots_fire(w->shots, from, v);
         } else {   /* level 3: two shots side by side */
@@ -198,7 +200,7 @@ static void pull_trigger(World *w, WeaponId weapon, Vec3 from, Vec3 gun)
         break;
     }
     case WEAPON_SCATTER: {
-        const Vec3 base = aimed(w, gun);
+        const Vec3 base = aimed(w, WEAPON_SCATTER, from, gun);   /* the spread's centre on the solution */
         const float spread = tune.scatter_spread_degrees * SDL_PI_F / 180.0f;
         for (int k = 0; k < tune.scatter_pellets + 2 * (level - 1); k++) {
             const Vec3 jitter = vec3(rng_float_range(&w->rng, -1.0f, 1.0f), rng_float_range(&w->rng, -1.0f, 1.0f), rng_float_range(&w->rng, -1.0f, 1.0f));
@@ -210,25 +212,22 @@ static void pull_trigger(World *w, WeaponId weapon, Vec3 from, Vec3 gun)
     }
     case WEAPON_LANCE: {
         /* Straight, so it aims at the target itself when locked (no fall to allow for). */
-        Vec3 dir = gun;
-        if (w->lock_mode == LOCK_AUTO && w->lock.locked) {
-            const Vec3 to = vec3_normalise(vec3_sub(w->lock.at, from), gun);
-            const float angle = SDL_acosf(SDL_clamp(vec3_dot(to, gun), -1.0f, 1.0f));
-            if (angle <= tune.lock_assist_degrees[w->difficulty] * SDL_PI_F / 180.0f) dir = to;
-        }
-        fire_lance(w, from, dir);
+        fire_lance(w, from, aimed(w, WEAPON_LANCE, from, gun));
         break;
     }
     case WEAPON_MORTAR:
-        shots_fire_weapon(w->shots, from, vec3_add(c->vel, vec3_scale(gun, tune.mortar_speed)), WEAPON_MORTAR, tune.shot_life * 2.0f, -1);
+        /* The slower shell has its own solution: it falls further on the way. */
+        shots_fire_weapon(w->shots, from, vec3_add(c->vel, vec3_scale(aimed(w, WEAPON_MORTAR, from, gun), tune.mortar_speed)), WEAPON_MORTAR,
+                          tune.mortar_life, -1);
         particles3_explosion(&w->effects3, from, FX_FLAME, tune.fx_explosion_size * 0.3f, 8);
         break;
     case WEAPON_SEEKER: {
         const int target = w->lock.target;
+        const Vec3 base = aimed(w, WEAPON_SEEKER, from, gun);   /* launched towards a locked target: less to turn */
         for (int k = 0; k < level; k++) {   /* a salvo, fanned a little */
             const float fan = ((float)k - (float)(level - 1) * 0.5f) * 0.25f;
-            const Vec3 side = vec3_normalise(vec3_cross(vec3(0.0f, 1.0f, 0.0f), gun), vec3(1.0f, 0.0f, 0.0f));
-            const Vec3 dir = vec3_normalise(vec3_add(gun, vec3_add(vec3_scale(side, fan), vec3(0.0f, 0.15f, 0.0f))), gun);
+            const Vec3 side = vec3_normalise(vec3_cross(vec3(0.0f, 1.0f, 0.0f), base), vec3(1.0f, 0.0f, 0.0f));
+            const Vec3 dir = vec3_normalise(vec3_add(base, vec3_add(vec3_scale(side, fan), vec3(0.0f, 0.15f, 0.0f))), base);
             shots_fire_weapon(w->shots, from, vec3_scale(dir, tune.seeker_speed), WEAPON_SEEKER, tune.seeker_life, target);
         }
         break;

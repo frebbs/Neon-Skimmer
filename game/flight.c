@@ -2,8 +2,10 @@
  * game/flight.c: the flight model (see flight.h)
  *
  * One tick, in order:
- *   1. the attitude moves towards what the pilot asks (at once in Classic);
- *   2. fuel is burnt for the thrust asked; an empty tank gives none;
+ *   1. the attitude moves towards what the pilot asks (at once in Classic;
+ *      with nothing asked, Steady asks for a lean against the drift);
+ *   2. fuel is burnt for the thrust asked (Steady's hover works it out for
+ *      the gentle thrust); an empty tank gives none;
  *   3. a landed craft stays put unless the thrust can lift it;
  *   4. otherwise gravity, thrust and drag change the velocity, and the
  *      velocity moves the craft (and wraps it round the world);
@@ -20,6 +22,13 @@ static const float DEG = SDL_PI_F / 180.0f;
 
 /* The tune.pilot_* rows must have one column per piloting option. */
 _Static_assert(sizeof tune.pilot_drag / sizeof tune.pilot_drag[0] == PILOTING_COUNT, "one pilot_* column per Piloting");
+
+const char *flight_piloting_name(Piloting piloting)
+{
+    /* A string literal lives for the whole program: handing out a pointer to it is safe. */
+    static const char *const NAMES[PILOTING_COUNT] = { "CLASSIC", "ASSISTED", "STEADY" };
+    return (piloting >= 0 && piloting < PILOTING_COUNT) ? NAMES[piloting] : NAMES[PILOTING_CLASSIC];
+}
 
 float flight_tilt_degrees(Vec2 attitude)
 {
@@ -97,6 +106,29 @@ static bool gentle_enough(const Craft *c, Piloting p, bool sea)
         && flight_tilt_degrees(c->attitude) <= tune.pilot_land_max_tilt[p] * c->landing_k;
 }
 
+/* The lean that levels a craft the pilot has let go of: against its drift
+ * over the ground, tune.pilot_level_brake of the full lean per unit per
+ * second of drift, at most tune.pilot_level_max_lean. (0, 0) when the
+ * option does not level itself (a brake of 0). */
+static Vec2 level_lean(const Craft *c, Piloting p)
+{
+    Vec2 lean = vec2_scale(vec2(c->vel.x, c->vel.z), -tune.pilot_level_brake[p]);
+    const float len = vec2_length(lean), most = tune.pilot_level_max_lean[p];
+    if (len > most) lean = len > 0.0f ? vec2_scale(lean, most / len) : vec2(0.0f, 0.0f);
+    return lean;
+}
+
+/* The hover: the thrust (0..1) that cancels the craft's climb or sink at
+ * tune.pilot_hover per second, holding its height. A landed craft stays
+ * down (CLIMB lifts it off). */
+static float hover_throttle(const Craft *c, Piloting p, Vec3 axis)
+{
+    if (c->landed) return 0.0f;
+    const float need = tune.flight_gravity - c->vel.y * tune.pilot_hover[p];
+    const float up = SDL_max(axis.y, 0.2f);   /* leant over, the push upwards is a share of the whole */
+    return clampf(need / (tune.flight_thrust * c->thrust_k * up), 0.0f, 1.0f);
+}
+
 FlightOutcome flight_step(Craft *c, const Land *land, const FlightInput *in, Piloting piloting, bool immortal, float dt)
 {
     const Piloting p = (piloting >= 0 && piloting < PILOTING_COUNT) ? piloting : PILOTING_CLASSIC;
@@ -104,20 +136,23 @@ FlightOutcome flight_step(Craft *c, const Land *land, const FlightInput *in, Pil
     c->prev_pos = c->pos;
     c->prev_attitude = c->attitude;
 
-    /* 1. The lean. An ease of 0 means "at once". */
+    /* 1. The lean. An ease of 0 means "at once". Let go with the engine
+     *    burning, an option that levels itself leans against the drift. */
     Vec2 want = in->attitude;
     const float len = vec2_length(want);
     if (len > 1.0f) want = vec2_scale(want, 1.0f / len);
+    if (len < 0.001f && (in->throttle > 0.0f || in->gentle)) want = level_lean(c, p);
     const float ease = tune.pilot_attitude_ease[p] * c->lean_k;
     c->attitude = ease <= 0.0f ? want : vec2_add(c->attitude, vec2_scale(vec2_sub(want, c->attitude), SDL_min(1.0f, ease * dt)));
 
-    /* 2. Fuel. */
+    /* 2. Fuel, for the thrust asked (or, hovering, the thrust that holds the height). */
+    const Vec3 axis = flight_axis(c->attitude);
+    const float asked = (in->gentle && tune.pilot_hover[p] > 0.0f) ? hover_throttle(c, p, axis) : in->throttle;
     const bool had_fuel = c->fuel > 0.0f;
-    c->throttle = had_fuel ? clampf(in->throttle, 0.0f, 1.0f) : 0.0f;
+    c->throttle = had_fuel ? clampf(asked, 0.0f, 1.0f) : 0.0f;
     c->fuel = SDL_max(0.0f, c->fuel - c->throttle * tune.flight_fuel_burn * dt);
     if (had_fuel && c->fuel <= 0.0f) outcome = FLIGHT_FUEL_OUT;
 
-    const Vec3 axis = flight_axis(c->attitude);
     const float push = c->throttle * tune.flight_thrust * c->thrust_k;
 
     /* 3. On the ground: refuel on the pad; lift off only if the thrust beats gravity. */
