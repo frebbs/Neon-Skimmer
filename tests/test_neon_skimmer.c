@@ -858,7 +858,7 @@ static void test_bot_session(void)
 }
 
 /* The demo bot flies a minute in every world (wind, peaks, sea) without
- * losing more than one craft, and cleans some blight in each. */
+ * losing a craft, and cleans some blight in each. */
 static void test_bot_worlds(void)
 {
     static World w;
@@ -880,7 +880,7 @@ static void test_bot_worlds(void)
         }
         printf("  %s: %d craft lost, %d enemies down, %d tiles cleaned, %d%% blight, sector %d\n", realm_name((RealmId)r),
                lives - w.lives, downed, cleaned, (int)(blight_share(&w.blight) * 100.0f), w.wave);
-        CHECK(lives - w.lives <= 1);
+        CHECK(lives - w.lives == 0);
         CHECK(cleaned + downed > 0);
     }
 }
