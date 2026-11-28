@@ -1,10 +1,10 @@
 /* =============================================================================
  * game/minimap.c: the map (see minimap.h)
  *
- * The 128 x 128 tiles are shown in blocks of MAP_BLOCK x MAP_BLOCK: a block
+ * The 256 x 256 tiles are shown in blocks of MAP_BLOCK x MAP_BLOCK: a block
  * is drawn crimson if any tile in it is blighted (brighter the more). That
- * keeps the map to at most 32 x 32 little squares, whatever the blight
- * does.
+ * keeps the map to at most 64 x 64 little squares, whatever the blight
+ * does: fine enough to show a source's first patch.
  * ============================================================================= */
 
 #include "game/minimap.h"

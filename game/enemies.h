@@ -74,7 +74,9 @@ void enemies_clear(Enemies *e);
 bool enemies_spawn(Enemies *e, EnemyKind kind, Vec3 pos, float heading);
 
 /* Places 'count' seeders over random dry land tiles at least
- * tune.blight_source_distance tiles from the home pad. How many it placed. */
+ * tune.blight_source_distance and at most tune.seeder_spawn_reach tiles
+ * (each way) from the home pad: on a big land they start near enough to be
+ * found early. How many it placed. */
 int enemies_spawn_seeders(Enemies *e, const Land *land, Rng *rng, int count);
 
 /* A hunter some way off from 'craft' in a random direction; false if the pool is full. */

@@ -264,9 +264,10 @@ static void test_refuels_late(void)
     CHECK(little > 600.0f);
 }
 
-/* Four minutes from sector 2 on three seeds: no craft lost, and the blight
- * cleared from at least three sectors between them (the earlier bot
- * cleared two, refuelling a fifth of the time). */
+/* Eight minutes from sector 2 on three seeds: no craft lost, and the blight
+ * cleared from at least three sectors between them. (Four minutes on the
+ * lands of 128 x 128 tiles, where the earlier bot cleared two, refuelling a
+ * fifth of the time; the lands of 256 x 256 take about twice as long.) */
 static void test_clears_sectors(void)
 {
     static World w;
@@ -279,14 +280,14 @@ static void test_clears_sectors(void)
         world_start(&w, &setup);
         world_cheat_skip_wave(&w);
         const int lives = w.lives;
-        for (int t = 0; t < GAME_TICK_RATE * 240 && w.phase != PHASE_GAME_OVER; t++) {
+        for (int t = 0; t < GAME_TICK_RATE * 480 && w.phase != PHASE_GAME_OVER; t++) {
             demo_bot_input(&w, &in, (Uint64)t);
             world_update(&w, &in, GAME_TICK_DT);
             for (int e = 0; e < w.events.count; e++) cleared += w.events.items[e].type == EVT_WAVE_CLEARED;
         }
         lost += lives - w.lives;
     }
-    printf("  4 minutes from sector 2, 3 seeds: %d sectors cleared, %d craft lost\n", cleared, lost);
+    printf("  8 minutes from sector 2, 3 seeds: %d sectors cleared, %d craft lost\n", cleared, lost);
     CHECK(lost == 0);
     CHECK(cleared >= 3);
 }
