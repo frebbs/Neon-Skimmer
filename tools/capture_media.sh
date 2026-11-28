@@ -78,6 +78,10 @@ echo "== recording (side by side)" >&2
 record gameplay "$VECTORS"  3,$CLIP "${BLIGHTED[@]}" &
 record pictures "$PICTURES" 3,$CLIP "${BLIGHTED[@]}" &
 record vectors  "$(profile vectors2)" 3,$CLIP "${BLIGHTED[@]}" &
+# A hunter's attack run in sector 2, and the target lock on it.
+record enemies "$(profile enemies)" 28,$CLIP NEON_SCENE=bot NEON_WAVE=2 &
+shot lock "$(profile s9)" 34 NEON_SCENE=bot NEON_WAVE=2 &
+shot how-to-enemies "$(profile s8)" 1 NEON_SCENE=howto NEON_HOWTO_PAGE=2 &
 for w in 1 4 7 10 13; do
     record "world$w" "$TMP/profile-world$w" 4,3 NEON_SCENE=bot NEON_WAVE=$w NEON_BLIGHT_STEPS=20 &
 done
@@ -95,6 +99,7 @@ wait
 
 echo "== encoding" >&2
 webp gameplay "$TMP/gameplay.raw" &
+webp enemies "$TMP/enemies.raw" &
 # The same moment with pictures and as vectors, side by side.
 half=$((ANIM_W * 5 / 8))
 ffmpeg -y -v error "${RAWIN[@]}" -i "$TMP/pictures.raw" "${RAWIN[@]}" -i "$TMP/vectors.raw" \
