@@ -71,16 +71,16 @@ void arsenal_draw_rack(const World *w, Renderer *r, float text_size)
         const Vec2 c = inventory_slot_center(&bar, k);
         const bool ready = arsenal_ready(&w->arsenal, weapon), held = weapon == w->arsenal.selected;
         const Color col = held ? color_scale(weapon_color(weapon), 1.4f) : ready ? weapon_color(weapon) : DIM;
-        draw_sign(r, weapon, vec2(c.x, c.y - bar.slot * 0.12f), bar.slot, col);
+        draw_sign(r, weapon, vec2(c.x, c.y - bar.slot * 0.22f), bar.slot, col);
         char text[16];
         snprintf(text, sizeof text, "%d", k + 1);   /* its key */
         font_draw_text(r, text, vec2(c.x - bar.slot * 0.42f, c.y - bar.slot * 0.46f), text_size * 0.5f, FONT_ALIGN_LEFT, DIM);
         if (weapon != WEAPON_PULSE) {
             snprintf(text, sizeof text, "%d", w->arsenal.ammo[k]);
-            font_draw_text(r, text, vec2(c.x, c.y + bar.slot * 0.08f), text_size * 0.6f, FONT_ALIGN_CENTER, col);
+            font_draw_text(r, text, vec2(c.x, c.y - bar.slot * 0.04f), text_size * 0.55f, FONT_ALIGN_CENTER, col);
         }
         for (int l = 0; l < w->arsenal.level[k]; l++) {   /* its level, as pips */
-            renderer_rect(r, vec2(c.x + ((float)l - 1.0f) * bar.slot * 0.2f, c.y + bar.slot * 0.38f), 5.0f, 5.0f, held ? GOLD : col);
+            renderer_rect(r, vec2(c.x + ((float)l - 1.0f) * bar.slot * 0.2f, c.y + bar.slot * 0.4f), 5.0f, 5.0f, held ? GOLD : col);
         }
     }
     font_draw_text(r, weapon_name(w->arsenal.selected), vec2(inventory_slot_center(&bar, WEAPON_COUNT - 1).x + bar.slot * 0.5f,

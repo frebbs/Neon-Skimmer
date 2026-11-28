@@ -61,6 +61,13 @@ shot() {     # shot <name> <profile> <seconds> VAR=value...
     rm -f "$TMP/${name}_$at.raw"
 }
 
+crop() {     # crop <name> <profile> <seconds> <WxH+X+Y> VAR=value...: a still of part of the screen, at full size
+    local name=$1 prof=$2 at=$3 geometry=$4; shift 4
+    run XDG_DATA_HOME="$prof" NEON_SNAP="$TMP/$name" NEON_SNAP_AT="$at" NEON_NO_DEMO_LABEL=1 "$@"
+    magick -size 1920x1080 -depth 8 "bgra:$TMP/${name}_$at.raw" -crop "$geometry" +repage -quality 92 "$OUT/$name.jpg"
+    rm -f "$TMP/${name}_$at.raw"
+}
+
 webp() {     # webp <out> <raw>: one recording as an animation
     ffmpeg -y -v error "${RAWIN[@]}" -i "$2" -vf "fps=$ANIM_FPS,scale=$ANIM_W:-1:flags=lanczos" "${WEBP[@]}" "$OUT/$1.webp"
 }
@@ -81,7 +88,14 @@ record vectors  "$(profile vectors2)" 3,$CLIP "${BLIGHTED[@]}" &
 # A hunter's attack run in sector 2, and the target lock on it.
 record enemies "$(profile enemies)" 28,$CLIP NEON_SCENE=bot NEON_WAVE=2 &
 shot lock "$(profile s9)" 34 NEON_SCENE=bot NEON_WAVE=2 &
-shot how-to-enemies "$(profile s8)" 1 NEON_SCENE=howto NEON_HOWTO_PAGE=2 &
+shot how-to-enemies "$(profile s8)" 1 NEON_SCENE=howto NEON_HOWTO_PAGE=3 &
+shot how-to-weapons "$(profile s10)" 1 NEON_SCENE=howto NEON_HOWTO_PAGE=2 &
+# The arsenal: every weapon at its top (NEON_ARSENAL, game/dev.c), the bot at work on a blighted land.
+ARMED=(NEON_SCENE=bot NEON_WAVE=3 NEON_BLIGHT_STEPS=120 NEON_ARSENAL=1)
+record arsenal "$(profile arsenal)" 16,$CLIP "${ARMED[@]}" &
+crop craft "$(profile s11)" 9 900x480+510+310 NEON_SCENE=bot NEON_WAVE=2 &   # (the demo: a played game pauses when its window is not in front)
+crop rack "$(profile s12)" 20 560x220+1340+840 "${ARMED[@]}" &
+shot mortar "$(profile s13)" 20 "${ARMED[@]}" &
 for w in 1 4 7 10 13; do
     record "world$w" "$TMP/profile-world$w" 4,3 NEON_SCENE=bot NEON_WAVE=$w NEON_BLIGHT_STEPS=20 &
 done
@@ -100,6 +114,7 @@ wait
 echo "== encoding" >&2
 webp gameplay "$TMP/gameplay.raw" &
 webp enemies "$TMP/enemies.raw" &
+webp arsenal "$TMP/arsenal.raw" &
 # The same moment with pictures and as vectors, side by side.
 half=$((ANIM_W * 5 / 8))
 ffmpeg -y -v error "${RAWIN[@]}" -i "$TMP/pictures.raw" "${RAWIN[@]}" -i "$TMP/vectors.raw" \
