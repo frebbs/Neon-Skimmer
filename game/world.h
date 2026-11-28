@@ -154,6 +154,10 @@ void world_cheat_clear_wave(World *w);              /* the wave ends now */
 
 /* ---- the game's own (the drawing, the demo bot and the tests use these) -- */
 
+/* Debug builds: the engine's GAME_DEV_SCENE hook (game/dev.c): at stage 0
+ * before a scene's NEON_WAVE jump, at stage 1 after it (NEON_BLIGHT_STEPS). */
+void skimmer_dev_scene(World *w, int stage);
+
 /* How many blight sources wave 'wave' starts with. */
 int world_blight_sources(int wave);
 
