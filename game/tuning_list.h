@@ -62,12 +62,19 @@ TF(player_tilt_angle, 0.0f, 1.5f,
    "how far it leans at full sideways speed, radians")
 
 TSECTION("The three craft (one column per craft)")
-TFA(ship_speed, 3, 0.1f, 4.0f, "x the ship's speed, per craft", "arrow dart wedge")
-TFA(ship_shot_speed, 3, 0.1f, 4.0f, "x the shot's speed, per craft (below 1: each shot is in flight longer, so it fires less often)", "arrow dart wedge")
-TIA(ship_extra_shots, 3, 0, 8, "extra shots that may be in flight at once, per craft", "arrow dart wedge")
-TFA(ship_hit_radius, 3, 0.1f, 4.0f, "x how near an enemy must come to destroy the ship, per craft (its size)", "arrow dart wedge")
-TFA(ship_draw_scale, 3, 0.1f, 4.0f, "x the drawn size, per craft", "arrow dart wedge")
-TI(ship_unlock_wave, 1, 999, "the sector whose start unlocks the Dart (its unlock text in game/ship.c names it too: the first of the DUNES)")
+TFA(craft_thrust, 3, 0.1f, 4.0f, "x the engine's thrust, per craft", "skimmer kestrel hauler")
+TFA(craft_fuel, 3, 0.1f, 4.0f, "x the tank (flight_fuel_max), per craft", "skimmer kestrel hauler")
+TFA(craft_drag, 3, 0.1f, 4.0f, "x the air's drag (the pilot_drag row), per craft: below 1 it drifts further", "skimmer kestrel hauler")
+TFA(craft_lean, 3, 0.1f, 4.0f, "x how quickly the lean follows the pilot (the pilot_attitude_ease row), per craft", "skimmer kestrel hauler")
+TFA(craft_landing, 3, 0.1f, 4.0f, "x the landing limits (sink, drift, lean), per craft: above 1 more forgiving", "skimmer kestrel hauler")
+TFA(craft_rack, 3, 0.1f, 4.0f, "x the most rounds each weapon holds (weapon_ammo_max), per craft", "skimmer kestrel hauler")
+TFA(craft_draw_scale, 3, 0.1f, 4.0f, "x the drawn size, per craft", "skimmer kestrel hauler")
+TIA(loadout_scatter, 3, 0, 999, "scatter rounds a new craft carries", "skimmer kestrel hauler")
+TIA(loadout_lance, 3, 0, 999, "lance rounds a new craft carries", "skimmer kestrel hauler")
+TIA(loadout_mortar, 3, 0, 999, "mortar rounds a new craft carries", "skimmer kestrel hauler")
+TIA(loadout_seeker, 3, 0, 999, "seeker rounds a new craft carries", "skimmer kestrel hauler")
+TI(hauler_unlock_hunters, 1, 999, "hunters brought down in one game that unlock the Hauler")
+TI(ship_unlock_wave, 1, 999, "the sector whose start unlocks the Kestrel (its unlock text in game/ship.c names it too: the first of the DUNES)")
 
 TSECTION("HUD layout")
 TF(hud_large_scale, 0.0f, 5.0f,
@@ -326,7 +333,6 @@ TIA(realm_hunters, 5, 0, 8, "the most hunters at once in this world (from hunter
 
 TSECTION("Weapons (game/arsenal.h): one column each")
 TFA(weapon_cooldown, 5, 0.01f, 10.0f, "seconds between trigger pulls at level 1", "pulse scatter lance mortar seeker")
-TIA(weapon_start_ammo, 5, 0, 999, "rounds a new craft carries (the pulse never runs out)", "pulse scatter lance mortar seeker")
 TIA(weapon_ammo_max, 5, 0, 999, "the most rounds carried", "pulse scatter lance mortar seeker")
 TIA(weapon_crate_ammo, 5, 0, 999, "rounds in an ammo crate", "pulse scatter lance mortar seeker")
 TF(weapon_level_rate, 0.1f, 1.0f, "x the time between trigger pulls for each level above the first")

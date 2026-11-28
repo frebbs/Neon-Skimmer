@@ -19,6 +19,7 @@
 #pragma once
 
 #include <stdbool.h>
+#include "game/ship.h"   /* ShipType: each craft its own loadout */
 
 typedef enum WeaponId {
     WEAPON_PULSE,
@@ -32,13 +33,18 @@ typedef enum WeaponId {
 enum { WEAPON_LEVEL_MAX = 3 };
 
 typedef struct Arsenal {
+    float    rack;                  /* x weapon_ammo_max: the craft's rack (game/ship.h) */
     int      ammo[WEAPON_COUNT];    /* rounds left (the PULSE's is not used) */
     int      level[WEAPON_COUNT];   /* 1 .. WEAPON_LEVEL_MAX */
     WeaponId selected;
 } Arsenal;
 
-/* A new craft's rack: every weapon at level 1, the starting ammo, the PULSE in hand. */
-void arsenal_init(Arsenal *a);
+/* A new craft's rack: every weapon at level 1, the craft's own loadout
+ * (game/ship.h), the PULSE in hand. Its rack holds what the craft allows. */
+void arsenal_init(Arsenal *a, ShipType ship);
+
+/* The most rounds of 'w' the rack holds. */
+int arsenal_capacity(const Arsenal *a, WeaponId w);
 
 /* True if 'w' can fire now (the PULSE always; the rest with ammo). */
 bool arsenal_ready(const Arsenal *a, WeaponId w);

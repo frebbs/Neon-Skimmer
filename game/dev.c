@@ -21,7 +21,7 @@ void skimmer_dev_scene(World *w, int stage)
     if (stage == 1 && SDL_getenv("NEON_ARSENAL") != NULL) {
         for (int k = 0; k < WEAPON_COUNT; k++) {
             w->arsenal.level[k] = WEAPON_LEVEL_MAX;
-            w->arsenal.ammo[k] = tune.weapon_ammo_max[k];
+            w->arsenal.ammo[k] = arsenal_capacity(&w->arsenal, (WeaponId)k);
         }
         w->cheated = true;
     }

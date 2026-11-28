@@ -57,7 +57,7 @@ static void draw_shadow(const World *w, Renderer *r, const View3 *v, Vec3 craft)
     /* The craft's outline (nose, wingtips, tail) laid flat on the ground, turned the way it faces. */
     const float ground = land_height_at(&w->land, craft.x, craft.z);
     /* It fades as the craft settles: on the ground it would only cover the craft. */
-    const float k = clampf((craft.y - ground - 20.0f) / 120.0f, 0.0f, 1.0f);
+    const float k = clampf((craft.y - flight_rest_height(ground) - 20.0f) / 120.0f, 0.0f, 1.0f);
     if (k <= 0.0f) return;
     const float s = tune.craft_draw_size * ship_def(w->ship)->draw_scale * 1.25f;
     const Vec3 f = view3_forward_flat(v), side = vec3(f.z, 0.0f, -f.x);
@@ -373,7 +373,7 @@ static void draw_flight_hud(const World *w, Renderer *r)
     font_draw_text(r, p == PILOTING_ASSISTED ? "ASSISTED" : "CLASSIC", vec2((float)GAME_WIDTH - m, y), size, FONT_ALIGN_RIGHT, HUD_DIM);
 
     /* The fuel gauge: a frame, and a bar that turns red when nearly empty. */
-    const float share = clampf(c->fuel / tune.flight_fuel_max, 0.0f, 1.0f);
+    const float share = clampf(c->fuel / SDL_max(c->fuel_max, 1.0f), 0.0f, 1.0f);
     const float gw = 360.0f, gh = size * 0.8f, cx = (float)GAME_WIDTH * 0.5f, gy = y - gh * 0.5f;
     const bool low = share < 0.2f;
     const bool blink = low && !r->style.reduce_flashing && SDL_fmodf(w->time, 0.5f) < 0.25f;

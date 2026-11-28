@@ -48,7 +48,18 @@ typedef struct Craft {
     float fuel;             /* 0 .. tune.flight_fuel_max */
     bool  landed;           /* resting on the ground: no gravity, no drift */
     bool  on_pad;           /* landed on a pad, home or outpost (it refuels there) */
+    /* Its HANDLING: which craft it is (game/ship.h), as multipliers of the shared flight numbers. */
+    float thrust_k;         /* x tune.flight_thrust */
+    float fuel_max;         /* its tank: tune.flight_fuel_max x its own share */
+    float drag_k;           /* x the piloting's drag */
+    float lean_k;           /* x the piloting's lean ease */
+    float landing_k;        /* x the piloting's landing limits */
 } Craft;
+
+/* A craft's handling, as multipliers (1: the shared numbers as tuned). */
+typedef struct CraftHandling {
+    float thrust, fuel, drag, lean, landing;
+} CraftHandling;
 
 /* What a tick of flight ended in, for the World to act on. */
 typedef enum FlightOutcome {
@@ -59,8 +70,12 @@ typedef enum FlightOutcome {
     FLIGHT_FUEL_OUT,    /* the tank just ran dry */
 } FlightOutcome;
 
-/* A craft resting on the ground at (x, z), level, with a full tank. */
+/* A craft resting on the ground at (x, z), level, with a full tank, its
+ * handling the shared numbers as tuned (flight_set_handling changes it). */
 void flight_place(Craft *c, const Land *land, float x, float z);
+
+/* Gives the craft its own handling, and fills its (resized) tank. */
+void flight_set_handling(Craft *c, CraftHandling h);
 
 /* One tick of flight. 'immortal' (a dev cheat): a crash becomes a hard
  * landing. Wraps x and z round the world (prev_pos moves with them). */

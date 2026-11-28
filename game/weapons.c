@@ -71,6 +71,7 @@ void weapons_enemy_down(World *w, int i)
     particles3_explosion(&w->effects3, n->pos, n->kind == ENEMY_SEEDER ? FX_SPORE : FX_FLAME, tune.fx_explosion_size, tune.fx_explosion_sparks);
     world_add_score(w, n->kind == ENEMY_SEEDER ? tune.score_seeder : tune.score_hunter);
     world_emit(w, EVT_ENEMY_DOWN, (int)n->kind);
+    if (n->kind == ENEMY_HUNTER) world_emit(w, EVT_HUNTER_TALLY, ++w->hunters_down);   /* the Hauler's unlock counts them */
     /* What it leaves: a hunter an upgrade, a seeder (often) ammo. */
     if (n->kind == ENEMY_HUNTER) pickups_drop(&w->pickups, PICKUP_UPGRADE, random_upgrade_weapon(w), n->pos, false);
     else if (rng_float01(&w->rng) < tune.drop_seeder_chance) pickups_drop(&w->pickups, PICKUP_AMMO, random_ammo_weapon(w), n->pos, false);

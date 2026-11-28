@@ -130,6 +130,8 @@ static void spawn_craft(World *w)
 {
     const Vec3 at = world_start_position(w);
     flight_place(&w->craft, &w->land, at.x, at.z);
+    const ShipDef *ship = ship_def(w->ship);   /* its own handling (game/ship.h) */
+    flight_set_handling(&w->craft, (CraftHandling){ ship->thrust, ship->fuel, ship->drag, ship->lean, ship->landing });
     w->craft.on_pad = true;
     w->alive = true;
     w->dead_time = 0.0f;
@@ -167,7 +169,7 @@ void world_start(World *w, const GameSetup *setup)
     w->look_speed = 1.0f;   /* until the settings say otherwise (skimmer_apply_settings) */
     w->lock.target = -1;
     w->lock_mode = LOCK_AUTO;
-    arsenal_init(&w->arsenal);
+    arsenal_init(&w->arsenal, w->ship);
 
     world_emit(w, EVT_GAME_STARTED, 0);
     start_wave(w, 1);

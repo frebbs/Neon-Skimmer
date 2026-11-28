@@ -1,5 +1,5 @@
 /* =============================================================================
- * game/craft_shape.h: the player's craft, drawn
+ * game/craft_shape.h: the three craft, drawn
  * ============================================================================= */
 #pragma once
 
@@ -10,3 +10,8 @@
  * camera faces: the hull, the glowing engine pods (brighter with thrust),
  * the wingtip lights and the guns' flash. */
 void craft_draw(const World *w, Renderer *r, const View3 *v, Vec3 at, Vec2 attitude);
+
+/* Draws craft 'ship' on its own, turning slowly, about 'height' across at
+ * the screen point 'pos' (the launch screen, ship_draw): 'lit' dims it (a
+ * locked craft), 'tilt' turns it a little more. */
+void craft_draw_model(Renderer *r, ShipType ship, Vec2 pos, float height, float tilt, float lit);

@@ -16,12 +16,19 @@ static bool valid(WeaponId w)
     return w >= 0 && w < WEAPON_COUNT;
 }
 
-void arsenal_init(Arsenal *a)
+int arsenal_capacity(const Arsenal *a, WeaponId w)
+{
+    return valid(w) ? (int)((float)tune.weapon_ammo_max[w] * a->rack + 0.5f) : 0;
+}
+
+void arsenal_init(Arsenal *a, ShipType ship)
 {
     SDL_memset(a, 0, sizeof *a);
+    const ShipDef *def = ship_def(ship);
+    a->rack = def->rack;
     for (int w = 0; w < WEAPON_COUNT; w++) {
         a->level[w] = 1;
-        a->ammo[w] = SDL_clamp(tune.weapon_start_ammo[w], 0, tune.weapon_ammo_max[w]);
+        a->ammo[w] = w == WEAPON_PULSE ? 0 : SDL_clamp(def->loadout[w], 0, arsenal_capacity(a, (WeaponId)w));
     }
     a->selected = WEAPON_PULSE;
 }
@@ -50,7 +57,7 @@ int arsenal_add_ammo(Arsenal *a, WeaponId w, int rounds)
 {
     if (!valid(w) || w == WEAPON_PULSE || rounds <= 0) return 0;
     const int before = a->ammo[w];
-    a->ammo[w] = SDL_min(before + rounds, tune.weapon_ammo_max[w]);
+    a->ammo[w] = SDL_min(before + rounds, arsenal_capacity(a, w));
     return a->ammo[w] - before;
 }
 

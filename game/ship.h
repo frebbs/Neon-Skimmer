@@ -1,13 +1,16 @@
 /* =============================================================================
  * game/ship.h: the three craft the player can fly
  *
- * Every craft plays by the same rules; they differ in a few numbers, so the
- * game stays readable:
+ * Every craft plays by the same rules; they differ in handling and loadout:
  *
- *   THE ARROW   balanced, always open
- *   THE DART    light: faster and a little smaller, but its shot flies slower
- *   THE WEDGE   heavy: slower and broader (easier to hit), but TWO of its
- *               shots may be in flight at once
+ *   THE SKIMMER   balanced: the delta-winged craft; always open
+ *   THE KESTREL   light: more thrust, a quick lean, less drag, a small tank
+ *                 and tighter landings; lance-heavy (unlocked in the DUNES)
+ *   THE HAULER    heavy: four engines, sluggish, a big tank, forgiving
+ *                 landings and a bigger rack; mortar-heavy (unlocked by
+ *                 bringing down tune.hauler_unlock_hunters hunters in one game)
+ *
+ * Each has its own 3D shape (game/craft_shape.c).
  *
  * The table is data in code (a ShipDef per craft); its NUMBERS come from
  * data/tuning.cfg (one row per number, a column per craft: ship_speed...).
@@ -31,24 +34,25 @@
 #include "render/art.h"
 
 typedef enum ShipType {
-    SHIP_BALANCED,   /* "THE ARROW" */
-    SHIP_FAST,       /* "THE DART" */
-    SHIP_HEAVY,      /* "THE WEDGE" */
+    SHIP_BALANCED,   /* "THE SKIMMER" */
+    SHIP_FAST,       /* "THE KESTREL" */
+    SHIP_HEAVY,      /* "THE HAULER" */
     SHIP_COUNT
 } ShipType;
 
 typedef struct ShipDef {
-    const char *name;         /* "THE DART" */
+    const char *name;         /* "THE KESTREL" */
     const char *about;        /* one line for the launch screen */
     const char *unlock_text;  /* how to earn it ("" for the one that is always open) */
     ArtId       art;          /* its sprite */
     Color       color;        /* its neon colour (the vector hull, its name) */
     /* Filled in from the tuning file every time the row is read: */
-    float speed;              /* x the plain speed */
-    float shot_speed;         /* x the shot's speed (below 1: each shot is in flight longer) */
-    float hit_radius;         /* x how near a pod must come to destroy it */
+    float thrust, fuel, drag, lean, landing, rack;   /* x the shared flight and rack numbers (the craft_* rows) */
     float draw_scale;         /* x its drawn size */
-    int   extra_shots;        /* shots that may be in flight at once, on top of tune.player_shots */
+    int   loadout[5];         /* rounds of each weapon a new craft carries, by WeaponId (the pulse's unused) */
+    /* The engine's own launch-screen line (used only without GAME_SHIP_STATS): kept for it. */
+    float speed, shot_speed, hit_radius;
+    int   extra_shots;
 } ShipDef;
 
 /* The craft's row (an out-of-range type gives the balanced one's). The

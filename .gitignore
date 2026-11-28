@@ -9,3 +9,5 @@ NOTES.local.md
 REVIEW.md
 # Asset candidates waiting to be picked (cleared once approved)
 review/
+# Claude Code's local folder (agents' worktrees)
+.claude/

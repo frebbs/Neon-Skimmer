@@ -126,7 +126,8 @@ typedef struct World {
     Pickups    pickups;         /* the crates of ammo and upgrades (game/pickups.h) */
     Vec3       beam_from, beam_to;   /* the LANCE's last beam, shown for beam_time seconds */
     float      beam_time;
-    float      muzzle_flash;    /* seconds left of the guns' flash after a shot */         /* the seeders and hunters, and the hunters' bolts (game/enemies.h) */
+    float      muzzle_flash;    /* seconds left of the guns' flash after a shot */
+    int        hunters_down;    /* hunters brought down this game (the Hauler's unlock, game/ship.c) */         /* the seeders and hunters, and the hunters' bolts (game/enemies.h) */
 
     ParticleSystem particles;   /* effects only: never read by the rules */
     Particles3     effects3;    /* 3D effects (exhaust, explosions, spores): never read by the rules */

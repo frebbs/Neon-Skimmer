@@ -32,9 +32,9 @@ static void release_all(Input *in)
 static void test_rack(void)
 {
     Arsenal a;
-    arsenal_init(&a);
+    arsenal_init(&a, SHIP_BALANCED);
     CHECK(a.selected == WEAPON_PULSE && arsenal_ready(&a, WEAPON_PULSE));
-    for (int w = 0; w < WEAPON_COUNT; w++) CHECK(a.level[w] == 1 && a.ammo[w] == SDL_min(tune.weapon_start_ammo[w], tune.weapon_ammo_max[w]));
+    for (int w = 1; w < WEAPON_COUNT; w++) CHECK(a.level[w] == 1 && a.ammo[w] == SDL_min(ship_def(SHIP_BALANCED)->loadout[w], arsenal_capacity(&a, (WeaponId)w)));
     a.ammo[WEAPON_LANCE] = 0;
     CHECK(!arsenal_select(&a, WEAPON_LANCE) && a.selected == WEAPON_PULSE);
     a.ammo[WEAPON_SCATTER] = 2;
@@ -49,7 +49,7 @@ static void test_rack(void)
     CHECK(!arsenal_spend(&a) && a.ammo[WEAPON_SCATTER] == 1);
     CHECK(arsenal_spend(&a) && a.ammo[WEAPON_SCATTER] == 0 && a.selected == WEAPON_PULSE);   /* empty: the pulse again */
     CHECK(!arsenal_spend(&a));                           /* the pulse never runs out */
-    CHECK(arsenal_add_ammo(&a, WEAPON_SCATTER, 100000) == tune.weapon_ammo_max[WEAPON_SCATTER]);
+    CHECK(arsenal_add_ammo(&a, WEAPON_SCATTER, 100000) == arsenal_capacity(&a, WEAPON_SCATTER));
     CHECK(arsenal_add_ammo(&a, WEAPON_PULSE, 10) == 0);
     const float slow = arsenal_cooldown(&a, WEAPON_PULSE);
     CHECK(arsenal_upgrade(&a, WEAPON_PULSE) && arsenal_upgrade(&a, WEAPON_PULSE) && !arsenal_upgrade(&a, WEAPON_PULSE));
@@ -186,7 +186,7 @@ static void test_collect(void)
     const int ammo = w.arsenal.ammo[WEAPON_SEEKER];
     run_ticks(&w, &in, 1);
     CHECK(saw_event(&w, EVT_WEAPON_PICKUP, WEAPON_SEEKER));
-    CHECK(w.arsenal.ammo[WEAPON_SEEKER] == SDL_min(ammo + tune.weapon_crate_ammo[WEAPON_SEEKER], tune.weapon_ammo_max[WEAPON_SEEKER]));
+    CHECK(w.arsenal.ammo[WEAPON_SEEKER] == SDL_min(ammo + tune.weapon_crate_ammo[WEAPON_SEEKER], arsenal_capacity(&w.arsenal, WEAPON_SEEKER)));
     pickups_drop(&w.pickups, PICKUP_UPGRADE, WEAPON_MORTAR, w.craft.pos, false);
     run_ticks(&w, &in, 1);
     CHECK(saw_event(&w, EVT_WEAPON_UPGRADE, WEAPON_MORTAR) && w.arsenal.level[WEAPON_MORTAR] == 2);
@@ -201,10 +201,42 @@ static void test_collect(void)
     CHECK(upgrades == 1);
 }
 
+/* Each craft its own loadout, rack and handling. */
+static void test_craft(void)
+{
+    for (int s = 0; s < SHIP_COUNT; s++) {
+        Arsenal a;
+        arsenal_init(&a, (ShipType)s);
+        const ShipDef *d = ship_def((ShipType)s);
+        for (int w = 1; w < WEAPON_COUNT; w++) CHECK(a.ammo[w] == SDL_min(d->loadout[w], arsenal_capacity(&a, (WeaponId)w)));
+        CHECK(arsenal_capacity(&a, WEAPON_MORTAR) == (int)((float)tune.weapon_ammo_max[WEAPON_MORTAR] * d->rack + 0.5f));
+        static World w;
+        GameSetup setup = { .mode = MODE_ENDLESS, .seed = 3, .ship = (ShipType)s };
+        world_start(&w, &setup);
+        CHECK(w.craft.thrust_k == d->thrust && w.craft.fuel == tune.flight_fuel_max * d->fuel && w.craft.landing_k == d->landing);
+    }
+    /* The light craft climbs faster than the heavy one on the same thrust. */
+    static World light, heavy;
+    GameSetup a = { .mode = MODE_ENDLESS, .seed = 3, .ship = SHIP_FAST }, b = { .mode = MODE_ENDLESS, .seed = 3, .ship = SHIP_HEAVY };
+    world_start(&light, &a);
+    world_start(&heavy, &b);
+    const FlightInput up = { .attitude = { 0.0f, 0.0f }, .throttle = 1.0f };
+    for (int t = 0; t < GAME_TICK_RATE; t++) {
+        flight_step(&light.craft, &light.land, &up, PILOTING_CLASSIC, false, GAME_TICK_DT);
+        flight_step(&heavy.craft, &heavy.land, &up, PILOTING_CLASSIC, false, GAME_TICK_DT);
+    }
+    CHECK(light.craft.pos.y > heavy.craft.pos.y);
+    /* The Hauler: unlocked by the hunters downed in one game. */
+    const GameEvent few = { .type = EVT_HUNTER_TALLY, .value = tune.hauler_unlock_hunters - 1 };
+    const GameEvent enough = { .type = EVT_HUNTER_TALLY, .value = tune.hauler_unlock_hunters };
+    CHECK(!ship_unlocked_by(SHIP_HEAVY, &few) && ship_unlocked_by(SHIP_HEAVY, &enough) && !ship_unlocked_by(SHIP_FAST, &enough));
+}
+
 int main(void)
 {
     printf("test_arsenal\n");
     test_rack();
+    test_craft();
     test_crates();
     test_firing();
     test_heavy();

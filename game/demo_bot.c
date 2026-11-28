@@ -199,7 +199,7 @@ void demo_bot_input(const World *w, Input *in, Uint64 tick)
     hold_action(in, ACTION_HOLD, !w->hold_on && !in->was_down[ACTION_HOLD]);
 
     /* Where to, and how fast. */
-    const bool refuel = c->fuel < tune.flight_fuel_max * BOT_REFUEL_AT || (c->landed && c->on_pad && c->fuel < tune.flight_fuel_max);
+    const bool refuel = c->fuel < c->fuel_max * BOT_REFUEL_AT || (c->landed && c->on_pad && c->fuel < c->fuel_max);
     Vec2 want = vec2(BOT_WEAVE * SDL_sinf(t * 0.3f), BOT_SPEED);
     Vec2 target = vec2(0.0f, 0.0f);
     bool fire = false, land = false, aim = false, fighting = false, blight = false;
