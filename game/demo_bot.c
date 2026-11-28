@@ -3,7 +3,7 @@
  *
  * The bot flies the way a player does: the HEIGHT HOLD (game/world.h)
  * keeps it over the ground, mouse motion turns it and tips the aim, the
- * move keys lean it, and keys change the held height; the left button
+ * move axes lean it, CLIMB and DESCEND change the held height and FIRE
  * fires. Each tick it picks a target, the nearest blight or, with the tank
  * low, the nearest landing pad:
  *   - towards the blight it turns to face it, closes in, and tips the aim
@@ -77,7 +77,7 @@ void demo_bot_input(const World *w, Input *in, Uint64 tick)
     for (int a = 0; a < ACTION_COUNT; a++) hold_action(in, (Action)a, false);
     in->move_x = in->move_y = 0.0f;
     in->mouse_dx = in->mouse_dy = 0.0f;
-    in->look_x = in->look_y = 0.0f;
+    for (int x = 0; x < AXIS_COUNT; x++) in->axis[x] = 0.0f;
     for (int b = 0; b < INPUT_MOUSE_BUTTONS; b++) in->mouse_down[b] = false;
     if (w->phase == PHASE_GAME_OVER) {   /* it taps FIRE now and then, to play again */
         hold_action(in, ACTION_FIRE, (tick % 30) == 0);
@@ -87,8 +87,8 @@ void demo_bot_input(const World *w, Input *in, Uint64 tick)
     const float t = (float)tick / (float)GAME_TICK_RATE;
     const Vec2 here = vec2(c->pos.x, c->pos.z);
 
-    /* The height hold must be on (USE switches it). */
-    hold_action(in, ACTION_USE, !w->hold_on && !in->was_down[ACTION_USE]);
+    /* The height hold must be on (HOLD switches it). */
+    hold_action(in, ACTION_HOLD, !w->hold_on && !in->was_down[ACTION_HOLD]);
 
     /* Where to, and how fast. */
     const bool refuel = c->fuel < tune.flight_fuel_max * BOT_REFUEL_AT || (c->landed && c->on_pad && c->fuel < tune.flight_fuel_max);
@@ -139,7 +139,7 @@ void demo_bot_input(const World *w, Input *in, Uint64 tick)
     /* The held height: down to 0 to land (and while refuelling), else its own. */
     const bool waiting = c->landed && refuel;
     const float wanted = (land || waiting) ? 0.0f : BOT_HEIGHT;
-    hold_action(in, ACTION_JUMP, w->hold_on && w->hold_height < wanted - 10.0f);
-    hold_action(in, ACTION_DASH, w->hold_on && w->hold_height > wanted + (wanted > 0.0f ? 10.0f : 0.0f));
-    in->mouse_down[INPUT_MOUSE_LEFT] = fire;
+    hold_action(in, ACTION_CLIMB, w->hold_on && w->hold_height < wanted - 10.0f);
+    hold_action(in, ACTION_DESCEND, w->hold_on && w->hold_height > wanted + (wanted > 0.0f ? 10.0f : 0.0f));
+    hold_action(in, ACTION_FIRE, fire);
 }

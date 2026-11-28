@@ -158,30 +158,31 @@ static float hold_throttle(const World *w)
     return clampf(need / (tune.flight_thrust * up), 0.0f, 1.0f);
 }
 
-/* USE (E, pad Y) switches the hold on and off; switched on, it holds the
- * height the craft is at. While on, JUMP (Space, pad A) raises the held
- * height and DASH (Shift, left shoulder) lowers it; lowered to 0, the craft
- * lands. */
+/* HOLD (E, pad Y) switches the hold on and off; switched on, it holds the
+ * height the craft is at. While on, CLIMB (Space, pad A) raises the held
+ * height and DESCEND (Shift, left shoulder) lowers it; lowered to 0, the
+ * craft lands. */
 static void update_hold(World *w, const Input *in, float dt)
 {
     const Craft *c = &w->craft;
-    if (input_pressed(in, ACTION_USE)) {
+    if (input_pressed(in, ACTION_HOLD)) {
         w->hold_on = !w->hold_on;
         const float above = c->pos.y - flight_rest_height(land_height_at(&w->land, c->pos.x, c->pos.z));
         w->hold_height = c->landed ? 0.0f : clampf(above, 0.0f, tune.hold_max_height);
     }
     if (!w->hold_on) return;
-    const bool up = input_down(in, ACTION_JUMP);
-    const bool down = input_down(in, ACTION_DASH);
+    const bool up = input_down(in, ACTION_CLIMB);
+    const bool down = input_down(in, ACTION_DESCEND);
     w->hold_height = clampf(w->hold_height + ((float)up - (float)down) * tune.hold_change_rate * dt, 0.0f, tune.hold_max_height);
 }
 
 void world_look(World *w, const Input *in, float dt)
 {
-    w->cam_yaw += in->mouse_dx * tune.look_mouse_turn + in->look_x * tune.look_stick_turn * dt;
+    /* The mouse's motion, and the LOOK axes (the arrow keys, the right stick: game/actions.def). */
+    w->cam_yaw += in->mouse_dx * tune.look_mouse_turn + in->axis[AXIS_LOOK_X] * tune.look_stick_turn * dt;
     const float deg = SDL_PI_F / 180.0f;
     /* Up the screen (negative) aims farther, at a shallower angle. */
-    w->aim_pitch = clampf(w->aim_pitch + in->mouse_dy * tune.look_mouse_aim + in->look_y * tune.look_stick_aim * dt,
+    w->aim_pitch = clampf(w->aim_pitch + in->mouse_dy * tune.look_mouse_aim + in->axis[AXIS_LOOK_Y] * tune.look_stick_aim * dt,
                           tune.aim_min_degrees * deg, tune.aim_max_degrees * deg);
 }
 
@@ -199,9 +200,9 @@ FlightInput world_controls(World *w, const Input *in)
         f.throttle = hold_throttle(w);
         return f;
     }
-    /* Hold off: JUMP (Space, pad A) full thrust, DASH (Shift, left shoulder) the gentle thrust. */
-    if (input_down(in, ACTION_JUMP)) f.throttle = 1.0f;
-    else if (input_down(in, ACTION_DASH)) f.throttle = tune.flight_half_thrust;
+    /* Hold off: CLIMB (Space, pad A) full thrust, DESCEND (Shift, left shoulder) the gentle thrust. */
+    if (input_down(in, ACTION_CLIMB)) f.throttle = 1.0f;
+    else if (input_down(in, ACTION_DESCEND)) f.throttle = tune.flight_half_thrust;
     return f;
 }
 
@@ -229,12 +230,12 @@ bool world_aim(const World *w, Vec3 *impact)
     return shots_predict(vec3_add(c->pos, vec3_scale(gun, tune.shot_muzzle)), vec3_add(c->vel, vec3_scale(gun, tune.shot_speed)), &w->land, impact);
 }
 
-/* The left button, or FIRE (Ctrl, pad X): a shot from the guns, along the
- * aim, whenever the cooldown allows. */
+/* FIRE (the left button, Ctrl, pad RT or X: game/actions.def): a shot from
+ * the guns, along the aim, whenever the cooldown allows. */
 static void fire(World *w, const Input *in, float dt)
 {
     if (w->fire_cooldown > 0.0f) w->fire_cooldown -= dt;
-    const bool held = input_down(in, ACTION_FIRE) || in->mouse_down[INPUT_MOUSE_LEFT];
+    const bool held = input_down(in, ACTION_FIRE);
     if (!held || w->fire_cooldown > 0.0f || !w->alive) return;
     const Craft *c = &w->craft;
     const Vec3 gun = world_gun_direction(w->cam_yaw, w->aim_pitch);

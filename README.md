@@ -6,21 +6,22 @@ runs today is a starter: a ship that moves and shoots.
 ## Controls
 | | Keyboard and mouse | Gamepad |
 |---|---|---|
-| Look round (and so the way to fly and fire) | move the mouse left / right | right stick |
-| Aim nearer / farther | move the mouse down / up | right stick |
-| Fire | left button (or Ctrl) | X |
+| Look round (and so the way to fly and fire) | move the mouse left / right (or the left / right arrows) | right stick |
+| Aim nearer / farther | move the mouse down / up (or the down / up arrows) | right stick |
+| Fire | left button (or Ctrl) | RT or X |
 | Fly forward / back / left / right | W / S / A / D | left stick |
-| Climb / descend | Space / Shift | A / left shoulder |
+| Climb / descend | Space / Shift (or C) | A / LB (or LT) |
 | Height hold on / off | E | Y |
 | Pause | Esc | Start |
 
-The height hold (on at the start) keeps the craft over the ground: Space and Shift change the height it holds, and at 0
+Every key, pad button and mouse button can be changed on the controls screen (Settings), where the actions are listed in
+the game's own words (`game/actions.def`). The height hold (on at the start) keeps the craft over the ground: Space and Shift change the height it holds, and at 0
 it lands by itself. With it off, Space is full thrust and Shift gentle thrust, as in the flight games of 1987. The box
 on the ground shows where the shots land. Shoot the crimson blight off the land before it takes too much of it, and
 never touch down on it: the amber pads are always safe and refuel the craft.
 
 ## Build and run
-Needs the Neon Kit engine, version 0.9 or later, beside this folder (`../neon-kit`), and what the engine needs: CMake 3.25+, Ninja, a C17 compiler,
+Needs the Neon Kit engine, version 0.10 or later, beside this folder (`../neon-kit`), and what the engine needs: CMake 3.25+, Ninja, a C17 compiler,
 SDL3, Python 3, and the Vulkan shader tools.
 
 ```sh

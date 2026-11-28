@@ -390,12 +390,12 @@ static void test_controls(void)
     in.move_x = 1.0f;
     f = world_controls(&w, &in);
     CHECK(SDL_fabsf(f.attitude.y + tune.flight_stick_lean) < 0.001f && SDL_fabsf(f.attitude.x) < 0.001f);
-    /* Hold off: Space full thrust, Shift gentle. */
+    /* Hold off: CLIMB (Space) full thrust, DESCEND (Shift) gentle. */
     memset(&in, 0, sizeof in);
-    in.down[ACTION_JUMP] = true;
+    in.down[ACTION_CLIMB] = true;
     CHECK(world_controls(&w, &in).throttle == 1.0f);
-    in.down[ACTION_JUMP] = false;
-    in.down[ACTION_DASH] = true;
+    in.down[ACTION_CLIMB] = false;
+    in.down[ACTION_DESCEND] = true;
     CHECK(world_controls(&w, &in).throttle == tune.flight_half_thrust);
     /* Mouse-look: sideways motion turns, up and down motion tips the aim, within its limits. */
     memset(&in, 0, sizeof in);
@@ -409,10 +409,10 @@ static void test_controls(void)
     in.mouse_dy = 100000.0f;
     world_look(&w, &in, GAME_TICK_DT);
     CHECK(SDL_fabsf(w.aim_pitch - tune.aim_max_degrees * SDL_PI_F / 180.0f) < 0.0001f);
-    /* The right stick turns too, at its own rate. */
+    /* The LOOK_X axis (the arrows, the right stick) turns too, at its own rate. */
     memset(&in, 0, sizeof in);
     const float yaw = w.cam_yaw;
-    in.look_x = 1.0f;
+    in.axis[AXIS_LOOK_X] = 1.0f;
     world_look(&w, &in, 1.0f);
     CHECK(SDL_fabsf(w.cam_yaw - (yaw + tune.look_stick_turn)) < 0.0001f);
 }
@@ -575,8 +575,8 @@ static void hold_keys(World *w, Input *in, bool up, bool down, int ticks)
 {
     for (int k = 0; k < ticks; k++) {
         for (int a = 0; a < ACTION_COUNT; a++) in->was_down[a] = in->down[a];
-        in->down[ACTION_JUMP] = up;
-        in->down[ACTION_DASH] = down;
+        in->down[ACTION_CLIMB] = up;
+        in->down[ACTION_DESCEND] = down;
         for (int a = 0; a < ACTION_COUNT; a++) in->pressed[a] = in->down[a] && !in->was_down[a];
         world_update(w, in, GAME_TICK_DT);
     }
@@ -624,18 +624,18 @@ static void test_hold(void)
     start_game(&w, 33, DIFFICULTY_NORMAL);
     w.hold_on = true;
     memset(&in, 0, sizeof in);
-    in.down[ACTION_USE] = true;
-    in.pressed[ACTION_USE] = true;
+    in.down[ACTION_HOLD] = true;
+    in.pressed[ACTION_HOLD] = true;
     world_update(&w, &in, GAME_TICK_DT);
     CHECK(!w.hold_on);
-    in.was_down[ACTION_USE] = true;
-    in.pressed[ACTION_USE] = false;
+    in.was_down[ACTION_HOLD] = true;
+    in.pressed[ACTION_HOLD] = false;
     world_update(&w, &in, GAME_TICK_DT);
     CHECK(!w.hold_on);
     w.craft.landed = false;
     w.craft.pos.y = w.craft.prev_pos.y = w.craft.pos.y + 200.0f;
-    in.down[ACTION_USE] = in.pressed[ACTION_USE] = true;
-    in.was_down[ACTION_USE] = false;
+    in.down[ACTION_HOLD] = in.pressed[ACTION_HOLD] = true;
+    in.was_down[ACTION_HOLD] = false;
     world_update(&w, &in, GAME_TICK_DT);
     CHECK(w.hold_on && SDL_fabsf(w.hold_height - 200.0f) < 5.0f);
 }
@@ -918,6 +918,7 @@ static void test_words(void)
         for (int l = 0; l < howto_line_count(p); l++) CHECK(drawable(howto_name(p, l)) && drawable(howto_line(p, l)));
     }
     for (int m = 0; m < MODE_COUNT; m++) CHECK(drawable(game_mode_name((GameMode)m)) && drawable(game_mode_about((GameMode)m)));
+    for (int a = 0; a < ACTION_GAME_COUNT; a++) CHECK(drawable(input_action_label((Action)a)));   /* the controls screen's words */
     for (int s = 0; s < SHIP_COUNT; s++) {
         const ShipDef *d = ship_def((ShipType)s);
         CHECK(drawable(d->name) && drawable(d->about) && drawable(d->unlock_text));

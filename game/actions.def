@@ -1,0 +1,35 @@
+/* =============================================================================
+ * game/actions.def: what the player can do, in Neon Skimmer's own words
+ *
+ * The engine (Neon Kit 0.10, input/input.h) supports keyboard, gamepad and
+ * mouse, the rebinding and the controls screen; this list says what there is
+ * to do, what the controls screen calls it and the default keys, buttons and
+ * mouse button. The order is the controls screen's. The save names are the
+ * save file's: keep them once players have saves.
+ *
+ * Mouse-look (GAME_MOUSE_LOOK) turns and aims with the mouse's motion; the
+ * TURN and AIM actions do the same from the arrow keys and the right stick,
+ * so the game can be flown without a mouse. An X-macro list, like events.def.
+ * ============================================================================= */
+
+/*          id            save name      words on the controls screen  flags                  key 1                key 2                  pad 1                            pad 2                         mouse */
+GAME_ACTION(FIRE,         "fire",        "FIRE",         INPUT_ACTION_CONFIRMS, SDL_SCANCODE_LCTRL,  SDL_SCANCODE_UNKNOWN,  INPUT_PAD_RT,                    SDL_GAMEPAD_BUTTON_WEST,      INPUT_MOUSE_LEFT)
+GAME_ACTION(FLY_FORWARD,  "fly_forward", "FLY FORWARD",  INPUT_ACTION_MOVES,    SDL_SCANCODE_W,      SDL_SCANCODE_UNKNOWN,  SDL_GAMEPAD_BUTTON_DPAD_UP,      INPUT_PAD_NONE,               INPUT_MOUSE_NONE)
+GAME_ACTION(FLY_BACK,     "fly_back",    "FLY BACK",     INPUT_ACTION_MOVES,    SDL_SCANCODE_S,      SDL_SCANCODE_UNKNOWN,  SDL_GAMEPAD_BUTTON_DPAD_DOWN,    INPUT_PAD_NONE,               INPUT_MOUSE_NONE)
+GAME_ACTION(SLIDE_LEFT,   "slide_left",  "SLIDE LEFT",   INPUT_ACTION_MOVES,    SDL_SCANCODE_A,      SDL_SCANCODE_UNKNOWN,  SDL_GAMEPAD_BUTTON_DPAD_LEFT,    INPUT_PAD_NONE,               INPUT_MOUSE_NONE)
+GAME_ACTION(SLIDE_RIGHT,  "slide_right", "SLIDE RIGHT",  INPUT_ACTION_MOVES,    SDL_SCANCODE_D,      SDL_SCANCODE_UNKNOWN,  SDL_GAMEPAD_BUTTON_DPAD_RIGHT,   INPUT_PAD_NONE,               INPUT_MOUSE_NONE)
+GAME_ACTION(CLIMB,        "climb",       "CLIMB",        INPUT_ACTION_CONFIRMS, SDL_SCANCODE_SPACE,  SDL_SCANCODE_UNKNOWN,  SDL_GAMEPAD_BUTTON_SOUTH,        INPUT_PAD_NONE,               INPUT_MOUSE_NONE)
+GAME_ACTION(DESCEND,      "descend",     "DESCEND",      0,                     SDL_SCANCODE_LSHIFT, SDL_SCANCODE_C,        SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, INPUT_PAD_LT,                INPUT_MOUSE_NONE)
+GAME_ACTION(HOLD,         "hold",        "HEIGHT HOLD",  0,                     SDL_SCANCODE_E,      SDL_SCANCODE_UNKNOWN,  SDL_GAMEPAD_BUTTON_NORTH,        INPUT_PAD_NONE,               INPUT_MOUSE_NONE)
+GAME_ACTION(TURN_LEFT,    "turn_left",   "TURN LEFT",    INPUT_ACTION_MOVES,    SDL_SCANCODE_LEFT,   SDL_SCANCODE_Q,        INPUT_PAD_NONE,                  INPUT_PAD_NONE,               INPUT_MOUSE_NONE)
+GAME_ACTION(TURN_RIGHT,   "turn_right",  "TURN RIGHT",   INPUT_ACTION_MOVES,    SDL_SCANCODE_RIGHT,  SDL_SCANCODE_UNKNOWN,  INPUT_PAD_NONE,                  INPUT_PAD_NONE,               INPUT_MOUSE_NONE)
+GAME_ACTION(AIM_FAR,      "aim_far",     "AIM FARTHER",  INPUT_ACTION_MOVES,    SDL_SCANCODE_UP,     SDL_SCANCODE_UNKNOWN,  INPUT_PAD_NONE,                  INPUT_PAD_NONE,               INPUT_MOUSE_NONE)
+GAME_ACTION(AIM_NEAR,     "aim_near",    "AIM NEARER",   INPUT_ACTION_MOVES,    SDL_SCANCODE_DOWN,   SDL_SCANCODE_UNKNOWN,  INPUT_PAD_NONE,                  INPUT_PAD_NONE,               INPUT_MOUSE_NONE)
+
+/* The axes. The first two are also Input.move_x / move_y (the craft's lean
+ * over the ground: right, and DOWN the screen = back). */
+/*        id      negative       positive       stick */
+GAME_AXIS(MOVE_X, SLIDE_LEFT,    SLIDE_RIGHT,   INPUT_STICK_LEFT_X)
+GAME_AXIS(MOVE_Y, FLY_FORWARD,   FLY_BACK,      INPUT_STICK_LEFT_Y)
+GAME_AXIS(LOOK_X, TURN_LEFT,     TURN_RIGHT,    INPUT_STICK_RIGHT_X)
+GAME_AXIS(LOOK_Y, AIM_FAR,       AIM_NEAR,      INPUT_STICK_RIGHT_Y)
