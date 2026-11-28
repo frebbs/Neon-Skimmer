@@ -90,3 +90,9 @@ void ship_draw(Renderer *r, const Art *art, ShipType type, Vec2 pos, float heigh
     }
     draw_hull(r, type, pos, h * 0.5f, tilt, color_scale(def->color, lit));
 }
+
+void skimmer_ship_stats(const ShipDef *def, char *text, size_t size)
+{
+    /* Short: the launch screen centres it under the craft, near the right edge. */
+    SDL_snprintf(text, size, "SPEED %d%%   SHOTS %d", (int)(def->speed * 100.0f + 0.5f), tune.player_shots + def->extra_shots);
+}
