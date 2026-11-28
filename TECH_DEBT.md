@@ -34,17 +34,18 @@ hunters when it has no lance ammo, and picks goals by worth over distance, keepi
 clears only one sector or none in 4 minutes: the blight outgrows its cleaning, and refuelling takes about a fifth of
 its time. Better: cut the refuelling time, aim at the spreading edge of the blight.
 
-## TD-008: first-pass generated art
-The atlas (`assets/sprites/atlas.png`, `tools/build_atlas.py`) is a first pass: the textures are made tileable by
-mirroring, so their repeat shows as a kaleidoscope pattern (most on the rock); each tile takes one texture by its height,
-so the bands meet at hard edges; the craft is still its vector shape (a flat picture cannot show it leaning). Better:
-textures generated or edited to tile without mirroring, blending between bands (an engine feature), and textured faces
-for the craft's mesh.
+## TD-008: the generated art, second pass
+The atlas's land textures are seamless (made by `tools/build_atlas.py` without mirroring, by cutting along the path
+where the two sides differ least), and each world has its own four land pictures (2026-11-28). Left: each tile still
+takes one texture by its height, so the bands meet at hard edges (blending between bands is an engine feature); a few
+textures show their repeat (VERDANT's highland, DUNES' sandstone, REEF's sea, the blight); the world textures are 512 px
+for 4 x 4 tiles (softer at 4K); the craft is still its vector shape. Better: textured faces for the craft's mesh, band
+blending in the engine.
 
 ## TD-009: a world's look is partly its own
 In the vector look each world has its own props (VERDANT spires and orbs, DUNES cacti and dry spires, REEF palms,
-CRAGS rock needles, FROST ice crystals) and a sky tint (RealmLook.sky). Still shared: the music and sounds, and in
-sprite mode the atlas has VERDANT's two tree pictures only, so other kinds show as spires.
+CRAGS rock needles, FROST ice crystals) and a sky tint (RealmLook.sky). Still shared: the music and sounds; in sprite
+mode each world has its own land pictures, but the trees, the pad and the blight are VERDANT's in every world.
 
 ## TD-010: (paid) the game's test file was near its size limit
 Split into `tests/test_neon_skimmer.c`, `test_land.c`, `test_flight.c`, `test_controls.c`, `test_blight.c`,

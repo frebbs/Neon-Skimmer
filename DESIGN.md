@@ -172,6 +172,12 @@ by as much as the difficulty and the **TARGET LOCK** setting allow (`game/lock.h
   The setting has three values: AUTO, SIGHT ONLY, OFF. The demo flies with AUTO.
 - The guns can now point a little above level (`aim_min_degrees` -12), so a hunter can be hit without the lock.
 
+## Each world's pictures (sprite mode, 2026-11-28)
+In GRAPHICS: SPRITES each world's land has its own pictures (VERDANT moss, heather, rock and a night sea; DUNES rippled
+sand, packed sand, sandstone and a dry cracked hollow; REEF beach, green cover, mossy volcanic rock and a glowing lagoon;
+CRAGS scree, blue granite, pale rock and a mountain lake; FROST snow crust, snow field, glacier ice and a dark frozen
+sea), dimmed to the night look and tiling without seams.
+
 ## Each world's props (decided 2026-11-28)
 Each world grows its own props, a main kind and a few of another: VERDANT spires and orbs; DUNES cacti among dry
 spires; REEF palms among orbs; CRAGS rock needles among hardy spires; FROST ice crystals among frosted spires. All are
