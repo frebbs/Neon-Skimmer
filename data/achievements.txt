@@ -108,6 +108,42 @@ event = wave_cleared
 min_wave = 15
 icon  = cosmos
 
+# The guardians (game/guardians.h): value = the world (0 VERDANT .. 4 FROST).
+[broodhive_down]
+name  = HIVE BREAKER
+desc  = BRING DOWN THE BROODHIVE OF VERDANT
+event = guardian_down
+value = 0
+icon  = boss
+
+[dune_ram_down]
+name  = RAM TAMER
+desc  = BRING DOWN THE DUNE RAM
+event = guardian_down
+value = 1
+icon  = boss
+
+[tide_serpent_down]
+name  = SERPENT SLAYER
+desc  = BRING DOWN THE TIDE SERPENT OF THE REEF
+event = guardian_down
+value = 2
+icon  = boss
+
+[crag_bastion_down]
+name  = PEAK CLEARED
+desc  = BRING DOWN THE CRAG BASTION
+event = guardian_down
+value = 3
+icon  = boss
+
+[shard_mother_down]
+name  = SHATTERED
+desc  = BRING DOWN THE SHARD MOTHER OF FROST
+event = guardian_down
+value = 4
+icon  = boss
+
 [pest_control]
 name  = PEST CONTROL
 desc  = BRING DOWN 25 SEEDERS

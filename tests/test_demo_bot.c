@@ -264,10 +264,12 @@ static void test_refuels_late(void)
     CHECK(little > 600.0f);
 }
 
-/* Eight minutes from sector 2 on three seeds: no craft lost, and the blight
- * cleared from at least three sectors between them. (Four minutes on the
- * lands of 128 x 128 tiles, where the earlier bot cleared two, refuelling a
- * fifth of the time; the lands of 256 x 256 take about twice as long.) */
+/* Up to eight minutes from the first sector on three seeds, each run ending
+ * when a world's guardian comes in (its fight is test_guardians'): no craft
+ * lost, and the blight cleared from at least three sectors between them.
+ * (Four minutes from sector 2 on the lands of 128 x 128 tiles, where the
+ * earlier bot cleared two, refuelling a fifth of the time; the lands of
+ * 256 x 256 take about twice as long.) */
 static void test_clears_sectors(void)
 {
     static World w;
@@ -278,16 +280,19 @@ static void test_clears_sectors(void)
         SDL_memset(&in, 0, sizeof in);
         GameSetup setup = { .mode = MODE_ENDLESS, .difficulty = DIFFICULTY_NORMAL, .seed = SEEDS[s], .demo = true };
         world_start(&w, &setup);
-        world_cheat_skip_wave(&w);
         const int lives = w.lives;
-        for (int t = 0; t < GAME_TICK_RATE * 480 && w.phase != PHASE_GAME_OVER; t++) {
+        bool guardian = false;
+        for (int t = 0; t < GAME_TICK_RATE * 480 && w.phase != PHASE_GAME_OVER && !guardian; t++) {
             demo_bot_input(&w, &in, (Uint64)t);
             world_update(&w, &in, GAME_TICK_DT);
-            for (int e = 0; e < w.events.count; e++) cleared += w.events.items[e].type == EVT_WAVE_CLEARED;
+            for (int e = 0; e < w.events.count; e++) {
+                cleared += w.events.items[e].type == EVT_WAVE_CLEARED;
+                guardian |= w.events.items[e].type == EVT_GUARDIAN_IN;
+            }
         }
         lost += lives - w.lives;
     }
-    printf("  8 minutes from sector 2, 3 seeds: %d sectors cleared, %d craft lost\n", cleared, lost);
+    printf("  up to 8 minutes from sector 1 (to the guardian), 3 seeds: %d sectors cleared, %d craft lost\n", cleared, lost);
     CHECK(lost == 0);
     CHECK(cleared >= 3);
 }

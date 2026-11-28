@@ -23,6 +23,7 @@
 #include "render3d/painter3d.h"
 #include "game/tree_shapes.h"
 #include "game/enemy_shapes.h"
+#include "game/guardian_draw.h"
 #include "game/craft_shape.h"
 #include "game/weapons.h"
 #include "game/arsenal_draw.h"
@@ -163,6 +164,10 @@ static void queue_enemies(const World *w, const View3 *v, float alpha)
 static void draw_enemy(const World *w, Renderer *r, const View3 *v, int i, float alpha)
 {
     const Enemy *n = &w->enemies.items[i];
+    if (n->kind == ENEMY_GUARDIAN) {   /* a world's guardian draws itself (game/guardian_draw.c) */
+        guardian_draw(w, r, v, alpha);
+        return;
+    }
     const Vec3 at = enemies_near_copy(vec3_lerp(n->prev_pos, n->pos, alpha), v->eye);
     const bool seeder = n->kind == ENEMY_SEEDER;
     /* A seeder turns slowly and throbs; a hunter faces the way it looks. */
@@ -507,4 +512,5 @@ void world_draw(const World *w, Renderer *r, const Art *art, Uint64 ui_tick, flo
     arsenal_draw_rack(w, r, hud_size(r, tune.hud_text_size));
     draw_map(w, r);
     draw_messages(w, r);
+    guardian_draw_hud(w, r, hud_size(r, tune.hud_text_size));
 }

@@ -43,6 +43,7 @@
 #include "core/game_mode.h"
 #include "game/blight.h"
 #include "game/enemies.h"
+#include "game/guardians.h"
 #include "game/lock.h"
 #include "game/sound_cues.h"
 #include "audio/music_stream.h"   /* MusicId: the music hook below */
@@ -126,6 +127,7 @@ typedef struct World {
     Blight     blight;
     Enemies    enemies;
     Structures structures;      /* growths, sites and flak on the ground (game/structures.h, game/ground.h) */
+    Guardian   guardian;        /* the last sector of a world: its guardian (game/guardians.h) */
     Lock       lock;            /* the target, its lock and the lead sight (game/lock.h) */
     LockMode   lock_mode;       /* the TARGET LOCK setting (the demo: AUTO) */
     Arsenal    arsenal;         /* the five weapons, their ammo and levels (game/arsenal.h) */

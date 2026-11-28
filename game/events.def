@@ -40,3 +40,6 @@ GAME_EVENT(SITE_HIT,       "site_hit")         /* a site was struck by a bolt or
 GAME_EVENT(SITE_LOST,      "site_lost")        /* a site was lost; value = how many still stand */
 GAME_EVENT(FLAK_FIRED,     "flak_fired")       /* turrets fired shells; value = how many */
 GAME_EVENT(FLAK_BURST,     "flak_burst")       /* shells burst; value = how many */
+GAME_EVENT(GUARDIAN_IN,    "guardian_in")      /* a world's guardian came in (game/guardians.h); value = its RealmId */
+GAME_EVENT(GUARDIAN_HIT,   "guardian_hit")     /* a strike on the guardian; value = its hit points left */
+GAME_EVENT(GUARDIAN_DOWN,  "guardian_down")    /* the guardian brought down; value = its RealmId (0 VERDANT .. 4 FROST) */
