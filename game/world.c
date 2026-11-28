@@ -46,6 +46,12 @@ static void set_phase(World *w, WorldPhase phase)
     w->phase_time = 0.0f;
 }
 
+int world_seeders(int wave)
+{
+    const int n = tune.seeders_base + (int)((float)(SDL_max(wave, 1) - 1) * tune.seeders_per_sector);
+    return SDL_clamp(n, 0, tune.seeders_max) + tune.realm_seeders[realm_of_sector(wave)];
+}
+
 int world_blight_sources(int wave)
 {
     const int n = tune.blight_sources_base + (SDL_max(wave, 1) - 1) * tune.blight_sources_per_wave;
@@ -79,6 +85,7 @@ static void enter_sector(World *w, int sector)
     land_generate(&w->land, seed, (int)realm);
     trees_plant(&w->trees, &w->land, seed);
     blight_init(&w->blight, &w->land);
+    enemies_clear(&w->enemies);
     SDL_memset(w->shots, 0, sizeof w->shots);
     particles3_clear(&w->effects3);
     enum { SALT_WIND = 77 };
@@ -103,6 +110,7 @@ static void start_wave(World *w, int wave)
      * from the wave's number. The other modes carry on from the seed. */
     if (w->mode == MODE_CLASSIC) rng_seed(&w->rng, 1000u + (Uint64)wave, 1u);
     blight_seed(&w->blight, &w->land, &w->rng, world_blight_sources(wave) + tune.realm_extra_sources[realm_of_sector(wave)]);
+    enemies_spawn_seeders(&w->enemies, &w->land, &w->rng, world_seeders(wave));
     set_phase(w, PHASE_WAVE_INTRO);
     emit(w, EVT_WAVE_STARTED, 0);
 }
@@ -154,6 +162,8 @@ void world_start(World *w, const GameSetup *setup)
     w->land_seed = (w->mode == MODE_CLASSIC) ? (Uint64)CLASSIC_LAND_SEED : s.seed;
     w->piloting = (s.piloting >= 0 && s.piloting < PILOTING_COUNT) ? s.piloting : PILOTING_CLASSIC;
     w->look_speed = 1.0f;   /* until the settings say otherwise (skimmer_apply_settings) */
+    w->lock.target = -1;
+    w->lock_mode = LOCK_AUTO;
 
     emit(w, EVT_GAME_STARTED, 0);
     start_wave(w, 1);
@@ -219,6 +229,11 @@ void world_look(World *w, const Input *in, float dt)
     const float mouse_dy = w->look_invert ? -in->mouse_dy : in->mouse_dy;
     w->aim_pitch = clampf(w->aim_pitch + mouse_dy * tune.look_mouse_aim * w->look_speed + in->axis[AXIS_LOOK_Y] * tune.look_stick_aim * dt,
                           tune.aim_min_degrees * deg, tune.aim_max_degrees * deg);
+    /* The target round where the guns now point (none with the lock off, or once the craft is gone). */
+    const Vec3 gun = world_gun_direction(w->cam_yaw, w->aim_pitch);
+    const float cone = (w->lock_mode == LOCK_OFF || !w->alive) ? 0.0f : tune.lock_cone_degrees[w->difficulty] * deg;
+    lock_update(&w->lock, &w->enemies, vec3_add(w->craft.pos, vec3_scale(gun, tune.shot_muzzle)), w->craft.vel, gun, cone,
+                tune.lock_time[w->difficulty], dt);
 }
 
 void skimmer_apply_settings(World *w, const int *values)
@@ -228,6 +243,8 @@ void skimmer_apply_settings(World *w, const int *values)
     const float t = steps > 0 ? (float)values[GAME_SETTING_MOUSE_SPEED] / (float)steps : 0.5f;
     w->look_speed  = tune.look_speed_slowest + (tune.look_speed_fastest - tune.look_speed_slowest) * t;
     w->look_invert = values[GAME_SETTING_MOUSE_INVERT] != 0;
+    const int lock = values[GAME_SETTING_LOCK];
+    if (!w->demo) w->lock_mode = (lock >= 0 && lock < LOCK_MODE_COUNT) ? (LockMode)lock : LOCK_AUTO;
     if (w->demo) return;   /* the demo flies as the bot was tuned (Classic) */
     const int p = values[GAME_SETTING_PILOTING];
     w->piloting = w->setup.piloting = (p >= 0 && p < PILOTING_COUNT) ? (Piloting)p : PILOTING_CLASSIC;
@@ -308,8 +325,10 @@ static void fire(World *w, const Input *in, float dt)
     const bool held = input_down(in, ACTION_FIRE);
     if (!held || w->fire_cooldown > 0.0f || !w->alive) return;
     const Craft *c = &w->craft;
-    const Vec3 gun = world_gun_direction(w->cam_yaw, w->aim_pitch);
+    Vec3 gun = world_gun_direction(w->cam_yaw, w->aim_pitch);
     const Vec3 from = vec3_add(c->pos, vec3_scale(gun, tune.shot_muzzle));
+    /* TARGET LOCK on AUTO: a locked shot turns onto the target, as far as the difficulty allows. */
+    if (w->lock_mode == LOCK_AUTO) gun = lock_fire_direction(&w->lock, gun, tune.lock_assist_degrees[w->difficulty] * SDL_PI_F / 180.0f);
     if (!shots_fire(w->shots, from, vec3_add(c->vel, vec3_scale(gun, tune.shot_speed)))) return;
     w->fire_cooldown = tune.shot_cooldown;
     emit(w, EVT_SHOT_FIRED, 0);
@@ -317,8 +336,26 @@ static void fire(World *w, const Input *in, float dt)
 
 /* What this tick's shots hit: the ground (cleaning the blight there) or a
  * tree (burning it, if it is blighted; a healthy tree just stops it). */
+/* Shots that pass an enemy this tick bring it down (before they move on). */
+static void shoot_enemies(World *w, float dt)
+{
+    for (int s = 0; s < SHOT_MAX; s++) {
+        Shot *shot = &w->shots[s];
+        if (!shot->active) continue;
+        const int hit = enemies_hit_by(&w->enemies, shot->pos, vec3_add(shot->pos, vec3_scale(shot->vel, dt)));
+        if (hit < 0) continue;
+        Enemy *n = &w->enemies.items[hit];
+        shot->active = false;
+        n->active = false;
+        particles3_explosion(&w->effects3, n->pos, n->kind == ENEMY_SEEDER ? FX_SPORE : FX_FLAME, tune.fx_explosion_size, tune.fx_explosion_sparks);
+        add_score(w, n->kind == ENEMY_SEEDER ? tune.score_seeder : tune.score_hunter);
+        emit(w, EVT_ENEMY_DOWN, (int)n->kind);
+    }
+}
+
 static void update_shots(World *w, float dt)
 {
+    shoot_enemies(w, dt);
     ShotHit hits[SHOT_HITS_MAX];
     const int n = shots_step(w->shots, &w->land, &w->trees, dt, hits);
     for (int k = 0; k < n; k++) {
@@ -408,6 +445,29 @@ static void update_camera(World *w, float dt)
     w->cam_yaw += angle_delta(w->cam_yaw, target) * SDL_min(1.0f, tune.view_follow_rate * eagerness * dt);
 }
 
+/* The enemies' turn: hunters come in while the world allows more, then
+ * everything moves; plantings, bolts and a hit on the craft follow. */
+static void update_enemies(World *w, float dt)
+{
+    Enemies *e = &w->enemies;
+    const RealmId realm = realm_of_sector(w->wave);
+    if (w->wave >= tune.hunter_first_sector && enemies_alive(e, ENEMY_HUNTER) < tune.realm_hunters[realm]) {
+        e->hunter_timer -= dt;
+        if (e->hunter_timer <= 0.0f && w->alive) {
+            e->hunter_timer = tune.hunter_spawn_time;
+            if (enemies_spawn_hunter(e, &w->land, &w->rng, w->craft.pos)) emit(w, EVT_HUNTER_IN, 0);
+        }
+    }
+    EnemyReport report;
+    enemies_step(e, &w->land, &w->blight, &w->rng, w->craft.pos, w->alive, dt, &report);
+    if (report.seeded > 0) {
+        particles3_motes(&w->effects3, report.seeded_at, FX_SPORE, tune.fx_mote_size, 6);
+        emit(w, EVT_BLIGHT_SEEDED, report.seeded);
+    }
+    if (report.fired > 0) emit(w, EVT_BOLT_FIRED, report.fired);
+    if (report.craft_hit && w->alive && !w->cheat_immortal) crash(w);
+}
+
 /* The blight's turn: it spreads (faster in later waves and on harder
  * levels); the wave ends when it is gone, the game when it covers too much. */
 static void update_blight(World *w, float dt)
@@ -415,7 +475,8 @@ static void update_blight(World *w, float dt)
     const float chance = tune.blight_spread_chance * tune.realm_blight_speed[realm_of_sector(w->wave)] * (1.0f + tune.blight_spread_gain * wave_pressure(w->wave, w->difficulty));
     const int trees = blight_update(&w->blight, &w->trees, &w->rng, chance, dt);
     if (trees > 0) emit(w, EVT_TREE_BLIGHTED, trees);
-    if (w->blight.grid.count == 0 && trees_blighted(&w->trees) == 0) {
+    if (w->blight.grid.count == 0 && trees_blighted(&w->trees) == 0 && enemies_alive(&w->enemies, ENEMY_SEEDER) == 0) {
+        enemies_end_attack(&w->enemies);
         emit(w, EVT_WAVE_CLEARED, 0);
         add_score(w, tune.wave_clear_bonus * w->wave);
         set_phase(w, PHASE_WAVE_CLEAR);
@@ -449,6 +510,7 @@ void world_update(World *w, const Input *in, float dt)
         fire(w, in, dt);
         update_shots(w, dt);
         update_camera(w, dt);
+        if (w->phase == PHASE_PLAYING) update_enemies(w, dt);
         if (w->phase == PHASE_PLAYING) update_blight(w, dt);
         break;
     case PHASE_WAVE_CLEAR:
@@ -530,8 +592,9 @@ void world_cheat_clear_wave(World *w)
 {
     if (w->phase != PHASE_PLAYING) return;
     w->cheated = true;
-    /* Every blighted tile cleaned and every blighted tree gone: the next tick ends the wave. */
+    /* Every blighted tile cleaned, every blighted tree and every enemy gone: the next tick ends the wave. */
     blight_clean(&w->blight, 0.0f, 0.0f, LAND_CELLS);
+    enemies_clear(&w->enemies);
     for (int n = 0; n < w->trees.count; n++) {
         if (w->trees.items[n].blighted) w->trees.items[n].active = false;
     }

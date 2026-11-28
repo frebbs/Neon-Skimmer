@@ -17,3 +17,7 @@ GAME_EVENT(FUEL_OUT, "fuel_out")   /* the tank just ran dry */
 GAME_EVENT(BLIGHT_CLEARED, "blight_cleared")   /* a shot cleaned blighted tiles; value = how many */
 GAME_EVENT(TREE_BURNED,    "tree_burned")      /* a shot burnt a blighted tree */
 GAME_EVENT(TREE_BLIGHTED,  "tree_blighted")    /* the blight got into trees; value = how many */
+GAME_EVENT(ENEMY_DOWN,     "enemy_down")       /* a shot brought an enemy down; value = its EnemyKind (0 seeder, 1 hunter) */
+GAME_EVENT(BLIGHT_SEEDED,  "blight_seeded")    /* seeders planted new blight; value = how many tiles */
+GAME_EVENT(HUNTER_IN,      "hunter_in")        /* a hunter came in */
+GAME_EVENT(BOLT_FIRED,     "bolt_fired")       /* a hunter fired a bolt */

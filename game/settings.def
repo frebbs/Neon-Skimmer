@@ -11,3 +11,4 @@
 GAME_SETTING(PILOTING,    "piloting",    "PILOTING",      2,     0,       "CLASSIC|ASSISTED")
 GAME_SETTING(MOUSE_SPEED, "mouse_speed", "MOUSE SPEED",   9,     4,       "")
 GAME_SETTING(MOUSE_INVERT,"mouse_invert","INVERT AIM",    2,     0,       "OFF|ON")
+GAME_SETTING(LOCK,        "lock",        "TARGET LOCK",   3,     0,       "AUTO|SIGHT ONLY|OFF")

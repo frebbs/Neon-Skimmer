@@ -108,6 +108,21 @@ event = wave_cleared
 min_wave = 15
 icon  = cosmos
 
+[pest_control]
+name  = PEST CONTROL
+desc  = BRING DOWN 25 SEEDERS
+event = enemy_down
+value = 0
+count = 25
+icon  = kill
+
+[dogfight]
+name  = DOGFIGHT
+desc  = BRING DOWN A HUNTER
+event = enemy_down
+value = 1
+icon  = kill
+
 [five_figures]
 name  = FIVE FIGURES
 desc  = SCORE 10000 POINTS IN ONE GAME

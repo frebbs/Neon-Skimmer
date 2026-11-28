@@ -8,6 +8,7 @@
  * ============================================================================= */
 
 #include "game/minimap.h"
+#include "game/enemy_shapes.h"
 
 #include <SDL3/SDL.h>
 #include "core/tuning.h"
@@ -44,8 +45,16 @@ void minimap_draw(const World *w, Renderer *r, float right, float top)
         const float s = (float)(tune.land_pad_radius * 2) * tile + (p == 0 ? 3.0f : 1.0f);
         renderer_rect(r, at, s, s, PAD);
     }
-    /* The craft, and a tick the way the camera faces. */
     const float size_w = land_world_size();
+    /* The enemies: a dot each, hunters bigger. */
+    for (int i = 0; i < ENEMY_MAX; i++) {
+        const Enemy *n = &w->enemies.items[i];
+        if (!n->active) continue;
+        const Vec2 at = vec2(left + SDL_fmodf(n->pos.x / size_w, 1.0f) * size, top + size - SDL_fmodf(n->pos.z / size_w, 1.0f) * size);
+        const float s = n->kind == ENEMY_HUNTER ? 6.0f : 4.0f;
+        renderer_rect(r, at, s, s, color_scale(enemy_map_color(n->kind), 1.6f));
+    }
+    /* The craft, and a tick the way the camera faces. */
     const float cx = left + SDL_fmodf(w->craft.pos.x / size_w, 1.0f) * size;
     const float cy = top + size - SDL_fmodf(w->craft.pos.z / size_w, 1.0f) * size;
     const Vec2 c = vec2(cx, cy);

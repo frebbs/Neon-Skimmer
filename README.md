@@ -70,7 +70,12 @@ Shift change the height it holds, and at 0 it lands by itself. With it off, Spac
 thrust, as in the flight games of 1987. The box on the ground shows where the shots land. Shoot the crimson blight off
 the land before it takes too much of it, and never touch down on it: the amber pads are always safe and refuel the craft.
 
-Settings has the game's own rows: PILOTING (Classic, the 1987 feel, or Assisted), MOUSE SPEED and INVERT AIM.
+The blight has craft of its own: **seeders** drift low and plant new blight (every one must go before a sector ends),
+and **hunters** make attack runs with slow bolts you can slip by moving. Keep an enemy inside the brackets until they
+read LOCK, then fire: the lead sight (a ring) shows where shots will meet it.
+
+Settings has the game's own rows: PILOTING (Classic, the 1987 feel, or Assisted), MOUSE SPEED, INVERT AIM and TARGET
+LOCK (AUTO, SIGHT ONLY or OFF; how much it helps depends on the difficulty).
 
 ## Build and run
 Needs the Neon Kit engine, version 0.11 or later, beside this folder (`../neon-kit`), and what the engine needs: CMake
