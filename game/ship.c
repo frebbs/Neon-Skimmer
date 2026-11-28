@@ -17,7 +17,7 @@ static ShipDef SHIPS[SHIP_COUNT] = {
         .art = ART_SHIP_A, .color = { 0.3f, 0.95f, 1.0f, 1.0f },
     },
     [SHIP_FAST] = {
-        .name = "THE DART", .about = "QUICK AND SMALL. SLOWER SHOT", .unlock_text = "REACH WAVE 5 TO UNLOCK",   /* the wave is tune.ship_unlock_wave: keep the two in step */
+        .name = "THE DART", .about = "QUICK AND SMALL. SLOWER SHOT", .unlock_text = "REACH THE DUNES TO UNLOCK",   /* the sector is tune.ship_unlock_wave (DUNES 1 = sector realm_sectors + 1): keep the two in step */
         .art = ART_SHIP_B, .color = { 0.55f, 1.0f, 0.45f, 1.0f },
     },
     [SHIP_HEAVY] = {

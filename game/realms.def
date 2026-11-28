@@ -1,0 +1,20 @@
+/* =============================================================================
+ * game/realms.def: the worlds the craft flies over, in order
+ *
+ * Each world is a few SECTORS (tune.realm_sectors), each sector a new land
+ * of that world's kind. After the last world the first comes round again,
+ * with the blight still growing stronger. A world's numbers (its land, its
+ * trees, its wind, its blight) are the columns of the tune.land_*, tree_density
+ * and realm_* rows in data/tuning.cfg, in this order; its colours are in
+ * game/realms.c. "Realm" in the code ("World" is the game's state); the
+ * player reads "world".
+ *
+ * An X-macro list: no #pragma once on purpose.
+ * ============================================================================= */
+
+/*         id        name         the line under it when the world begins */
+GAME_REALM(VERDANT,  "VERDANT",   "GREEN VALLEYS BY A QUIET SEA")
+GAME_REALM(DUNES,    "DUNES",     "NO SEA AND NO SHELTER. THE WIND PUSHES")
+GAME_REALM(REEF,     "REEF",      "ISLANDS IN A GLOWING SEA. LAND WHERE YOU CAN")
+GAME_REALM(CRAGS,    "CRAGS",     "HIGH PEAKS AND NARROW VALLEYS")
+GAME_REALM(FROST,    "FROST",     "ICE FIELDS. THE BLIGHT IS SLOW BUT EVERYWHERE")

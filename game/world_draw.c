@@ -16,6 +16,7 @@
 #include "core/tuning.h"
 #include "game/backdrop.h"
 #include "game/land_draw.h"
+#include "game/realms.h"
 #include "game/art_atlas.h"
 #include "game/minimap.h"
 #include "render3d/billboard.h"
@@ -155,8 +156,16 @@ static void draw_tree(const World *w, Renderer *r, const View3 *v, const Texture
         draw_tree_picture(tree, r, v, atlas, base, land_fog(view3_depth(v, base)));
         return;
     }
+    /* A healthy tree in its world's colours: the outline, and a dark fill of it. */
+    Color palette[3];
+    SDL_memcpy(palette, tree_palette(tree->kind, tree->blighted), sizeof palette);
+    if (!tree->blighted) {
+        const Color plant = realm_look((RealmId)w->land.realm)->plants[tree->kind == TREE_ORB ? 1 : 0];
+        palette[1] = plant;
+        palette[2] = (Color){ plant.r * 0.13f, plant.g * 0.13f, plant.b * 0.13f, 1.0f };
+    }
     const Mesh3Style style = {
-        .palette = tree_palette(tree->kind, tree->blighted),
+        .palette = palette,
         .line_width = tune.land_line_width,
         .line_ref_depth = tune.view_eye_back,
         .brightness = land_fog(view3_depth(v, base)) * tune.tree_line_brightness,
@@ -252,10 +261,11 @@ static void draw_top_strip(const World *w, Renderer *r)
     font_draw_text(r, text, vec2(m, y), size, FONT_ALIGN_LEFT, HUD_COLOR);
     snprintf(text, sizeof text, "HI %07d", SDL_max(w->hi_score, w->score));
     font_draw_text(r, text, vec2((float)GAME_WIDTH * 0.5f, y), size, FONT_ALIGN_CENTER, HUD_DIM);
-    snprintf(text, sizeof text, "WAVE %d   LIVES %d", w->wave, w->lives);
+    const RealmId realm = realm_of_sector(w->wave);
+    snprintf(text, sizeof text, "%s %d/%d   LIVES %d", realm_name(realm), realm_sector_in(w->wave), realm_sector_count(), w->lives);
     font_draw_text(r, text, vec2((float)GAME_WIDTH - m, y), size, FONT_ALIGN_RIGHT, HUD_COLOR);
 
-    if (w->mode != MODE_CLASSIC && !w->demo) {   /* under WAVE / LIVES: the mode, where it isn't the plain one */
+    if (w->mode != MODE_CLASSIC && !w->demo) {   /* under the sector and lives: the mode, where it isn't the plain one */
         font_draw_text(r, game_mode_name(w->mode), vec2((float)GAME_WIDTH - m, y + size * 1.6f), size * 0.7f, FONT_ALIGN_RIGHT, HUD_DIM);
     }
     if (w->cheated && !w->demo) {   /* a cheated run says so */
@@ -324,17 +334,28 @@ static void draw_map(const World *w, Renderer *r)
     font_draw_text(r, text, vec2(right, top + tune.hud_map_size + size * 1.6f), size, FONT_ALIGN_RIGHT, danger ? BLIGHT_COLOR : HUD_DIM);
 }
 
-/* The big words in the middle: WAVE n, WAVE CLEAR, GAME OVER. */
+/* The big words in the middle: the world and sector, SECTOR CLEAR, GAME OVER. */
 static void draw_messages(const World *w, Renderer *r)
 {
     const float cx = (float)GAME_WIDTH * 0.5f, cy = (float)GAME_HEIGHT * 0.3f, big = tune.hud_message_size;
     char text[64];
     if (w->phase == PHASE_WAVE_INTRO) {
-        snprintf(text, sizeof text, "WAVE %d", w->wave);
-        font_draw_text(r, text, vec2(cx, cy - big), big, FONT_ALIGN_CENTER, TITLE_COLOR);
-        font_draw_text(r, "GET READY", vec2(cx, cy + big * 0.4f), big * 0.4f, FONT_ALIGN_CENTER, HUD_COLOR);
+        const RealmId realm = realm_of_sector(w->wave);
+        font_draw_text(r, realm_name(realm), vec2(cx, cy - big), big, FONT_ALIGN_CENTER, realm_look(realm)->high);
+        snprintf(text, sizeof text, "SECTOR %d OF %d", realm_sector_in(w->wave), realm_sector_count());
+        font_draw_text(r, text, vec2(cx, cy + big * 0.4f), big * 0.4f, FONT_ALIGN_CENTER, HUD_COLOR);
+        if (realm_sector_in(w->wave) == 1) {   /* a new world: what it is like */
+            font_draw_text(r, realm_line(realm), vec2(cx, cy + big * 1.0f), big * 0.3f, FONT_ALIGN_CENTER, HUD_DIM);
+        }
     } else if (w->phase == PHASE_WAVE_CLEAR) {
-        font_draw_text(r, "WAVE CLEAR", vec2(cx, cy - big * 0.5f), big * 0.8f, FONT_ALIGN_CENTER, HUD_COLOR);
+        if (realm_last_sector(w->wave)) {   /* the world's last sector: the next one is a new world */
+            snprintf(text, sizeof text, "%s IS CLEAN", realm_name(realm_of_sector(w->wave)));
+            font_draw_text(r, text, vec2(cx, cy - big * 0.5f), big * 0.8f, FONT_ALIGN_CENTER, HUD_COLOR);
+            snprintf(text, sizeof text, "NEXT: %s", realm_name(realm_of_sector(w->wave + 1)));
+            font_draw_text(r, text, vec2(cx, cy + big * 0.5f), big * 0.35f, FONT_ALIGN_CENTER, HUD_DIM);
+        } else {
+            font_draw_text(r, "SECTOR CLEAR", vec2(cx, cy - big * 0.5f), big * 0.8f, FONT_ALIGN_CENTER, HUD_COLOR);
+        }
     } else if (w->phase == PHASE_GAME_OVER) {
         font_draw_text(r, "GAME OVER", vec2(cx, cy - big * 0.5f), big, FONT_ALIGN_CENTER, TITLE_COLOR);
         if (blight_share(&w->blight) >= tune.blight_lose_share) {

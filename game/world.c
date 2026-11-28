@@ -16,6 +16,7 @@
  * ============================================================================= */
 
 #include "game/world.h"
+#include "game/realms.h"
 #include "systems/save.h"   /* the game settings list: GAME_SETTING_*, save_game_setting_count */
 
 #include <SDL3/SDL.h>
@@ -60,14 +61,42 @@ static void add_score(World *w, int points)
     emit(w, EVT_SCORE_CHANGED, gained);
 }
 
+static void spawn_craft(World *w);   /* below */
+
+/* A sector's land seed: each sector a new land, the same one every time
+ * from the same game seed (CLASSIC: from its fixed seed). */
+static Uint64 sector_land_seed(const World *w, int sector)
+{
+    return w->land_seed + (Uint64)(SDL_max(sector, 1) - 1) * 7919u;
+}
+
+/* A new sector: a new land of its world, its trees, the blight's grid, the
+ * wind, and the craft resting on the home pad with a full tank. */
+static void enter_sector(World *w, int sector)
+{
+    const RealmId realm = realm_of_sector(sector);
+    const Uint64 seed = sector_land_seed(w, sector);
+    land_generate(&w->land, seed, (int)realm);
+    trees_plant(&w->trees, &w->land, seed);
+    blight_init(&w->blight, &w->land);
+    SDL_memset(w->shots, 0, sizeof w->shots);
+    particles3_clear(&w->effects3);
+    enum { SALT_WIND = 77 };
+    const float a = land_hash01(seed, SALT_WIND, sector, 0) * 2.0f * SDL_PI_F;
+    w->wind = vec2_scale(vec2(SDL_cosf(a), SDL_sinf(a)), tune.realm_wind[realm]);
+    spawn_craft(w);
+}
+
+/* A wave, in the engine's word: here a SECTOR (game/realms.h). */
 static void start_wave(World *w, int wave)
 {
+    enter_sector(w, wave);
     w->wave = wave;
     w->wave_life_lost = false;
     /* CLASSIC brings the same waves every game: its randomness restarts
      * from the wave's number. The other modes carry on from the seed. */
     if (w->mode == MODE_CLASSIC) rng_seed(&w->rng, 1000u + (Uint64)wave, 1u);
-    blight_seed(&w->blight, &w->land, &w->rng, world_blight_sources(wave));
+    blight_seed(&w->blight, &w->land, &w->rng, world_blight_sources(wave) + tune.realm_extra_sources[realm_of_sector(wave)]);
     set_phase(w, PHASE_WAVE_INTRO);
     emit(w, EVT_WAVE_STARTED, 0);
 }
@@ -117,12 +146,8 @@ void world_start(World *w, const GameSetup *setup)
     /* ENDLESS and DAILY make their land from the game's seed (the Daily
      * seed is the day's), CLASSIC always from the same one. */
     w->land_seed = (w->mode == MODE_CLASSIC) ? (Uint64)CLASSIC_LAND_SEED : s.seed;
-    land_generate(&w->land, w->land_seed);
-    trees_plant(&w->trees, &w->land, w->land_seed);
-    blight_init(&w->blight, &w->land);
     w->piloting = (s.piloting >= 0 && s.piloting < PILOTING_COUNT) ? s.piloting : PILOTING_CLASSIC;
     w->look_speed = 1.0f;   /* until the settings say otherwise (skimmer_apply_settings) */
-    spawn_craft(w);
 
     emit(w, EVT_GAME_STARTED, 0);
     start_wave(w, 1);
@@ -329,6 +354,11 @@ static void update_craft(World *w, const Input *in, float dt)
     }
     update_hold(w, in, dt);
     const FlightInput f = world_controls(w, in);
+    /* The world's wind pushes a craft in the air (game/realms.h). */
+    if (!w->craft.landed) {
+        w->craft.vel.x += w->wind.x * dt;
+        w->craft.vel.z += w->wind.y * dt;
+    }
     const FlightOutcome outcome = flight_step(&w->craft, &w->land, &f, w->piloting, w->cheat_immortal, dt);
     exhaust(w);
     /* The trees are solid: the craft's underside inside one is a crash. */
@@ -376,7 +406,7 @@ static void update_camera(World *w, float dt)
  * levels); the wave ends when it is gone, the game when it covers too much. */
 static void update_blight(World *w, float dt)
 {
-    const float chance = tune.blight_spread_chance * (1.0f + tune.blight_spread_gain * wave_pressure(w->wave, w->difficulty));
+    const float chance = tune.blight_spread_chance * tune.realm_blight_speed[realm_of_sector(w->wave)] * (1.0f + tune.blight_spread_gain * wave_pressure(w->wave, w->difficulty));
     const int trees = blight_update(&w->blight, &w->trees, &w->rng, chance, dt);
     if (trees > 0) emit(w, EVT_TREE_BLIGHTED, trees);
     if (w->blight.grid.count == 0 && trees_blighted(&w->trees) == 0) {

@@ -28,6 +28,8 @@ enum { LAND_PADS_MAX = 8 };
 
 typedef struct Land {
     float height[LAND_CELLS][LAND_CELLS];   /* [j][i]: row j (north), column i (east), in game units */
+    int   realm;                            /* the world it is part of (a RealmId, game/realms.h): its kind of land */
+    float height_max;                       /* the highest a corner can be (that world's tune.land_height_max) */
     float sea_level;                        /* the height of the sea: no corner is lower */
     int   pad_i, pad_j;                     /* the home pad's middle corner (also pads 0) */
     int   pad_count;                        /* pads in use: the home pad, then the outposts */
@@ -40,11 +42,12 @@ static inline int land_wrap(int i)
     return i & (LAND_CELLS - 1);   /* two's complement: -1 & 127 == 127 */
 }
 
-/* Fills the land from 'seed' and the tuning values (tune.land_*): rolling
- * noise, flattened into sea below the sea level, a flat home pad in the
- * middle of the world and up to tune.land_outposts flat outpost pads, on
- * dry land and well apart. Every pad is a SAFE landing spot. */
-void land_generate(Land *land, Uint64 seed);
+/* Fills the land from 'seed' and the tuning values of world 'realm' (its
+ * column of the tune.land_* rows): rolling noise, flattened into sea below
+ * the sea level, a flat home pad in the middle of the world and up to
+ * tune.land_outposts flat outpost pads, on dry land and well apart. Every
+ * pad is a SAFE landing spot. */
+void land_generate(Land *land, Uint64 seed, int realm);
 
 /* The height of corner (i, j); any i and j, wrapped. */
 float land_corner(const Land *land, int i, int j);

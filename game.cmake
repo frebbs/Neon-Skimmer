@@ -27,6 +27,7 @@ set(NEON_GAME_SOURCES
         game/world_draw.c
         game/flight.c
         game/land.c
+        game/realms.c
         game/land_draw.c
         game/trees.c
         game/blight.c

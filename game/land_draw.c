@@ -7,9 +7,9 @@
  * camera's column. A near hill is then drawn over the tiles it hides.
  *
  * The look (art direction, so the colours stay in code): dark fills lit by
- * their slope, outlines that run from teal in the lowlands to magenta on
- * the peaks, a deep blue sea that shimmers, amber landing pads, and the
- * blight's throbbing crimson. Far
+ * their slope, outlines that run from the world's lowland colour to its
+ * peaks' (game/realms.c: teal to magenta in VERDANT), a sea that shimmers,
+ * amber landing pads, and the blight's throbbing crimson. Far
  * tiles fade into the dark (fog), so the window's far edge never shows as
  * a hard line.
  * ============================================================================= */
@@ -19,12 +19,8 @@
 #include <SDL3/SDL.h>
 #include "core/tuning.h"
 #include "game/art_atlas.h"
+#include "game/realms.h"
 
-static const Color LOW_LINE  = { 0.10f, 0.85f, 0.90f, 1.0f };   /* teal */
-static const Color MID_LINE  = { 0.55f, 0.35f, 1.00f, 1.0f };   /* violet */
-static const Color HIGH_LINE = { 1.00f, 0.30f, 0.85f, 1.0f };   /* magenta */
-static const Color SEA_LINE  = { 0.12f, 0.30f, 1.00f, 1.0f };
-static const Color SEA_FILL  = { 0.01f, 0.02f, 0.09f, 1.0f };
 static const Color PAD_LINE  = { 1.00f, 0.72f, 0.20f, 1.0f };   /* amber */
 static const Color BLIGHT_LINE = { 1.00f, 0.10f, 0.25f, 1.0f };  /* crimson */
 static const Color BLIGHT_FILL = { 0.16f, 0.00f, 0.04f, 1.0f };
@@ -40,8 +36,9 @@ static Color color_lerp(Color a, Color b, float t)
 /* The outline's colour for a tile whose average height is 'h'. */
 static Color height_color(const Land *land, float h)
 {
-    const float t = clampf((h - land->sea_level) / SDL_max(1.0f, tune.land_height_max - land->sea_level), 0.0f, 1.0f);
-    return t < 0.5f ? color_lerp(LOW_LINE, MID_LINE, t * 2.0f) : color_lerp(MID_LINE, HIGH_LINE, t * 2.0f - 1.0f);
+    const RealmLook *look = realm_look((RealmId)land->realm);
+    const float t = clampf((h - land->sea_level) / SDL_max(1.0f, land->height_max - land->sea_level), 0.0f, 1.0f);
+    return t < 0.5f ? color_lerp(look->low, look->mid, t * 2.0f) : color_lerp(look->mid, look->high, t * 2.0f - 1.0f);
 }
 
 /* How brightly the light falls on a tile with these corner heights:
@@ -128,14 +125,14 @@ static void draw_tile(Renderer *r, const Land *land, const Spread *blight, const
     } else if (land_tile_is_sea(land, i, j)) {
         /* Waves of light roll across the sea: a slow sine over the tiles. */
         const float wave = 0.55f + 0.45f * SDL_sinf(time * tune.sea_shimmer_speed + (float)i * 0.7f + (float)j * 0.45f);
-        line = color_scale(SEA_LINE, wave * tune.sea_line_brightness);
-        fill = SEA_FILL;
+        line = color_scale(realm_look((RealmId)land->realm)->sea_line, wave * tune.sea_line_brightness);
+        fill = realm_look((RealmId)land->realm)->sea_fill;
         cell = ATLAS_SEA;
     } else {
         const float h = (h00 + h10 + h01 + h11) * 0.25f;
         line = height_color(land, h);
         fill = color_scale(line, tune.land_fill_brightness * (0.25f + 0.75f * slope_light(h00, h10, h01, h11)));
-        const float t = (h - land->sea_level) / SDL_max(1.0f, tune.land_height_max - land->sea_level);
+        const float t = (h - land->sea_level) / SDL_max(1.0f, land->height_max - land->sea_level);
         cell = t < 0.3f ? ATLAS_LAND_LOW : t < 0.62f ? ATLAS_LAND_MID : ATLAS_LAND_HIGH;
     }
     fill = color_scale(fill, lit);

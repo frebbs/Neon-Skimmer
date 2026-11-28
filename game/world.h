@@ -78,7 +78,8 @@ typedef struct World {
     Difficulty difficulty;      /* kit */
     ShipType   ship;            /* kit: the craft flown */
     Uint64     seed;
-    Uint64     land_seed;       /* the seed the land was made from (fixed in CLASSIC) */
+    Uint64     land_seed;       /* the seed the lands are made from (fixed in CLASSIC): each sector's is made from it */
+    Vec2       wind;            /* this sector's wind (x east, y north), units per second per second (game/realms.h) */
     Rng        rng;             /* the rules' randomness (seeded from 'seed') */
 
     WorldPhase phase;           /* kit */
