@@ -22,6 +22,8 @@
  * ============================================================================= */
 #pragma once
 
+#include <stddef.h>   /* size_t */
+
 #include <stdbool.h>
 #include "core/events.h"
 #include "core/math.h"
@@ -53,6 +55,10 @@ typedef struct ShipDef {
  * pointer is into a static table: never free it, and read it at once (the
  * next call may refresh the numbers). */
 const ShipDef *ship_def(ShipType type);
+
+/* The launch screen's line of numbers about a craft (the engine's hook
+ * GAME_SHIP_STATS, game/game_info.h): into 'text', 'size' bytes. */
+void skimmer_ship_stats(const ShipDef *def, char *text, size_t size);
 
 /* True if event 'e' earns craft 'type': the Dart on reaching wave
  * tune.ship_unlock_wave, the Wedge on reaching the top combo. Never from a

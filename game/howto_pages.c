@@ -12,10 +12,10 @@
 /* 'static const': one table, built into the program, never changed. */
 static const HowtoPage PAGES[] = {
     { "FLYING", "MOUSE TO LOOK AND AIM. KEYS TO FLY", { 0.3f, 0.9f, 1.0f, 1.0f }, 4, {
-        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "MOUSE", "LEFT AND RIGHT TURN. UP AND DOWN MOVE THE AIM. LEFT BUTTON: FIRE" },
+        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "MOUSE", "LEFT / RIGHT TURN. UP / DOWN MOVE THE AIM. LEFT BUTTON FIRES" },
         { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "W A S D", "FLY FORWARD - LEFT - BACK - RIGHT" },
-        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "SPACE / SHIFT", "CLIMB / DESCEND. DOWN TO 0 THE CRAFT LANDS. E: HEIGHT HOLD OFF" },
-        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "NO MOUSE", "ARROWS TURN AND AIM. CTRL FIRES. PAD: STICKS - RT FIRE - A OR LT UP - LB DOWN" },
+        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "SPACE / SHIFT", "CLIMB / DESCEND. AT 0 IT LANDS. E: HEIGHT HOLD ON / OFF" },
+        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "NO MOUSE", "ARROWS TURN AND AIM. CTRL FIRES. PAD: STICKS - RT - A - LB" },
     } },
     { "THE BLIGHT", "IT SPREADS OVER THE LAND", { 1.0f, 0.2f, 0.35f, 1.0f }, 4, {
         { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.2f, 0.35f, 1.0f }, false, "CRIMSON GROUND", "SHOOT IT CLEAN: PUT THE BOX ON IT AND FIRE" },
