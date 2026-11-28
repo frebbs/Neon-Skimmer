@@ -26,3 +26,12 @@ GAME_EVENT(WEAPON_UPGRADE, "weapon_upgrade")   /* an upgrade collected; value = 
 GAME_EVENT(WEAPON_EMPTY,   "weapon_empty")     /* the weapon in hand ran out (the pulse took over); value = the WeaponId */
 GAME_EVENT(WEAPON_SWITCH,  "weapon_switch")    /* another weapon taken in hand; value = the WeaponId */
 GAME_EVENT(MORTAR_BURST,   "mortar_burst")     /* a mortar shell burst */
+GAME_EVENT(GROWTH_UP,      "growth_up")        /* growths rose out of thick blight; value = how many */
+GAME_EVENT(FLAK_UP,        "flak_up")          /* flak turrets rose out of thick blight; value = how many */
+GAME_EVENT(GROWTH_LAUNCH,  "growth_launch")    /* a growth launched a new seeder */
+GAME_EVENT(STRUCTURE_HIT,  "structure_hit")    /* a shot wore a structure down; value = its StructureKind (0 growth, 2 flak) */
+GAME_EVENT(STRUCTURE_DOWN, "structure_down")   /* a structure burnt down or destroyed; value = its StructureKind */
+GAME_EVENT(SITE_HIT,       "site_hit")         /* a site was struck by a bolt or worn a quarter down by the blight */
+GAME_EVENT(SITE_LOST,      "site_lost")        /* a site was lost; value = how many still stand */
+GAME_EVENT(FLAK_FIRED,     "flak_fired")       /* turrets fired shells; value = how many */
+GAME_EVENT(FLAK_BURST,     "flak_burst")       /* shells burst; value = how many */

@@ -19,8 +19,10 @@
  * the craft is worth more again, so the bot keeps the goal it is turned to
  * until it is gone or a much better one appears (it does not zig-zag
  * between two alike, and needs no memory of its own to do so).
+ * Growths and flak turrets on the ground are goals too, shot at their foot.
  * Whatever it does, a hunter's bolt that would pass close within the next
- * second makes it slide sideways out of the bolt's line first.
+ * second, or a flak shell that would burst near it, makes it slide out of
+ * the way first.
  * It reads the World only.
  * ============================================================================= */
 
@@ -50,6 +52,9 @@ static const float BOT_TREE_WORTH = 4.0f;    /* a blighted tree's worth over its
 static const int   BOT_CLUSTER    = 1;       /* a tile's worth counts the blight this many tiles round it (what a shot cleans) */
 static const float BOT_NEAR       = 0.5f;    /* tiles added to every goal's distance (worth / (near + distance)) */
 static const float BOT_KEEP       = 1.0f;    /* a goal straight ahead is worth up to this much more again */
+static const float BOT_GROWTH_WORTH = 24.0f; /* a growth's worth, in blighted tiles (it launches seeders) */
+static const float BOT_FLAK_WORTH = 16.0f;   /* a flak turret's worth, in blighted tiles */
+static const float BOT_FLAK_MISS  = 1.8f;    /* a shell bursting nearer than this many burst radii is dodged */
 
 /* A goal: where it is (the copy nearest the craft), and what it is worth. */
 typedef struct Goal {
@@ -162,7 +167,33 @@ static bool best_goal(const World *w, Goal *best)
         const Vec3 p = enemies_near_copy(n->pos, c);
         consider(w, vec2(p.x + n->vel.x * BOT_LEAD, p.z + n->vel.z * BOT_LEAD), BOT_SEEDER_WORTH, true, best);
     }
+    for (int n = 0; n < STRUCTURE_MAX; n++) {   /* growths and turrets: shot at their foot, like blight */
+        const Structure *st = &w->structures.items[n];
+        if (!st->active || st->kind == STRUCTURE_SITE) continue;
+        const Vec3 p = enemies_near_copy(st->base, c);
+        consider(w, vec2(p.x, p.z), st->kind == STRUCTURE_GROWTH ? BOT_GROWTH_WORTH : BOT_FLAK_WORTH, false, best);
+    }
     return best->score > 0.0f;
+}
+
+/* The way to slide (length 1, level) away from where a flak shell will
+ * burst, if that is within BOT_FLAK_MISS burst radii of where the craft
+ * will then be (both flying on as they are); false if none would. */
+static bool shell_dodge(const World *w, Vec2 *slide)
+{
+    const Craft *c = &w->craft;
+    for (int k = 0; k < FLAK_SHELL_MAX; k++) {
+        const FlakShell *sh = &w->structures.shells[k];
+        if (!sh->active) continue;
+        const Vec3 burst = vec3_add(enemies_near_copy(sh->pos, c->pos), vec3_scale(sh->vel, sh->fuse));
+        const Vec3 miss = vec3_sub(vec3_add(c->pos, vec3_scale(c->vel, sh->fuse)), burst);   /* the craft then, from the burst */
+        if (vec3_length(miss) > BOT_FLAK_MISS * tune.flak_burst_radius) continue;
+        const float flat = SDL_sqrtf(miss.x * miss.x + miss.z * miss.z);
+        *slide = flat > 1.0f ? vec2(miss.x / flat, miss.z / flat) : vec2(sh->vel.z, -sh->vel.x);
+        *slide = vec2_scale(*slide, 1.0f / SDL_max(vec2_length(*slide), 1.0e-3f));
+        return true;
+    }
+    return false;
 }
 
 /* The way to slide (length 1, level) out of the line of the soonest bolt
@@ -196,7 +227,7 @@ static bool bolt_dodge(const World *w, Vec2 *slide)
         soonest = when;
         found = true;
     }
-    return found;
+    return found || shell_dodge(w, slide);
 }
 
 /* The world point of the middle of the nearest landing pad. */

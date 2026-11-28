@@ -17,6 +17,7 @@
 
 #include <SDL3/SDL.h>
 #include "core/tuning.h"
+#include "game/ground.h"
 
 /* The effects' colours (as in world.c). */
 static const Color FX_FLAME = { 1.0f, 0.55f, 0.15f, 1.0f };
@@ -90,6 +91,7 @@ static void burst(World *w, Vec3 at)
         const Enemy *e = &w->enemies.items[i];
         if (e->active && vec3_length(vec3_sub(enemies_near_copy(e->pos, at), at)) < tune.mortar_blast) weapons_enemy_down(w, i);
     }
+    ground_burst(w, at);   /* growths and turrets in it (game/ground.h) */
     particles3_explosion(&w->effects3, vec3_add(at, vec3(0.0f, 30.0f, 0.0f)), FX_FLAME, tune.fx_explosion_size * 1.6f, tune.fx_explosion_sparks);
     world_emit(w, EVT_MORTAR_BURST, 0);
 }
@@ -129,6 +131,7 @@ void weapons_update_shots(World *w, float dt)
 {
     steer_seekers(w, dt);
     shoot_enemies(w, dt);
+    ground_shoot(w, dt);   /* growths and turrets (game/ground.h) */
     if (w->beam_time > 0.0f) w->beam_time -= dt;
     if (w->muzzle_flash > 0.0f) w->muzzle_flash -= dt;
     ShotHit hits[SHOT_HITS_MAX];
@@ -159,6 +162,7 @@ static void fire_lance(World *w, Vec3 from, Vec3 dir)
             weapons_enemy_down(w, hit);
             break;
         }
+        if (ground_beam(w, at, next, &at)) break;   /* a growth or a turret on its line */
         at = next;
         if (at.y <= land_height_at(&w->land, at.x, at.z)) {
             at.y = land_height_at(&w->land, at.x, at.z);

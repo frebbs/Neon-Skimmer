@@ -18,6 +18,7 @@
 #include "game/world.h"
 #include "game/realms.h"
 #include "game/weapons.h"
+#include "game/ground.h"
 #include "systems/save.h"   /* the game settings list: GAME_SETTING_*, save_game_setting_count */
 
 #include <SDL3/SDL.h>
@@ -114,6 +115,7 @@ static void start_wave(World *w, int wave)
     if (w->mode == MODE_CLASSIC) rng_seed(&w->rng, 1000u + (Uint64)wave, 1u);
     blight_seed(&w->blight, &w->land, &w->rng, world_blight_sources(wave) + tune.realm_extra_sources[realm_of_sector(wave)]);
     enemies_spawn_seeders(&w->enemies, &w->land, &w->rng, world_seeders(wave));
+    ground_sector_start(w);   /* the sites, off this blight (game/ground.h) */
     set_phase(w, PHASE_WAVE_INTRO);
     world_emit(w, EVT_WAVE_STARTED, 0);
 }
@@ -438,6 +440,7 @@ static void update_enemies(World *w, float dt)
     }
     if (report.fired > 0) world_emit(w, EVT_BOLT_FIRED, report.fired);
     if (report.craft_hit && w->alive && !w->cheat_immortal) crash(w);
+    if (ground_update(w, dt) && w->alive) crash(w);   /* growths, sites and flak (game/ground.h) */
 }
 
 /* The blight's turn: it spreads (faster in later waves and on harder
@@ -447,10 +450,12 @@ static void update_blight(World *w, float dt)
     const float chance = tune.blight_spread_chance * tune.realm_blight_speed[realm_of_sector(w->wave)] * (1.0f + tune.blight_spread_gain * wave_pressure(w->wave, w->difficulty));
     const int trees = blight_update(&w->blight, &w->trees, &w->rng, chance, dt);
     if (trees > 0) world_emit(w, EVT_TREE_BLIGHTED, trees);
-    if (w->blight.grid.count == 0 && trees_blighted(&w->trees) == 0 && enemies_alive(&w->enemies, ENEMY_SEEDER) == 0) {
+    if (w->blight.grid.count == 0 && trees_blighted(&w->trees) == 0 && enemies_alive(&w->enemies, ENEMY_SEEDER) == 0
+        && !ground_holds_sector(w)) {
         enemies_end_attack(&w->enemies);
+        ground_end_sector(w);
         world_emit(w, EVT_WAVE_CLEARED, 0);
-        world_add_score(w, tune.wave_clear_bonus * w->wave);
+        world_add_score(w, ground_sector_bonus(w, tune.wave_clear_bonus * w->wave));
         set_phase(w, PHASE_WAVE_CLEAR);
     } else if (blight_share(&w->blight) >= tune.blight_lose_share) {
         set_phase(w, PHASE_GAME_OVER);
@@ -573,6 +578,7 @@ void world_cheat_clear_wave(World *w)
     /* Every blighted tile cleaned, every blighted tree and every enemy gone: the next tick ends the wave. */
     blight_clean(&w->blight, 0.0f, 0.0f, LAND_CELLS);
     enemies_clear(&w->enemies);
+    ground_cheat_clear(w);
     for (int n = 0; n < w->trees.count; n++) {
         if (w->trees.items[n].blighted) w->trees.items[n].active = false;
     }
