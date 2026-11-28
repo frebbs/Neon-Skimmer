@@ -40,7 +40,7 @@ static const Color BLIGHT_COLOR = { 1.0f, 0.2f, 0.35f, 1.0f };
 static const Color LOCK_COLOR   = { 1.0f, 0.25f, 0.2f, 1.0f };
 
 /* What each item of the far-to-near list is (render3d/painter3d.h, in the engine). */
-enum { DRAW_TILE, DRAW_TREE, DRAW_SHADOW, DRAW_CRAFT, DRAW_SHOT, DRAW_AIM, DRAW_FX, DRAW_ENEMY, DRAW_BOLT, DRAW_PICKUP };
+enum { DRAW_TILE, DRAW_TREE, DRAW_SHADOW, DRAW_CRAFT, DRAW_SHOT, DRAW_AIM, DRAW_FX, DRAW_ENEMY, DRAW_BOLT, DRAW_PICKUP, DRAW_BEAM };
 
 /* The list of this frame's things to draw: big, so in static memory. Only
  * drawing touches it, and only inside world_draw. */
@@ -449,6 +449,7 @@ void world_draw(const World *w, Renderer *r, const Art *art, Uint64 ui_tick, flo
     queue_shots(w, &view);
     queue_enemies(w, &view, alpha);
     arsenal_queue_pickups(w, &painter, &view, DRAW_PICKUP, alpha);
+    arsenal_queue_beam(w, &painter, &view, DRAW_BEAM);
     if (w->alive) {
         /* The shadow stands on its tile (a little nearer than it, as a tree
          * does). The craft is always above its shadow, so it is drawn after
@@ -482,11 +483,11 @@ void world_draw(const World *w, Renderer *r, const Art *art, Uint64 ui_tick, flo
         case DRAW_PICKUP: arsenal_draw_pickup(w, r, &view, (int)item->index, alpha, land_fog); break;
         case DRAW_ENEMY:  draw_enemy(w, r, &view, (int)item->index, alpha); break;
         case DRAW_BOLT:   draw_bolt(w, r, &view, (int)item->index, alpha); break;
+        case DRAW_BEAM:   arsenal_draw_beam_piece(w, r, &view, (int)item->index); break;
         case DRAW_FX:     particle3_draw(&w->effects3, (int)item->index, r, &view, alpha, land_fog); break;
         default: break;
         }
     }
-    arsenal_draw_beam(w, r, &view);
     draw_lock(w, r, &view);
     renderer_set_atlas(r, NULL, 0.0f, 0.0f);   /* the HUD and the effects as usual */
     particles_draw(&w->particles, r, alpha, art_dot(art));

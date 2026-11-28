@@ -6,7 +6,8 @@
  * weapon's sign, its number key, its rounds and its level as pips; the one
  * in hand bright, an empty one dim. The crates are small turning cubes in
  * their weapon's colour (an upgrade's outline gold). The LANCE's beam is a
- * bright line that fades in tune.lance_show_time.
+ * bright line that fades in tune.lance_show_time, drawn in pieces sorted
+ * with the rest of the scene.
  * ============================================================================= */
 
 #include "game/arsenal_draw.h"
@@ -125,16 +126,40 @@ void arsenal_draw_pickup(const World *w, Renderer *r, const View3 *v, int i, flo
     mesh3_draw(r, v, &CUBE, vec3_sub(at, vec3(0.0f, tune.pickup_size * 0.5f, 0.0f)), tune.pickup_size, c->age * 1.4f, &style);
 }
 
-void arsenal_draw_beam(const World *w, Renderer *r, const View3 *v)
+/* The beam in BEAM_PIECES straight pieces. Each goes into the painter on
+ * its own, at its middle's depth, so a hump of land between the camera and
+ * a piece is drawn over it (one line drawn after the whole scene would
+ * show through it); a piece behind the camera is simply not drawn. */
+enum { BEAM_PIECES = 16 };
+
+/* The beam's ends, as the copy nearest the camera (the world wraps). */
+static void beam_ends(const World *w, const View3 *v, Vec3 *from, Vec3 *to)
+{
+    *to = enemies_near_copy(w->beam_to, v->eye);
+    *from = vec3_add(*to, vec3_sub(w->beam_from, w->beam_to));
+}
+
+void arsenal_queue_beam(const World *w, Painter3 *p, const View3 *v, Uint16 kind)
 {
     if (w->beam_time <= 0.0f) return;
-    const float k = w->beam_time / SDL_max(tune.lance_show_time, 0.01f);
-    const Vec3 to = enemies_near_copy(w->beam_to, v->eye), from = vec3_add(to, vec3_sub(w->beam_from, w->beam_to));
-    /* Drawn in pieces, so the part behind the camera is left out. */
-    enum { PIECES = 16 };
-    for (int p = 0; p < PIECES; p++) {
-        Vec2 a, b;
-        if (!view3_project(v, vec3_lerp(from, to, (float)p / (float)PIECES), &a, NULL) || !view3_project(v, vec3_lerp(from, to, (float)(p + 1) / (float)PIECES), &b, NULL)) continue;
-        neon_line(r, a, b, 3.0f + 5.0f * k, color_scale(weapon_color(WEAPON_LANCE), 2.0f * k));
+    Vec3 from, to;
+    beam_ends(w, v, &from, &to);
+    for (int k = 0; k < BEAM_PIECES; k++) {
+        const Vec3 mid = vec3_lerp(from, to, ((float)k + 0.5f) / (float)BEAM_PIECES);
+        /* Half a tile nearer, as for anything standing on a tile: the piece
+         * that ends on the ground stays over the tile it strikes. */
+        painter3_add(p, view3_depth(v, mid) - tune.land_tile_size * 0.5f, kind, (Uint32)k);
     }
+}
+
+void arsenal_draw_beam_piece(const World *w, Renderer *r, const View3 *v, int piece)
+{
+    if (w->beam_time <= 0.0f || piece < 0 || piece >= BEAM_PIECES) return;
+    const float k = w->beam_time / SDL_max(tune.lance_show_time, 0.01f);
+    Vec3 from, to;
+    beam_ends(w, v, &from, &to);
+    Vec2 a, b;
+    if (!view3_project(v, vec3_lerp(from, to, (float)piece / (float)BEAM_PIECES), &a, NULL) ||
+        !view3_project(v, vec3_lerp(from, to, (float)(piece + 1) / (float)BEAM_PIECES), &b, NULL)) return;
+    neon_line(r, a, b, 3.0f + 5.0f * k, color_scale(weapon_color(WEAPON_LANCE), 2.0f * k));
 }

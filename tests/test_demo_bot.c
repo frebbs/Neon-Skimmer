@@ -180,11 +180,125 @@ static void test_route(void)
     CHECK(worst < 0.5f);   /* turned west within a second, and stayed so */
 }
 
+/* The weapon it takes in hand for blight 'r' tiles round a tile 6 tiles ahead. */
+static int weapon_for_patch(int r)
+{
+    static World w;
+    Input in;
+    start_sector_2(&w, &in, 977);
+    clean_land(&w);
+    calm(&w);
+    const float tile = tune.land_tile_size;
+    const int i = (int)SDL_floorf(w.craft.pos.x / tile), j = (int)SDL_floorf(w.craft.pos.z / tile) + 6;
+    blight_tiles(&w, i, j, r);
+    w.arsenal.ammo[WEAPON_MORTAR] = 5;
+    for (int t = 0; t < 10; t++) bot_tick(&w, &in, (Uint64)t, false);
+    return w.arsenal.selected;
+}
+
+/* The mortar's few rounds go on a thick patch; the pulse does the rest. */
+static void test_mortar_on_thick_blight(void)
+{
+    CHECK(weapon_for_patch(2) == WEAPON_MORTAR);   /* five tiles by five */
+    CHECK(weapon_for_patch(0) == WEAPON_PULSE);    /* a lone tile */
+}
+
+/* How far the craft is from the nearest pad's middle, the short way round. */
+static float pad_distance(const World *w)
+{
+    const float tile = tune.land_tile_size, size = (float)LAND_CELLS * tile;
+    float best = 1.0e9f;
+    for (int p = 0; p < w->land.pad_count; p++) {
+        const float dx = SDL_fabsf((float)w->land.pads_i[p] * tile - w->craft.pos.x);
+        const float dz = SDL_fabsf((float)w->land.pads_j[p] * tile - w->craft.pos.z);
+        const float wx = SDL_min(dx, size - dx), wz = SDL_min(dz, size - dz);   /* the world wraps */
+        best = SDL_min(best, SDL_sqrtf(wx * wx + wz * wz));
+    }
+    return best;
+}
+
+/* The craft flying with 'fuel' (a share of the tank) over clean land, about
+ * 'away' units from the nearest pad, with a patch of blight ahead to work
+ * on. How much nearer the nearest pad it is 3 s later. */
+static float pad_gain(float fuel, float away)
+{
+    static World w;
+    Input in;
+    start_sector_2(&w, &in, 1954);
+    clean_land(&w);
+    calm(&w);
+    const float tile = tune.land_tile_size;
+    float miss = 1.0e9f;
+    Vec3 at = w.craft.pos;
+    for (int j = 0; j < LAND_CELLS; j += 2) {   /* the open ground nearest that far from a pad */
+        for (int i = 0; i < LAND_CELLS; i += 2) {
+            w.craft.pos = vec3(((float)i + 0.5f) * tile, 0.0f, ((float)j + 0.5f) * tile);
+            const float off = SDL_fabsf(pad_distance(&w) - away);
+            if (off >= miss || !open_tiles(&w, i, j + 6, 1)) continue;
+            miss = off;
+            at = w.craft.pos;
+        }
+    }
+    CHECK(miss < tile * 2.0f);
+    at.y = land_height_at(&w.land, at.x, at.z) + 320.0f;
+    w.craft.pos = w.craft.prev_pos = at;
+    w.craft.vel = vec3(0.0f, 0.0f, 0.0f);
+    w.craft.landed = w.craft.on_pad = false;
+    w.hold_on = true;
+    w.hold_height = 320.0f;
+    w.cam_yaw = 0.0f;
+    w.craft.fuel = w.craft.fuel_max * fuel;
+    blight_tiles(&w, (int)SDL_floorf(at.x / tile), (int)SDL_floorf(at.z / tile) + 6, 1);
+    const float before = pad_distance(&w);
+    for (int t = 0; t < GAME_TICK_RATE * 3; t++) bot_tick(&w, &in, (Uint64)t, false);
+    return before - pad_distance(&w);
+}
+
+/* Fuel: 3000 units from a pad with 38 % of a tank it keeps working (it
+ * used to turn for a pad below 40 %); with 15 % it heads for one. */
+static void test_refuels_late(void)
+{
+    const float enough = pad_gain(0.38f, 3000.0f), little = pad_gain(0.15f, 3000.0f);
+    printf("  towards a pad in 3 s: %.0f units with 38%% of a tank, %.0f with 15%%\n", enough, little);
+    CHECK(enough < 300.0f);
+    CHECK(little > 600.0f);
+}
+
+/* Four minutes from sector 2 on three seeds: no craft lost, and the blight
+ * cleared from at least three sectors between them (the earlier bot
+ * cleared two, refuelling a fifth of the time). */
+static void test_clears_sectors(void)
+{
+    static World w;
+    static const Uint64 SEEDS[] = { 977, 1954, 2931 };
+    int cleared = 0, lost = 0;
+    for (int s = 0; s < (int)SDL_arraysize(SEEDS); s++) {
+        Input in;
+        SDL_memset(&in, 0, sizeof in);
+        GameSetup setup = { .mode = MODE_ENDLESS, .difficulty = DIFFICULTY_NORMAL, .seed = SEEDS[s], .demo = true };
+        world_start(&w, &setup);
+        world_cheat_skip_wave(&w);
+        const int lives = w.lives;
+        for (int t = 0; t < GAME_TICK_RATE * 240 && w.phase != PHASE_GAME_OVER; t++) {
+            demo_bot_input(&w, &in, (Uint64)t);
+            world_update(&w, &in, GAME_TICK_DT);
+            for (int e = 0; e < w.events.count; e++) cleared += w.events.items[e].type == EVT_WAVE_CLEARED;
+        }
+        lost += lives - w.lives;
+    }
+    printf("  4 minutes from sector 2, 3 seeds: %d sectors cleared, %d craft lost\n", cleared, lost);
+    CHECK(lost == 0);
+    CHECK(cleared >= 3);
+}
+
 int main(void)
 {
     printf("test_demo_bot\n");
     test_dodges_bolts();
     test_weapons_for_hunters();
     test_route();
+    test_mortar_on_thick_blight();
+    test_refuels_late();
+    test_clears_sectors();
     return test_finish();
 }
