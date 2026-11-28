@@ -16,6 +16,8 @@
 #include "core/tuning.h"
 #include "game/backdrop.h"
 #include "game/land_draw.h"
+#include "game/render3d/painter3d.h"
+#include "game/tree_shapes.h"
 #include "render/font.h"
 #include "render/neon.h"
 
@@ -29,14 +31,15 @@ static const Color HUD_WARN     = { 1.0f, 0.3f, 0.25f, 1.0f };
 static const Color TITLE_COLOR  = { 1.0f, 0.3f, 0.85f, 1.0f };
 static const Color PAD_COLOR    = { 1.0f, 0.72f, 0.2f, 1.0f };
 
-static Vec3 v3_add(Vec3 a, Vec3 b) { return vec3(a.x + b.x, a.y + b.y, a.z + b.z); }
-static Vec3 v3_scale(Vec3 a, float k) { return vec3(a.x * k, a.y * k, a.z * k); }
+/* What each item of the far-to-near list is (game/render3d/painter3d.h). */
+enum { DRAW_TILE, DRAW_TREE, DRAW_SHADOW, DRAW_CRAFT };
 
-static Vec3 v3_normalise(Vec3 a)
-{
-    const float len = SDL_sqrtf(a.x * a.x + a.y * a.y + a.z * a.z);
-    return len > 0.0001f ? v3_scale(a, 1.0f / len) : vec3(0.0f, 0.0f, 1.0f);
-}
+/* The list of this frame's things to draw: big, so in static memory. Only
+ * drawing touches it, and only inside world_draw. */
+static Painter3 painter;
+
+/* Light falls from the north-west, high up (length 1, for the trees' faces). */
+static const Vec3 TREE_LIGHT = { -0.45f, 0.80f, 0.40f };
 
 /* The shadow: a dark square on the ground under the craft, following the
  * land's slope. It is how a pilot judges height, so it is always drawn. */
@@ -62,16 +65,16 @@ static void draw_craft(const World *w, Renderer *r, const View3 *v, Vec3 at, Vec
 {
     const float s = tune.craft_draw_size;
     const Vec3 up = flight_axis(attitude);
-    /* Its nose points north, kept at right angles to its up axis. */
-    const float along = up.z;
-    const Vec3 fwd = v3_normalise(vec3(-up.x * along, -up.y * along, 1.0f - up.z * along));
-    const Vec3 right = vec3(up.y * fwd.z - up.z * fwd.y, up.z * fwd.x - up.x * fwd.z, up.x * fwd.y - up.y * fwd.x);
+    /* Its nose points the way the camera faces, kept at right angles to its up axis. */
+    const Vec3 facing = view3_forward_flat(v);
+    const Vec3 fwd = vec3_normalise(vec3_sub(facing, vec3_scale(up, vec3_dot(facing, up))), facing);
+    const Vec3 right = vec3_cross(up, fwd);
     const Vec3 pts3[5] = {
-        v3_add(at, v3_scale(fwd, 1.2f * s)),                                       /* 0 nose */
-        v3_add(at, v3_add(v3_scale(fwd, -0.6f * s), v3_scale(right, -s))),       /* 1 left wing */
-        v3_add(at, v3_scale(fwd, -0.3f * s)),                                      /* 2 tail */
-        v3_add(at, v3_add(v3_scale(fwd, -0.6f * s), v3_scale(right, s))),        /* 3 right wing */
-        v3_add(at, v3_scale(up, 0.35f * s)),                                       /* 4 spine */
+        vec3_add(at, vec3_scale(fwd, 1.2f * s)),                                         /* 0 nose */
+        vec3_add(at, vec3_add(vec3_scale(fwd, -0.6f * s), vec3_scale(right, -s))),     /* 1 left wing */
+        vec3_add(at, vec3_scale(fwd, -0.3f * s)),                                        /* 2 tail */
+        vec3_add(at, vec3_add(vec3_scale(fwd, -0.6f * s), vec3_scale(right, s))),      /* 3 right wing */
+        vec3_add(at, vec3_scale(up, 0.35f * s)),                                         /* 4 spine */
     };
     Vec2 p[5];
     for (int k = 0; k < 5; k++) {
@@ -80,9 +83,9 @@ static void draw_craft(const World *w, Renderer *r, const View3 *v, Vec3 at, Vec
     if (w->craft.throttle > 0.0f && w->alive) {
         /* The flame flickers: its length wobbles on two fast sines. */
         const float flicker = 0.85f + 0.15f * SDL_sinf(w->time * 47.0f) * SDL_sinf(w->time * 31.0f);
-        const Vec3 tip = v3_add(at, v3_scale(up, -(0.3f + 1.6f * w->craft.throttle * flicker) * s));
+        const Vec3 tip = vec3_add(at, vec3_scale(up, -(0.3f + 1.6f * w->craft.throttle * flicker) * s));
         Vec2 base, end;
-        if (view3_project(v, v3_add(at, v3_scale(up, -0.2f * s)), &base, NULL) && view3_project(v, tip, &end, NULL)) {
+        if (view3_project(v, vec3_add(at, vec3_scale(up, -0.2f * s)), &base, NULL) && view3_project(v, tip, &end, NULL)) {
             renderer_glow(r, end, vec2_length(vec2_sub(end, base)) * 0.6f, color_with_alpha(FLAME_COLOR, 0.35f));
             neon_line(r, base, end, tune.vector_line_width * 2.0f, FLAME_COLOR);
         }
@@ -96,6 +99,46 @@ static void draw_craft(const World *w, Renderer *r, const View3 *v, Vec3 at, Vec
     neon_line(r, p[0], p[4], tune.vector_line_width * 0.7f, CRAFT_COLOR);
     neon_line(r, p[1], p[4], tune.vector_line_width * 0.5f, color_scale(CRAFT_COLOR, 0.6f));
     neon_line(r, p[3], p[4], tune.vector_line_width * 0.5f, color_scale(CRAFT_COLOR, 0.6f));
+}
+
+/* The copy of a world point nearest to 'eye': the world wraps, so a tree
+ * near the far side of the map may also be just behind the camera. */
+static Vec3 nearest_copy(Vec3 p, Vec3 eye)
+{
+    const float size = land_world_size();
+    p.x += SDL_roundf((eye.x - p.x) / size) * size;
+    p.z += SDL_roundf((eye.z - p.z) / size) * size;
+    return p;
+}
+
+/* The trees the view can see go into the list, a little nearer than the
+ * ground they stand on, so their tile is drawn under them. */
+static void queue_trees(const World *w, const View3 *v)
+{
+    const float reach = land_draw_reach(), bias = tune.land_tile_size * 0.5f;
+    for (int n = 0; n < w->trees.count; n++) {
+        const Tree *tree = &w->trees.items[n];
+        if (!tree->active) continue;
+        const float h = tune.tree_height * tree->scale;
+        const Vec3 base = nearest_copy(tree->base, v->eye);
+        if (!view3_sphere_visible(v, vec3_add(base, vec3(0.0f, h * 0.5f, 0.0f)), h * 0.6f, reach)) continue;
+        painter3_add(&painter, view3_depth(v, base) - bias, DRAW_TREE, (Uint32)n);
+    }
+}
+
+static void draw_tree(const World *w, Renderer *r, const View3 *v, int n)
+{
+    const Tree *tree = &w->trees.items[n];
+    const Vec3 base = nearest_copy(tree->base, v->eye);
+    const Mesh3Style style = {
+        .palette = tree_palette(tree->kind),
+        .line_width = tune.land_line_width,
+        .line_ref_depth = tune.view_eye_back,
+        .brightness = land_fog(view3_depth(v, base)) * tune.tree_line_brightness,
+        .light = &TREE_LIGHT,
+        .ambient = 0.35f,
+    };
+    mesh3_draw(r, v, tree_mesh(tree->kind), base, tune.tree_height * tree->scale, tree->yaw, &style);
 }
 
 /* After a crash: sparks flying out from the wreck, in 3D, fading. */
@@ -215,14 +258,30 @@ void world_draw(const World *w, Renderer *r, const Art *art, Uint64 ui_tick, flo
 
     const Vec3 craft = vec3_lerp(w->craft.prev_pos, w->craft.pos, alpha);
     View3 view;
-    world_view(w, craft, &view);
-    land_draw(r, &w->land, &view, w->time);
+    world_view(w, craft, lerpf(w->cam_prev_yaw, w->cam_yaw, alpha), &view);
+
+    /* The scene: everything 3D into one list, sorted far to near, drawn in that order. */
+    painter3_clear(&painter);
+    land_queue(&painter, &w->land, &view, DRAW_TILE);
+    queue_trees(w, &view);
     if (w->alive) {
-        draw_shadow(w, r, &view, craft);
-        draw_craft(w, r, &view, craft, vec2_lerp(w->craft.prev_attitude, w->craft.attitude, alpha));
-    } else {
-        draw_wreck(w, r, &view);
+        const Vec3 ground = vec3(craft.x, land_height_at(&w->land, craft.x, craft.z), craft.z);
+        painter3_add(&painter, view3_depth(&view, ground) - tune.land_tile_size * 0.5f, DRAW_SHADOW, 0);
+        painter3_add(&painter, view3_depth(&view, craft), DRAW_CRAFT, 0);
     }
+    painter3_sort(&painter);
+    const Vec2 attitude = vec2_lerp(w->craft.prev_attitude, w->craft.attitude, alpha);
+    for (int k = 0; k < painter.count; k++) {
+        const Painter3Item *item = &painter.items[k];
+        switch (item->kind) {
+        case DRAW_TILE:   land_draw_tile(r, &w->land, &view, item->index, w->time); break;
+        case DRAW_TREE:   draw_tree(w, r, &view, (int)item->index); break;
+        case DRAW_SHADOW: draw_shadow(w, r, &view, craft); break;
+        case DRAW_CRAFT:  draw_craft(w, r, &view, craft, attitude); break;
+        default: break;
+        }
+    }
+    if (!w->alive) draw_wreck(w, r, &view);
     particles_draw(&w->particles, r, alpha, art_dot(art));
 
     draw_top_strip(w, r);

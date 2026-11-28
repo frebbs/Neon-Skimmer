@@ -24,7 +24,7 @@
 #include <stdbool.h>
 #include "core/math.h"
 #include "game/land.h"
-#include "game/view3d.h"
+#include "game/render3d/math3d.h"
 
 /* The piloting options (DESIGN.md, "Piloting options"). The order is the
  * order of the columns of the tune.pilot_* rows. */

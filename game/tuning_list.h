@@ -138,6 +138,10 @@ TF(land_pad_height, 0.0f, 5000.0f,
    "how high the pad sits above the sea, units")
 
 TSECTION("The view: camera and landscape drawing")
+TF(view_follow_rate, 0.0f, 50.0f,
+   "how fast the camera swings round behind the craft's travel, per second (0 = always faces north)")
+TF(view_follow_min_speed, 0.0f, 10000.0f,
+   "below this speed over the ground the camera does not turn, units per second")
 TF(view_eye_back, 0.0f, 10000.0f,
    "how far behind (south of) the craft the camera is, units")
 TF(view_eye_height, -5000.0f, 10000.0f,
@@ -151,9 +155,7 @@ TF(view_centre_y, 0.0f, 1.0f,
 TF(view_near, 1.0f, 5000.0f,
    "points nearer than this along the view are not drawn, units")
 TI(view_tiles_ahead, 1, 64,
-   "rows of tiles drawn in front of the camera")
-TI(view_tiles_side, 1, 64,
-   "columns of tiles drawn to each side of the camera")
+   "tiles drawn round the camera each way (the reach of the view, with the fog)")
 TF(view_fog_start, 0.0f, 2.0f,
    "where the fog begins, as a share of the distance drawn ahead")
 TF(view_fog_end, 0.0f, 2.0f,
@@ -168,6 +170,24 @@ TF(sea_line_brightness, 0.0f, 10.0f,
    "brightness of the sea outlines")
 TF(sea_shimmer_speed, 0.0f, 20.0f,
    "speed of the light rolling across the sea, radians per second")
+
+TSECTION("Trees")
+TF(tree_height, 1.0f, 5000.0f,
+   "height of a tree of scale 1, units")
+TF(tree_hit_radius, 0.0f, 1000.0f,
+   "how wide a tree is solid (to each side of its trunk) at scale 1, units")
+TF(tree_density, 0.0f, 1.0f,
+   "in the heart of a forest, the chance that a tile holds a tree")
+TI(tree_forest_period, 1, 128,
+   "tiles between the noise points that place the forests (their size)")
+TF(tree_forest_edge, 0.0f, 1.0f,
+   "forest noise below this is open ground, 0..1 (higher: fewer, smaller forests)")
+TF(tree_max_slope, 0.0f, 10.0f,
+   "no tree on a tile steeper than this (height change per unit across it)")
+TF(tree_line_brightness, 0.0f, 10.0f,
+   "brightness of the trees (above 1 glows)")
+TF(tree_orb_share, 0.0f, 1.0f,
+   "the share of trees that are orbs rather than spires")
 
 TSECTION("Flight")
 TF(flight_gravity, 0.0f, 10000.0f,

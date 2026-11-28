@@ -51,3 +51,12 @@ bool land_tile_is_sea(const Land *land, int i, int j);
 
 /* The width (and depth) of the whole world in game units. */
 float land_world_size(void);
+
+/* Smooth value noise, 0..1, at corner (i, j): random values every 'period'
+ * corners (rounded down to a power of two) blended between, wrapping with
+ * the world. 'salt' gives other layers from the same seed (the land uses
+ * 0..7). For things scattered over the land: forests, the blight's sources. */
+float land_noise(Uint64 seed, int salt, int period, int i, int j);
+
+/* A repeatable "random" number in 0..1 for (seed, salt, i, j). */
+float land_hash01(Uint64 seed, int salt, int i, int j);

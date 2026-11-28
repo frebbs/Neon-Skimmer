@@ -148,6 +148,16 @@ bool land_tile_is_sea(const Land *land, int i, int j)
         && land_corner(land, i, j + 1) <= s && land_corner(land, i + 1, j + 1) <= s;
 }
 
+float land_noise(Uint64 seed, int salt, int period, int i, int j)
+{
+    return octave_value(seed, salt, power_of_two_below(period), land_wrap(i), land_wrap(j));
+}
+
+float land_hash01(Uint64 seed, int salt, int i, int j)
+{
+    return lattice(seed, salt, i, j);
+}
+
 float land_world_size(void)
 {
     return (float)LAND_CELLS * tune.land_tile_size;

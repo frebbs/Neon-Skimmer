@@ -61,6 +61,7 @@ static void spawn_craft(World *w)
     w->craft.on_pad = true;
     w->alive = true;
     w->dead_time = 0.0f;
+    w->cam_yaw = w->cam_prev_yaw = 0.0f;   /* every flight starts facing north */
 }
 
 void world_start(World *w, const GameSetup *setup)
@@ -87,6 +88,7 @@ void world_start(World *w, const GameSetup *setup)
      * seed is the day's), CLASSIC always from the same one. */
     w->land_seed = (w->mode == MODE_CLASSIC) ? (Uint64)CLASSIC_LAND_SEED : s.seed;
     land_generate(&w->land, w->land_seed);
+    trees_plant(&w->trees, &w->land, w->land_seed);
     w->piloting = (s.piloting >= 0 && s.piloting < PILOTING_COUNT) ? s.piloting : PILOTING_CLASSIC;
     spawn_craft(w);
 
@@ -103,12 +105,17 @@ FlightInput world_controls(World *w, const Input *in)
     const Vec2 stick = vec2(in->move_x, -in->move_y);
     if (vec2_length(stick) > 0.05f) w->use_mouse = false;
     else if (in->mouse_seen && in->mouse_moved) w->use_mouse = true;
+    Vec2 screen;   /* the lean as seen on the screen: x right, y away from the camera */
     if (w->use_mouse && in->mouse_seen) {
-        f.attitude = vec2((in->mouse_x - (float)GAME_WIDTH * 0.5f) / tune.flight_mouse_range,
-                          -(in->mouse_y - (float)GAME_HEIGHT * 0.5f) / tune.flight_mouse_range);
+        screen = vec2((in->mouse_x - (float)GAME_WIDTH * 0.5f) / tune.flight_mouse_range,
+                      -(in->mouse_y - (float)GAME_HEIGHT * 0.5f) / tune.flight_mouse_range);
     } else {
-        f.attitude = vec2_scale(stick, tune.flight_stick_lean);
+        screen = vec2_scale(stick, tune.flight_stick_lean);
     }
+    /* The screen's "away" is the camera's facing: turn the lean by the
+     * camera's yaw to get it over the ground (x east, y north). */
+    const float s = SDL_sinf(w->cam_yaw), c = SDL_cosf(w->cam_yaw);
+    f.attitude = vec2(screen.x * c + screen.y * s, -screen.x * s + screen.y * c);
     /* Left button or JUMP (Space, pad A): full thrust. Middle button or
      * DASH (Shift, left shoulder): the gentle thrust, for hovering. */
     if (in->mouse_down[INPUT_MOUSE_LEFT] || input_down(in, ACTION_JUMP)) {
@@ -147,13 +154,39 @@ static void update_craft(World *w, const Input *in, float dt)
         return;
     }
     const FlightInput f = world_controls(w, in);
-    switch (flight_step(&w->craft, &w->land, &f, w->piloting, w->cheat_immortal, dt)) {
+    const FlightOutcome outcome = flight_step(&w->craft, &w->land, &f, w->piloting, w->cheat_immortal, dt);
+    /* The trees are solid: the craft's underside inside one is a crash. */
+    const Vec3 underside = vec3(w->craft.pos.x, w->craft.pos.y - tune.flight_clearance, w->craft.pos.z);
+    if (outcome != FLIGHT_CRASHED && !w->cheat_immortal && trees_hit(&w->trees, underside) >= 0) {
+        crash(w);
+        return;
+    }
+    switch (outcome) {
     case FLIGHT_CRASHED:  crash(w); break;
     case FLIGHT_LANDED:   emit(w, EVT_LANDED, w->craft.on_pad ? 1 : 0); break;
     case FLIGHT_FUEL_OUT: emit(w, EVT_FUEL_OUT, 0); break;
     case FLIGHT_TOOK_OFF:
     case FLIGHT_FLYING:   break;
     }
+}
+
+/* The chase camera: it swings round to face the way the craft travels over
+ * the ground, faster the faster the craft goes; nearly still, it stays as
+ * it is. A follow rate of 0 keeps it facing north. */
+static void update_camera(World *w, float dt)
+{
+    w->cam_prev_yaw = w->cam_yaw;
+    if (tune.view_follow_rate <= 0.0f) {
+        w->cam_yaw = w->cam_prev_yaw = 0.0f;
+        return;
+    }
+    const Vec3 v = w->craft.vel;
+    const float speed = SDL_sqrtf(v.x * v.x + v.z * v.z);
+    const float min_speed = SDL_max(1.0f, tune.view_follow_min_speed);
+    if (!w->alive || speed < min_speed) return;
+    const float eagerness = clampf((speed - min_speed) / min_speed, 0.0f, 1.0f);
+    const float target = SDL_atan2f(v.x, v.z);   /* 0 = north, a quarter turn = east */
+    w->cam_yaw += angle_delta(w->cam_yaw, target) * SDL_min(1.0f, tune.view_follow_rate * eagerness * dt);
 }
 
 void world_update(World *w, const Input *in, float dt)
@@ -166,13 +199,16 @@ void world_update(World *w, const Input *in, float dt)
     switch (w->phase) {
     case PHASE_WAVE_INTRO:
         update_craft(w, in, dt);
+        update_camera(w, dt);
         if (w->phase_time >= tune.wave_intro_time) set_phase(w, PHASE_PLAYING);
         break;
     case PHASE_PLAYING:
         update_craft(w, in, dt);
+        update_camera(w, dt);
         break;
     case PHASE_WAVE_CLEAR:
         update_craft(w, in, dt);
+        update_camera(w, dt);
         if (w->phase_time >= tune.wave_clear_time) start_wave(w, w->wave + 1);
         break;
     case PHASE_GAME_OVER:
@@ -192,12 +228,13 @@ void world_update(World *w, const Input *in, float dt)
     }
 }
 
-void world_view(const World *w, Vec3 craft, View3 *view)
+void world_view(const World *w, Vec3 craft, float yaw, View3 *view)
 {
-    (void)w;   /* the camera does not depend on anything else yet */
-    const Vec3 eye = vec3(craft.x, craft.y + tune.view_eye_height, craft.z - tune.view_eye_back);
+    (void)w;   /* the camera depends on nothing else yet */
+    const Vec3 back = vec3(-SDL_sinf(yaw) * tune.view_eye_back, tune.view_eye_height, -SDL_cosf(yaw) * tune.view_eye_back);
     const float deg = SDL_PI_F / 180.0f;
-    view3_init(view, eye, tune.view_pitch_degrees * deg, tune.view_fov_degrees * deg, (float)GAME_WIDTH,
+    view3_init(view, vec3_add(craft, back), yaw, tune.view_pitch_degrees * deg, tune.view_fov_degrees * deg,
+               vec2((float)GAME_WIDTH, (float)GAME_HEIGHT),
                vec2((float)GAME_WIDTH * 0.5f, (float)GAME_HEIGHT * tune.view_centre_y), tune.view_near);
 }
 

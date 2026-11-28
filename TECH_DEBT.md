@@ -25,3 +25,8 @@ blight's effects will need particles in 3D (projected when drawn), in the game f
 `game/ship.c` still describes the starter's three ships, and the Heavy ship is unlocked by a combo event that this game no
 longer emits. The three craft will be redone as heavier, balanced and lighter handling (DESIGN.md). Some achievements
 (waves cleared, score) cannot be earned until waves and scoring exist.
+
+## TD-006: the scene is sorted by each thing's middle
+The painter's list sorts tiles, trees and the craft by the depth of one point each, with a small bias for things that
+stand on a tile. Large or long things can sort wrongly against their neighbours. This is the period's trade-off and
+is invisible at the present sizes. The fix, if it shows, is to split large things or sort by their nearest point.

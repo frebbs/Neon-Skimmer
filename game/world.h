@@ -4,8 +4,9 @@
  *
  * THE FLIGHT PROTOTYPE. This World holds the land (game/land.h) and one
  * craft flown over it by the flight model (game/flight.h): lean with the
- * mouse or the stick, thrust against gravity, land gently or crash. There
- * is nothing to shoot yet and no blight (DESIGN.md, "Build order").
+ * mouse or the stick, thrust against gravity, land gently or crash, and
+ * keep clear of the trees. The camera swings round behind the craft's
+ * travel. There is nothing to shoot yet and no blight (DESIGN.md).
  *
  * The World is plain data plus the rules that change it. It never draws
  * during an update and never touches the window, so the tests can run whole
@@ -40,8 +41,9 @@
 #include "core/game_mode.h"
 #include "game/flight.h"
 #include "game/land.h"
+#include "game/render3d/view3d.h"
 #include "game/ship.h"
-#include "game/view3d.h"
+#include "game/trees.h"
 
 /* kit: the screens ask for PHASE_PLAYING (play time counts) and
  * PHASE_GAME_OVER (the score tables, "play again"). */
@@ -96,7 +98,10 @@ typedef struct World {
     bool       alive;           /* false from a crash until the next craft waits on the pad */
     float      dead_time;       /* seconds since the crash (while !alive) */
     bool       use_mouse;       /* the pointer steers (it moved last); otherwise the stick or keys */
+    float      cam_yaw, cam_prev_yaw;   /* the camera's facing (radians, 0 = north): it swings round
+                                           behind the craft's travel; the controls are relative to it */
     Land       land;
+    Trees      trees;
 
     ParticleSystem particles;   /* effects only: never read by the rules */
     EventQueue     events;      /* kit: this tick's events; the App dispatches them */
@@ -147,6 +152,7 @@ Vec3 world_start_position(const World *w);
  * Uses (and updates) which device steers: the one that moved last. */
 FlightInput world_controls(World *w, const Input *in);
 
-/* The camera for drawing the world with the craft at 'craft' (its place
- * between two ticks): behind it (south) and above, pitched down. */
-void world_view(const World *w, Vec3 craft, View3 *view);
+/* The camera for drawing the world with the craft at 'craft' and the
+ * camera facing 'yaw' (both between two ticks): behind the craft and
+ * above, pitched down. */
+void world_view(const World *w, Vec3 craft, float yaw, View3 *view);
