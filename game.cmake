@@ -35,6 +35,7 @@ set(NEON_GAME_SOURCES
         game/physics/spread.c
         game/tree_shapes.c
         game/demo_bot.c
+        game/dev.c
         game/backdrop.c
         game/ship.c
         game/howto_pages.c

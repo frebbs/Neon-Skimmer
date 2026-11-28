@@ -1,0 +1,26 @@
+/* =============================================================================
+ * game/dev.c: the game's own Debug-build scene variables (the engine's
+ * GAME_DEV_SCENE hook, named in game/game_info.h; declared in world.h)
+ *
+ *   NEON_BLIGHT_STEPS=N   after the NEON_WAVE jump, the blight spreads N
+ *                         steps at once, into the trees too: footage and
+ *                         checks with a land already taken
+ *                         (tools/capture_media.sh). The run then never counts.
+ * ============================================================================= */
+
+#include "game/world.h"
+
+#include <SDL3/SDL.h>
+#include "core/tuning.h"
+
+void skimmer_dev_scene(World *w, int stage)
+{
+    const char *steps = SDL_getenv("NEON_BLIGHT_STEPS");   /* borrowed: owned by the environment */
+    if (stage != 1 || steps == NULL) return;
+    const int n = SDL_clamp(SDL_atoi(steps), 0, 1000);
+    for (int k = 0; k < n; k++) {
+        /* One step of the wave's spreading, as blight_update would make it (a whole step's time at once). */
+        blight_update(&w->blight, &w->trees, &w->rng, tune.blight_spread_chance * 4.0f, tune.blight_step_time);
+    }
+    if (n > 0) w->cheated = true;
+}
