@@ -93,6 +93,9 @@ shot how-to-weapons "$(profile s10)" 1 NEON_SCENE=howto NEON_HOWTO_PAGE=2 &
 # The arsenal: every weapon at its top (NEON_ARSENAL, game/dev.c), the bot at work on a blighted land.
 ARMED=(NEON_SCENE=bot NEON_WAVE=3 NEON_BLIGHT_STEPS=120 NEON_ARSENAL=1)
 record arsenal "$(profile arsenal)" 16,$CLIP "${ARMED[@]}" &
+for s in 0 1 2; do   # each craft on the launch screen, turning (all three open)
+    crop "craft-$s" "$(profile "c$s" "ship = $s" "ship_fast_unlocked = 1" "ship_heavy_unlocked = 1")" 2 560x400+1330+140 NEON_SCENE=launch &
+done
 crop craft "$(profile s11)" 9 900x480+510+310 NEON_SCENE=bot NEON_WAVE=2 &   # (the demo: a played game pauses when its window is not in front)
 crop rack "$(profile s12)" 20 560x220+1340+840 "${ARMED[@]}" &
 shot mortar "$(profile s13)" 20 "${ARMED[@]}" &
