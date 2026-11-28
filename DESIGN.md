@@ -66,6 +66,11 @@ height hold's height, or thrust with the hold off); E switches the hold. The eng
 (`GAME_MOUSE_LOOK`, engine 0.9). Gamepad: left stick flies, right stick looks and aims. The guns follow the aim, not
 the craft's lean. The camera no longer swings by itself (`view_follow_rate` 0).
 
+The game lists its own actions in `game/actions.def` (engine 0.10): FIRE, FLY FORWARD / BACK, SLIDE LEFT / RIGHT, CLIMB,
+DESCEND, HEIGHT HOLD, TURN LEFT / RIGHT, AIM FARTHER / NEARER, with default keys, pad buttons and the left mouse button on
+FIRE, and four axes (MOVE_X, MOVE_Y, LOOK_X, LOOK_Y). The arrow keys turn and aim, so it can be flown without a mouse.
+The controls screen shows these words and rebinds every key, pad button and mouse button.
+
 ### Controls (earlier, replaced by mouse-look)
 - **Mouse (the default):** as above. The pointer is captured and its movement per tick steers the craft.
 - **Gamepad:** the left stick sets the attitude (its deflection gives the tilt, the same mapping as the mouse's distance

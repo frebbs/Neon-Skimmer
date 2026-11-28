@@ -164,14 +164,14 @@ int world_blight_sources(int wave);
 /* Where every craft starts: resting on the middle of the home pad. */
 Vec3 world_start_position(const World *w);
 
-/* What the pilot asks for this tick: the lean from the move keys (W A S D)
- * or the left stick, relative to the way the camera faces (W = ahead); the
- * thrust from the height hold, or (hold off) from JUMP and DASH. */
+/* What the pilot asks for this tick: the lean from the MOVE axes (W A S D
+ * or the left stick), relative to the way the camera faces (W = ahead); the
+ * thrust from the height hold, or (hold off) from CLIMB and DESCEND. */
 FlightInput world_controls(World *w, const Input *in);
 
-/* Looking round (MOUSE-LOOK): the mouse's sideways motion or the right
- * stick turns the camera (the facing, the way to fly and fire); its up and
- * down motion tips the guns' aim nearer or farther. */
+/* Looking round (MOUSE-LOOK): the mouse's sideways motion, or the LOOK_X
+ * axis (the arrows, the right stick), turns the camera (the facing, the way
+ * to fly and fire); its up and down motion, or LOOK_Y, tips the aim. */
 void world_look(World *w, const Input *in, float dt);
 
 /* The way the guns point for a camera facing 'yaw' with the aim 'pitch'

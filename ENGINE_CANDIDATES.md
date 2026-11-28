@@ -35,8 +35,12 @@ matter), ages for drawing, clearing an area, a grid that wraps or not. Written t
 ## Gaps found in the engine
 | Gap | Found by | Workaround in the game |
 |---|---|---|
-| Relative mouse input (captured pointer, movement per tick) | mouse-flown craft | the pointer's distance from the middle of the screen (TECH_DEBT TD-001) |
-| Analog gamepad input: both sticks' axes, analog triggers | analog thrust, stick lean | full / gentle / off thrust (TD-002) |
+| Relative mouse input (captured pointer, movement per tick) | mouse-look | done: engine 0.9 (`Input.mouse_dx/dy`, `GAME_MOUSE_LOOK`) |
+| The right stick | looking with a pad | done: engine 0.9, then axes in 0.10 (`GAME_AXIS`) |
+| A game's own actions, words and default bindings; bindable mouse buttons | the controls screen said JUMP, DASH, USE SPECIAL for climb, descend, hold | done: engine 0.10 (`game/actions.def`) |
+| The controls screen could not be left (BACK, Esc) | changing the controls | fixed: engine 0.10 |
+| Analog triggers | analog thrust | full / gentle / off thrust (TD-002) |
+| A sensitivity and invert setting for mouse-look | mouse-look | tuning values only |
 | Settings defined by a game, shown on the engine's screens and saved | the piloting option | `GameSetup.piloting` stays 0 (TD-003) |
 | Perspective-correct texturing, and blending between textures | textured land: hard edges where one texture meets the next | affine mapping on small tiles; each tile picks one texture |
 | Particles in 3D (simulated in the world, projected when drawn) | exhaust, wreck | sparks drawn from the crash time (TD-004) |
