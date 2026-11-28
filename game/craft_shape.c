@@ -263,16 +263,3 @@ void craft_draw_model(Renderer *r, ShipType ship, Vec2 pos, float height, float 
     const CraftLook look = { 0.35f, t, 0.0f, lit, ship_def(ship)->color };
     draw_shape(r, &v, ship, vec3(0.0f, 0.0f, 0.0f), vec3_cross(up, fwd), up, fwd, s, &look);
 }
-
-bool skimmer_sound_for_event(const GameEvent *e, SfxId *id, float *volume)
-{
-    if (e->type != EVT_SHOT_FIRED) return true;   /* the rest as game/sounds.def says */
-    switch ((WeaponId)e->value) {
-    case WEAPON_SCATTER: *id = SFX_BLAST;        *volume = 0.5f; break;
-    case WEAPON_LANCE:   *id = SFX_SHIELD_BREAK; *volume = 0.6f; break;
-    case WEAPON_MORTAR:  *id = SFX_BLAST;        *volume = 0.9f; break;
-    case WEAPON_SEEKER:  *id = SFX_SPECIAL_USE;  *volume = 0.6f; break;
-    default: break;
-    }
-    return true;
-}

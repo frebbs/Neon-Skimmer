@@ -21,3 +21,58 @@ trimmed, scaled to 1000 px tall and stood bottom-centred in their 1024 x 1024 ce
 | (1,2) orb tree | `tree_orb_b` | 2935179147276481806 | single stylized alien tree, full tree from roots to top, centred, side view, isolated on a plain flat white background, nothing else in the image, glowing neon synthwave game art, crisp clean shapes, high detail, a tree with a round faceted gem-like canopy of glowing sea green crystal, slim dark amber trunk |
 | (2,2) blighted spire | `tree_spire_blight_b` | 7416748430992543378 | single stylized alien tree, full tree from roots to top, centred, side view, isolated on a plain flat white background, nothing else in the image, glowing neon synthwave game art, crisp clean shapes, high detail, a tall pointed conifer-like spire tree made of stacked tiers, infected and dying, glowing crimson and magenta diseased crystal tiers with dark veins, withered grey trunk |
 | (3,2) blighted orb | `tree_orb_blight_b` | 5507731886352837675 | single stylized alien tree, full tree from roots to top, centred, side view, isolated on a plain flat white background, nothing else in the image, glowing neon synthwave game art, crisp clean shapes, high detail, a tree with a round faceted gem-like canopy, infected and dying, glowing crimson and magenta diseased crystal canopy with dark veins, withered grey trunk |
+
+# Sources of the game's music and sounds
+
+## Music (`music/`)
+
+Generated on 2026-11-28 with **ACE-Step 1.5** turbo (`acestep_v1.5_turbo`, text encoders `qwen_0.6b_ace15` +
+`qwen_4b_ace15`, VAE `ace_1.5_vae`; 8 steps, euler/simple, cfg 1) through the local ComfyUI, with the engine's
+`tools/gen_music.py NAME --bpm BPM --bars 32 --seed SEED --key KEY --tags TAGS` (instrumental, 4/4, 32 bars). Two seeds
+per track; the one in bold was chosen by measurement (level over each bar, quiet stretches, the step at the loop's seam),
+not yet by ear. The mood (decided): dark ambient and tense. Source FLACs:
+`~/ai/ComfyUI/output/audio/neon_skimmer_<track>_<seed>_00001.flac`.
+
+| File | Plays in | Seeds | BPM | Key | Loop |
+|---|---|---|---|---|---|
+| `menu.ogg` | title and menus (MUSIC_MENU) | 1101, **1102** | 80 | D minor | 48.00 s |
+| `verdant.ogg` | VERDANT | **1201**, 1202 | 88 | E minor | 43.64 s |
+| `dunes.ogg` | DUNES | 1301, **1302** | 84 | F# minor | 45.71 s |
+| `reef.ogg` | REEF | **1401**, 1402 | 80 | G minor | 48.00 s |
+| `crags.ogg` | CRAGS | **1501**, 1502 | 96 | C minor | 40.00 s |
+| `frost.ogg` | FROST | **1601**, 1602 | 80 | B minor | 48.00 s |
+
+Why each: menu 1102: more movement (bar levels -14 to -23 dB) than 1101, which is one steady wall from bar 8; verdant 1201: steady level (4.7 dB spread), clean seam; 1202 much the same; dunes 1302: sparse, with room in it (20 dB spread, short quiet gaps); 1301 is one unbroken drone; reef 1401: a regular four-bar swell; 1402 was 2 dB quieter and flatter; crags 1501: builds and holds, smallest step at the seam; 1502 jumps at the seam; frost 1601: a regular two-bar breath (loud bar, quiet bar); 1602 has a near-silent hole at bars 14-15.
+
+**Tags.** Every track's tags are its own mood, then the same ending:
+
+> dark ambient, tense and ominous, sparse and atmospheric, slow evolving analog synth pads, a low pulsing synth heartbeat, minimal soft electronic percussion, retro 1980s sci-fi computer game soundtrack, instrumental, seamless loop
+
+| Track | Mood (the start of its tags) |
+|---|---|
+| menu | vast empty alien landscape at night under a dark sky, distant deep drones, faint high shimmer, a lonely slow synth melody |
+| verdant | bioluminescent alien forest at night, soft glowing arpeggio that repeats and drifts, warm deep pads, eerie organic textures |
+| dunes | dry desolate desert night, hollow wind textures, slow low bass pulse, sparse plucked metallic notes, heat haze, empty and hostile |
+| reef | deep underwater reef in the dark, submerged muffled pads, slow sonar pings, watery echoes, slow swelling drones, pressure and depth |
+| crags | jagged black mountains and cold stone, deep throbbing sub bass, heavy low drones, distant rumbling toms, menacing and grim |
+| frost | frozen glacial wasteland, icy crystalline bell tones, thin high glassy pads, cold slow arpeggio, brittle and lonely |
+
+**Processing.** The loop and its level: the engine's
+`~/ai/ComfyUI/.venv/bin/python -I tools/level_music.py <flac> assets/music/<name>.ogg --ref <frost loop> --bpm <bpm> --start-bar 8 --bars 16`
+(bars 8-24 cut by `make_loop.py`: a one-beat equal-power crossfade of the following beat into the loop's start, Vorbis
+q5, 48 kHz stereo), every track turned down to the FROST loop's loudness, -20.1 LUFS (the quietest pick; the tool only
+turns down). Peaks after levelling: -2.9 to -8.4 dBFS. In the game `music_gain` (data/tuning.cfg) is 1.4 for all six.
+
+**Calm layers** (`<world>_calm.ogg`, the five worlds; the menus always play in full, so `menu.ogg` has none): the loop
+through a 4th-order zero-phase Butterworth low-pass at **380 Hz**, gain **0.7**, with this game's
+`~/ai/ComfyUI/.venv/bin/python -I tools/make_calm_ffmpeg.py assets/music/<world>.ogg assets/music/<world>_calm.ogg --cutoff 380 --gain 0.7`
+(the engine's `make_calm.py`'s processing, written through ffmpeg: `make_calm.py` crashes in libsndfile's Vorbis
+writer on loops over about 42 s). About 3.5 dB quieter than the full loop (-23.3 to -23.6 LUFS), and muffled: the
+pads and pulses stay, the top falls away. The game blends the two by `world_music_intensity` (game/sound_cues.c).
+
+## Sound effects (`game/sfx.def`)
+
+Synthesised by the engine's synth from the designs in `game/sfx.def` (no files). `cmake --build build --target
+neon_sfx_dump && ./build/kit/neon_sfx_dump <folder>` writes each as a WAV to listen to. Every one peaks between -1.1
+and -15 dBFS and none clips; a 90 s mix of the bot's play (effects and music, at the engine's default volumes) peaks
+at -2 dBFS with no clipped sample.

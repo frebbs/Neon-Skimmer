@@ -43,6 +43,8 @@
 #include "game/blight.h"
 #include "game/enemies.h"
 #include "game/lock.h"
+#include "game/sound_cues.h"
+#include "audio/music_stream.h"   /* MusicId: the music hook below */
 #include "game/arsenal.h"
 #include "game/pickups.h"
 #include "game/flight.h"
@@ -127,6 +129,7 @@ typedef struct World {
     Vec3       beam_from, beam_to;   /* the LANCE's last beam, shown for beam_time seconds */
     float      beam_time;
     float      muzzle_flash;    /* seconds left of the guns' flash after a shot */
+    SoundCues  cues;            /* what the sound-only events last saw (game/sound_cues.h): never read by the rules */
 
     ParticleSystem particles;   /* effects only: never read by the rules */
     Particles3     effects3;    /* 3D effects (exhaust, explosions, spores): never read by the rules */
@@ -157,6 +160,10 @@ void world_set_speed(World *w, int percent);
 
 /* How intense the adaptive music should be, 0 (calm) .. 1 (full). */
 float world_music_intensity(const World *w);
+
+/* The engine's GAME_MUSIC_WANTED hook (game/soundtrack.c): this world's
+ * loop first, then the ones to have ready; returns how many (up to 5). */
+int skimmer_music_wanted(const World *w, MusicId want[5]);
 
 /* Auto-fire (accessibility): holds FIRE in the given input copy. */
 void world_apply_autofire(const World *w, Input *in);

@@ -439,3 +439,31 @@ TFA(pilot_land_max_slide, 2, 0.0f, 10000.0f,
     "fastest speed across the ground that is still a landing, units per second", "classic assisted")
 TFA(pilot_land_max_tilt, 2, 0.0f, 90.0f,
     "most lean that is still a landing, degrees", "classic assisted")
+
+TSECTION("Sound cues and the music's intensity (game/sound_cues.h)")
+TF(cue_hum_period, 0.05f, 2.0f,
+   "seconds between two throbs of the engines' hum (each throb lasts longer, so they run together)")
+TF(cue_hum_min_thrust, 0.0f, 1.0f,
+   "least thrust (0..1) heard as the engines' hum")
+TF(cue_fuel_low, 0.0f, 1.0f,
+   "share of the tank under which the low-fuel warning sounds")
+TF(cue_fuel_rearm, 0.0f, 1.0f,
+   "share the tank must refill past that mark before it warns again")
+TF(cue_fuel_low_repeat, 1.0f, 60.0f,
+   "seconds between two low-fuel warnings in flight")
+TF(cue_spread_gap, 0.0f, 30.0f,
+   "least seconds between two sounds of the blight spreading")
+TF(music_calm, 0.0f, 1.0f,
+   "the music's intensity between sectors and after the end (0 = the calm layer, 1 = the full loop)")
+TF(music_base, 0.0f, 1.0f,
+   "the music's intensity while playing, with no blight and no hunter")
+TF(music_blight, 0.0f, 2.0f,
+   "added as the blight nears the share that loses the land (in proportion)")
+TF(music_per_hunter, 0.0f, 1.0f,
+   "added for each hunter in the air")
+TF(music_per_bolt, 0.0f, 1.0f,
+   "added for each bolt in flight")
+TF(music_last_craft, 0.0f, 1.0f,
+   "added on the last craft")
+TF(music_threat_max, 0.0f, 1.0f,
+   "the most that hunters, bolts and the last craft add together")

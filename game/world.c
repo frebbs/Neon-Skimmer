@@ -168,6 +168,7 @@ void world_start(World *w, const GameSetup *setup)
     w->piloting = (s.piloting >= 0 && s.piloting < PILOTING_COUNT) ? s.piloting : PILOTING_CLASSIC;
     w->look_speed = 1.0f;   /* until the settings say otherwise (skimmer_apply_settings) */
     aim3_lock_clear(&w->lock);
+    sound_cues_reset(&w->cues);
     w->lock_mode = LOCK_AUTO;
     arsenal_init(&w->arsenal, w->ship);
 
@@ -514,6 +515,7 @@ void world_update(World *w, const Input *in, float dt)
         }
         break;
     }
+    sound_cues_step(w, dt);   /* the sound-only events: the hum, low fuel, the lock, the spread (game/sound_cues.h) */
 }
 
 void world_view(const World *w, Vec3 craft, float yaw, View3 *view)
@@ -540,9 +542,7 @@ void world_set_speed(World *w, int percent)
 
 float world_music_intensity(const World *w)
 {
-    /* Calm between waves; rising with the share of the land the blight holds. */
-    if (w->phase != PHASE_PLAYING) return 0.3f;
-    return SDL_min(1.0f, 0.4f + blight_share(&w->blight) / SDL_max(0.01f, tune.blight_lose_share));
+    return sound_cues_intensity(w);   /* the blight's share and the hunters' attack (game/sound_cues.c) */
 }
 
 void world_apply_autofire(const World *w, Input *in)
