@@ -215,9 +215,10 @@ FlightInput world_controls(World *w, const Input *in)
         f.throttle = hold_throttle(w);
         return f;
     }
-    /* Hold off: CLIMB (Space, pad A) full thrust, DESCEND (Shift, left shoulder) the gentle thrust. */
-    if (input_down(in, ACTION_CLIMB)) f.throttle = 1.0f;
-    else if (input_down(in, ACTION_DESCEND)) f.throttle = tune.flight_half_thrust;
+    /* Hold off: CLIMB (Space, pad A: full thrust; the left trigger: as far as
+     * it is pulled), DESCEND (Shift, left shoulder) the gentle thrust. */
+    const float climb = input_amount(in, ACTION_CLIMB);
+    f.throttle = SDL_max(climb, input_down(in, ACTION_DESCEND) ? tune.flight_half_thrust : 0.0f);
     return f;
 }
 

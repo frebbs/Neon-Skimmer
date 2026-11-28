@@ -876,6 +876,25 @@ static void test_words(void)
     }
 }
 
+/* The left trigger: thrust as far as it is pulled (engine 0.11's input_amount). */
+static void test_analog_thrust(void)
+{
+    World w;
+    GameSetup s = { .mode = MODE_ENDLESS, .seed = 5 };
+    world_start(&w, &s);
+    w.hold_on = false;   /* the pilot works the engine, not the height hold */
+    Input in;
+    SDL_memset(&in, 0, sizeof in);
+    CHECK(world_controls(&w, &in).throttle == 0.0f);
+    in.amount[ACTION_CLIMB] = 0.3f;   /* pulled a little: not "down", still some thrust */
+    CHECK(SDL_fabsf(world_controls(&w, &in).throttle - 0.3f) < 0.001f);
+    in.down[ACTION_DESCEND] = true;   /* the gentle thrust, if more */
+    CHECK(SDL_fabsf(world_controls(&w, &in).throttle - SDL_max(0.3f, tune.flight_half_thrust)) < 0.001f);
+    in.amount[ACTION_CLIMB] = 0.0f;
+    in.down[ACTION_CLIMB] = true;     /* a key: full */
+    CHECK(world_controls(&w, &in).throttle == 1.0f);
+}
+
 /* The game's own settings (game/settings.def): piloting, mouse speed, invert. */
 static void test_settings(void)
 {
@@ -933,6 +952,7 @@ int main(void)
     test_hold();
     test_aim();
     test_settings();
+    test_analog_thrust();
     test_blight();
     test_shots();
     test_waves();
