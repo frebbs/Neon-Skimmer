@@ -26,3 +26,8 @@ GAME_EVENT(WEAPON_UPGRADE, "weapon_upgrade")   /* an upgrade collected; value = 
 GAME_EVENT(WEAPON_EMPTY,   "weapon_empty")     /* the weapon in hand ran out (the pulse took over); value = the WeaponId */
 GAME_EVENT(WEAPON_SWITCH,  "weapon_switch")    /* another weapon taken in hand; value = the WeaponId */
 GAME_EVENT(MORTAR_BURST,   "mortar_burst")     /* a mortar shell burst */
+GAME_EVENT(THRUST_HUM,     "thrust_hum")       /* sound only (game/sound_cues.h): one throb of the engines; value = the thrust, 0..100 */
+GAME_EVENT(FUEL_LOW,       "fuel_low")         /* sound only: the tank fell under the low mark; value = what is left, % */
+GAME_EVENT(LOCK_ON,        "lock_on")          /* sound only: the lock closed on a target; value = its index */
+GAME_EVENT(BLIGHT_SPREAD,  "blight_spread")    /* sound only: the blight grew; value = by how many tiles */
+GAME_EVENT(CRAFT_LOST,     "craft_lost")       /* sound only: the craft is gone (after EVT_PLAYER_HIT, the same tick) */
