@@ -45,6 +45,9 @@ static const float BOT_CRATE_REACH = 1400.0f; /* a crate this near is worth a de
 static const float BOT_DODGE_TIME = 1.5f;    /* seconds ahead it watches the bolts */
 static const float BOT_DODGE_SETTLED = 20.0f; /* sliding slower than this, it picks the way afresh */
 static const float BOT_DODGE_MISS = 4.0f;    /* a bolt passing nearer than this many hit radii is dodged */
+static const float BOT_DODGE_BODY = 1.6f;    /* a guardian passing nearer than this many times its touch is dodged */
+static const float BOT_GUARDIAN   = 2600.0f; /* a guardian this near is fought (before any goal) */
+static const float BOT_GUARDIAN_HOLD = 1100.0f; /* how far from a guardian it holds while fighting it */
 static const float BOT_SEEDER_WORTH = 30.0f; /* a seeder's worth, in blighted tiles */
 static const float BOT_TREE_WORTH = 4.0f;    /* a blighted tree's worth over its tile's */
 static const int   BOT_CLUSTER    = 1;       /* a tile's worth counts the blight this many tiles round it (what a shot cleans) */
@@ -73,7 +76,7 @@ static int nearest_enemy(const World *w, EnemyKind kind, Vec3 *at)
     float best_d = 0.0f;
     for (int i = 0; i < ENEMY_MAX; i++) {
         const Enemy *n = &w->enemies.items[i];
-        if (!n->active || n->kind != kind) continue;
+        if (!n->active || n->kind != kind || n->hidden) continue;   /* (a guardian under the waves cannot be fought) */
         const Vec3 p = enemies_near_copy(n->pos, w->craft.pos);
         const float d = vec3_length(vec3_sub(p, w->craft.pos));
         if (best >= 0 && d >= best_d) continue;
@@ -92,7 +95,9 @@ static bool dogfight(const World *w, Input *in, Vec3 hunter, float t, Vec2 *want
     const Craft *c = &w->craft;
     const Vec3 to = vec3_sub(hunter, c->pos);
     const float flat = SDL_max(1.0f, SDL_sqrtf(to.x * to.x + to.z * to.z));
-    const Vec3 aim = w->lock.solved ? w->lock.aim : vec3_scale(to, 1.0f / SDL_max(vec3_length(to), 1.0f));
+    /* The lock's solution if the lock is on this one (it may be on another enemy), else straight at it. */
+    const bool on_it = w->lock.solved && vec3_length(vec3_sub(enemies_near_copy(w->lock.at, c->pos), hunter)) < 1.0f;
+    const Vec3 aim = on_it ? w->lock.aim : vec3_scale(to, 1.0f / SDL_max(vec3_length(to), 1.0f));
     const float yaw_err = angle_delta(w->cam_yaw, SDL_atan2f(aim.x, aim.z));
     const float pitch_err = SDL_asinf(clampf(-aim.y, -1.0f, 1.0f)) - w->aim_pitch;
     in->mouse_dx = clampf(yaw_err, -BOT_TURN, BOT_TURN) / SDL_max(tune.look_mouse_turn, 1.0e-6f);
@@ -165,10 +170,36 @@ static bool best_goal(const World *w, Goal *best)
     return best->score > 0.0f;
 }
 
-/* The way to slide (length 1, level) out of the line of the soonest bolt
- * that would pass within BOT_DODGE_MISS hit radii of the craft in the next
- * BOT_DODGE_TIME seconds, both flying on as they are; false if none would.
- * It slides away from the side the bolt would pass on. */
+/* If a thing at 'pos' moving at 'vel' would pass within 'reach' of the
+ * craft sooner than '*soonest' seconds, both flying on as they are: the way
+ * to slide out of its line (length 1, level) into 'slide', and its moment
+ * into '*soonest'. It slides away from the side the thing would pass on. */
+static bool dodge_one(const Craft *c, Vec3 pos, Vec3 vel, float reach, float *soonest, Vec2 *slide)
+{
+    const Vec3 p = vec3_sub(enemies_near_copy(pos, c->pos), c->pos);   /* the thing, from the craft */
+    const Vec3 v = vec3_sub(vel, c->vel);                              /* and its speed relative to it */
+    const float vv = vec3_dot(v, v);
+    if (vv < 1.0f) return false;
+    const float when = -vec3_dot(p, v) / vv;   /* the moment it passes closest */
+    if (when < 0.0f || when > *soonest) return false;
+    const Vec3 miss = vec3_add(p, vec3_scale(v, when));
+    if (vec3_length(miss) > reach) return false;
+    const float flat = SDL_max(SDL_sqrtf(v.x * v.x + v.z * v.z), 1.0f);
+    Vec2 side = vec2(v.z / flat, -v.x / flat);   /* level, square to its line */
+    /* Keep sliding the way it already goes (turning back would waste
+     * the slide); standing still, away from the side it passes. */
+    float way = c->vel.x * side.x + c->vel.z * side.y;
+    if (SDL_fabsf(way) < BOT_DODGE_SETTLED) way = -(miss.x * side.x + miss.z * side.y);
+    if (way < 0.0f) side = vec2_scale(side, -1.0f);
+    *slide = side;
+    *soonest = when;
+    return true;
+}
+
+/* The way to slide out of the line of the soonest bolt that would pass
+ * within BOT_DODGE_MISS hit radii of the craft in the next BOT_DODGE_TIME
+ * seconds, or of a guardian's body coming at it (the ram's charge); false
+ * if none would. */
 static bool bolt_dodge(const World *w, Vec2 *slide)
 {
     const Craft *c = &w->craft;
@@ -176,25 +207,13 @@ static bool bolt_dodge(const World *w, Vec2 *slide)
     bool found = false;
     for (int b = 0; b < BOLT_MAX; b++) {
         const Bolt *bolt = &w->enemies.bolts[b];
-        if (!bolt->active) continue;
-        const Vec3 p = vec3_sub(enemies_near_copy(bolt->pos, c->pos), c->pos);   /* the bolt, from the craft */
-        const Vec3 v = vec3_sub(bolt->vel, c->vel);                              /* and its speed relative to it */
-        const float vv = vec3_dot(v, v);
-        if (vv < 1.0f) continue;
-        const float when = -vec3_dot(p, v) / vv;   /* the moment it passes closest */
-        if (when < 0.0f || when > soonest) continue;
-        const Vec3 miss = vec3_add(p, vec3_scale(v, when));
-        if (vec3_length(miss) > BOT_DODGE_MISS * tune.bolt_hit_radius) continue;
-        const float flat = SDL_max(SDL_sqrtf(v.x * v.x + v.z * v.z), 1.0f);
-        Vec2 side = vec2(v.z / flat, -v.x / flat);   /* level, square to the bolt's line */
-        /* Keep sliding the way it already goes (turning back would waste
-         * the slide); standing still, away from the side the bolt passes. */
-        float way = c->vel.x * side.x + c->vel.z * side.y;
-        if (SDL_fabsf(way) < BOT_DODGE_SETTLED) way = -(miss.x * side.x + miss.z * side.y);
-        if (way < 0.0f) side = vec2_scale(side, -1.0f);
-        *slide = side;
-        soonest = when;
-        found = true;
+        if (bolt->active) found |= dodge_one(c, bolt->pos, bolt->vel, BOT_DODGE_MISS * tune.bolt_hit_radius, &soonest, slide);
+    }
+    const Guardian *g = &w->guardian;
+    if (g->state == GUARDIAN_FIGHTING) {
+        const Enemy *n = &w->enemies.items[g->slot];
+        const float reach = tune.guardian_hit_radius[g->realm] * tune.guardian_contact * BOT_DODGE_BODY;
+        if (!n->hidden) found |= dodge_one(c, n->pos, n->vel, reach, &soonest, slide);
     }
     return found;
 }
@@ -309,9 +328,18 @@ static Plan plan_for(const World *w, Input *in, float t, bool refuel)
     Vec3 enemy;
     Goal goal;
     const int hunter = nearest_enemy(w, ENEMY_HUNTER, &enemy);
+    Vec3 boss;
+    const int guardian = nearest_enemy(w, ENEMY_GUARDIAN, &boss);
     if (!refuel && hunter >= 0 && w->enemies.items[hunter].rest <= 0.0f && vec3_length(vec3_sub(enemy, c->pos)) < BOT_DOGFIGHT) {
         p.fighting = true;
         p.fire = dogfight(w, in, enemy, t, &p.want);
+    } else if (!refuel && guardian >= 0 && vec3_length(vec3_sub(boss, c->pos)) < BOT_GUARDIAN) {
+        /* A guardian: fought like a hunter, holding BOT_GUARDIAN_HOLD off it while sliding. */
+        p.fighting = true;
+        p.fire = dogfight(w, in, boss, t, &p.want);
+        const Vec2 to = vec2(boss.x - c->pos.x, boss.z - c->pos.z);
+        const float d = SDL_max(vec2_length(to), 1.0f);
+        p.want = vec2_add(p.want, vec2_scale(to, clampf((d - BOT_GUARDIAN_HOLD) * 0.8f, -BOT_SPEED * 0.6f, BOT_SPEED * 0.6f) / d));
     } else if (refuel) {
         p.target = nearest_pad(w);
         const Vec2 to = vec2_sub(p.target, here);

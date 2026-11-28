@@ -114,6 +114,7 @@ static void start_wave(World *w, int wave)
     if (w->mode == MODE_CLASSIC) rng_seed(&w->rng, 1000u + (Uint64)wave, 1u);
     blight_seed(&w->blight, &w->land, &w->rng, world_blight_sources(wave) + tune.realm_extra_sources[realm_of_sector(wave)]);
     enemies_spawn_seeders(&w->enemies, &w->land, &w->rng, world_seeders(wave));
+    guardian_sector_start(&w->guardian, wave);   /* the last sector of a world: its guardian waits */
     set_phase(w, PHASE_WAVE_INTRO);
     world_emit(w, EVT_WAVE_STARTED, 0);
 }
@@ -438,6 +439,8 @@ static void update_enemies(World *w, float dt)
     }
     if (report.fired > 0) world_emit(w, EVT_BOLT_FIRED, report.fired);
     if (report.craft_hit && w->alive && !w->cheat_immortal) crash(w);
+    /* The world's guardian (game/guardians.h): touching it is a crash too. */
+    if (guardian_update(w, dt) && w->alive && !w->cheat_immortal) crash(w);
 }
 
 /* The blight's turn: it spreads (faster in later waves and on harder
@@ -447,7 +450,8 @@ static void update_blight(World *w, float dt)
     const float chance = tune.blight_spread_chance * tune.realm_blight_speed[realm_of_sector(w->wave)] * (1.0f + tune.blight_spread_gain * wave_pressure(w->wave, w->difficulty));
     const int trees = blight_update(&w->blight, &w->trees, &w->rng, chance, dt);
     if (trees > 0) world_emit(w, EVT_TREE_BLIGHTED, trees);
-    if (w->blight.grid.count == 0 && trees_blighted(&w->trees) == 0 && enemies_alive(&w->enemies, ENEMY_SEEDER) == 0) {
+    if (w->blight.grid.count == 0 && trees_blighted(&w->trees) == 0 && enemies_alive(&w->enemies, ENEMY_SEEDER) == 0
+        && guardian_allows_end(&w->guardian)) {
         enemies_end_attack(&w->enemies);
         world_emit(w, EVT_WAVE_CLEARED, 0);
         world_add_score(w, tune.wave_clear_bonus * w->wave);
@@ -573,6 +577,7 @@ void world_cheat_clear_wave(World *w)
     /* Every blighted tile cleaned, every blighted tree and every enemy gone: the next tick ends the wave. */
     blight_clean(&w->blight, 0.0f, 0.0f, LAND_CELLS);
     enemies_clear(&w->enemies);
+    guardian_cheat_beat(&w->guardian);
     for (int n = 0; n < w->trees.count; n++) {
         if (w->trees.items[n].blighted) w->trees.items[n].active = false;
     }

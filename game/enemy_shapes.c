@@ -44,6 +44,8 @@ static const Mesh3 MESHES[ENEMY_KIND_COUNT] = {
 static const Color PALETTES[ENEMY_KIND_COUNT][3] = {
     [ENEMY_SEEDER] = { { 1.0f, 0.3f, 0.8f, 1.0f }, { 1.0f, 0.15f, 0.4f, 1.0f }, { 0.2f, 0.0f, 0.06f, 1.0f } },
     [ENEMY_HUNTER] = { { 1.0f, 0.6f, 0.2f, 1.0f }, { 1.0f, 0.25f, 0.1f, 1.0f }, { 0.18f, 0.03f, 0.0f, 1.0f } },
+    /* A guardian draws its own shape (game/guardian_shapes.c): this is its dot on the map. */
+    [ENEMY_GUARDIAN] = { { 1.0f, 0.6f, 1.0f, 1.0f }, { 1.0f, 0.45f, 1.0f, 1.0f }, { 0.15f, 0.0f, 0.15f, 1.0f } },
 };
 
 static EnemyKind valid(EnemyKind k)

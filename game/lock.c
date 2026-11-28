@@ -22,7 +22,7 @@ void lock_update(Lock *lock, const Enemies *e, Vec3 from, Vec3 carry, Vec3 gun, 
     Aim3Candidate candidates[ENEMY_MAX];
     for (int i = 0; i < ENEMY_MAX; i++) {
         const Enemy *n = &e->items[i];
-        candidates[i] = (Aim3Candidate){ enemies_near_copy(n->pos, from), n->vel, n->active };
+        candidates[i] = (Aim3Candidate){ enemies_near_copy(n->pos, from), n->vel, n->active && !n->hidden };   /* (none under the sea) */
     }
     aim3_lock_update(lock, candidates, ENEMY_MAX, from, carry, gun, cone, tune.lock_range, need, lock_shot(), dt);
 }

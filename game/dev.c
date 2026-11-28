@@ -9,6 +9,11 @@
  *   NEON_ARSENAL=1        every weapon at its top level with a full load of
  *                         ammo: footage of all five (tools/capture_media.sh).
  *                         The run then never counts.
+ *   NEON_GUARDIAN=1       in a world's last sector (NEON_WAVE=3, 6, 9, 12,
+ *                         15): the guardian comes in as soon as the sector
+ *                         begins, not tune.guardian_arrive_time later
+ *                         (game/guardians.h).
+ *                         The run then never counts.
  *   NEON_CRASH=1          the craft starts high over its pad, falling fast:
  *                         it crashes as the sector begins, for looking at the
  *                         wreck (the explosion). The run then never counts.
@@ -32,6 +37,10 @@ void skimmer_dev_scene(World *w, int stage)
         w->craft.landed = false;
         w->craft.pos.y = w->craft.prev_pos.y = w->craft.pos.y + 300.0f;
         w->craft.vel = vec3(0.0f, -900.0f, 0.0f);   /* far past any landing speed */
+        w->cheated = true;
+    }
+    if (stage == 1 && SDL_getenv("NEON_GUARDIAN") != NULL && w->guardian.state == GUARDIAN_WAITING) {
+        w->guardian.wait = tune.guardian_arrive_time;   /* its wait is over: it comes in on the first tick of play */
         w->cheated = true;
     }
     const char *steps = SDL_getenv("NEON_BLIGHT_STEPS");   /* borrowed: owned by the environment */

@@ -186,7 +186,7 @@ void enemies_step(Enemies *e, const Land *land, Blight *blight, Rng *rng, Vec3 c
     *report = (EnemyReport){ 0 };
     for (int i = 0; i < ENEMY_MAX; i++) {
         Enemy *n = &e->items[i];
-        if (!n->active) continue;
+        if (!n->active || n->kind == ENEMY_GUARDIAN) continue;   /* a guardian moves itself (game/guardians.c) */
         n->prev_pos = n->pos;
         n->age += dt;
         if (n->kind == ENEMY_SEEDER) step_seeder(n, land, blight, rng, dt, report);
@@ -203,8 +203,9 @@ int enemies_hit_by(const Enemies *e, Vec3 from, Vec3 to)
     float best_d = 0.0f;
     for (int i = 0; i < ENEMY_MAX; i++) {
         const Enemy *n = &e->items[i];
-        if (!n->active) continue;
-        const float reach = n->kind == ENEMY_SEEDER ? tune.seeder_hit_radius : tune.hunter_hit_radius;
+        if (!n->active || n->hidden) continue;
+        const float kind_reach = n->kind == ENEMY_SEEDER ? tune.seeder_hit_radius : tune.hunter_hit_radius;
+        const float reach = n->radius > 0.0f ? n->radius : kind_reach;
         const float d = segment_distance(from, to, enemies_near_copy(n->pos, from));
         if (d < reach && (best < 0 || d < best_d)) {
             best = i;
@@ -212,6 +213,18 @@ int enemies_hit_by(const Enemies *e, Vec3 from, Vec3 to)
         }
     }
     return best;
+}
+
+bool enemies_fire(Enemies *e, Vec3 from, Vec3 dir, float speed)
+{
+    for (int b = 0; b < BOLT_MAX; b++) {
+        Bolt *bolt = &e->bolts[b];
+        if (bolt->active) continue;
+        const Vec3 v = vec3_scale(vec3_normalise(dir, vec3(0.0f, -1.0f, 0.0f)), speed);
+        *bolt = (Bolt){ .pos = from, .prev_pos = from, .vel = v, .life = tune.bolt_life, .active = true };
+        return true;
+    }
+    return false;
 }
 
 void enemies_end_attack(Enemies *e)

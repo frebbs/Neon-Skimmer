@@ -26,3 +26,6 @@ GAME_EVENT(WEAPON_UPGRADE, "weapon_upgrade")   /* an upgrade collected; value = 
 GAME_EVENT(WEAPON_EMPTY,   "weapon_empty")     /* the weapon in hand ran out (the pulse took over); value = the WeaponId */
 GAME_EVENT(WEAPON_SWITCH,  "weapon_switch")    /* another weapon taken in hand; value = the WeaponId */
 GAME_EVENT(MORTAR_BURST,   "mortar_burst")     /* a mortar shell burst */
+GAME_EVENT(GUARDIAN_IN,    "guardian_in")      /* a world's guardian came in (game/guardians.h); value = its RealmId */
+GAME_EVENT(GUARDIAN_HIT,   "guardian_hit")     /* a strike on the guardian; value = its hit points left */
+GAME_EVENT(GUARDIAN_DOWN,  "guardian_down")    /* the guardian brought down; value = its RealmId (0 VERDANT .. 4 FROST) */

@@ -29,6 +29,10 @@ set(NEON_GAME_SOURCES
         game/land.c
         game/realms.c
         game/enemies.c
+        game/guardians.c
+        game/guardian_moves.c
+        game/guardian_shapes.c
+        game/guardian_draw.c
         game/lock.c
         game/arsenal.c
         game/pickups.c
@@ -50,4 +54,4 @@ set(NEON_GAME_SOURCES
 )
 
 # The game's own tests (tests/test_<name>.c in this folder).
-set(NEON_GAME_TESTS neon_skimmer land flight controls blight enemies arsenal props demo_bot)
+set(NEON_GAME_TESTS neon_skimmer land flight controls blight enemies arsenal props demo_bot guardians)

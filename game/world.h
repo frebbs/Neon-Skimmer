@@ -42,6 +42,7 @@
 #include "core/game_mode.h"
 #include "game/blight.h"
 #include "game/enemies.h"
+#include "game/guardians.h"
 #include "game/lock.h"
 #include "game/arsenal.h"
 #include "game/pickups.h"
@@ -120,6 +121,7 @@ typedef struct World {
     Trees      trees;
     Blight     blight;
     Enemies    enemies;
+    Guardian   guardian;        /* the last sector of a world: its guardian (game/guardians.h) */
     Lock       lock;            /* the target, its lock and the lead sight (game/lock.h) */
     LockMode   lock_mode;       /* the TARGET LOCK setting (the demo: AUTO) */
     Arsenal    arsenal;         /* the five weapons, their ammo and levels (game/arsenal.h) */

@@ -14,6 +14,7 @@
  * ============================================================================= */
 
 #include "game/weapons.h"
+#include "game/guardians.h"
 
 #include <SDL3/SDL.h>
 #include "core/tuning.h"
@@ -88,7 +89,8 @@ static void burst(World *w, Vec3 at)
     }
     for (int i = 0; i < ENEMY_MAX; i++) {
         const Enemy *e = &w->enemies.items[i];
-        if (e->active && vec3_length(vec3_sub(enemies_near_copy(e->pos, at), at)) < tune.mortar_blast) weapons_enemy_down(w, i);
+        if (!e->active || vec3_length(vec3_sub(enemies_near_copy(e->pos, at), at)) >= tune.mortar_blast) continue;
+        if (!guardian_struck(w, i, WEAPON_MORTAR)) weapons_enemy_down(w, i);   /* (a guardian takes a strike instead) */
     }
     particles3_explosion(&w->effects3, vec3_add(at, vec3(0.0f, 30.0f, 0.0f)), FX_FLAME, tune.fx_explosion_size * 1.6f, tune.fx_explosion_sparks);
     world_emit(w, EVT_MORTAR_BURST, 0);
@@ -106,7 +108,7 @@ static void shoot_enemies(World *w, float dt)
         if (hit < 0) continue;
         shot->active = false;
         if (shot->weapon == WEAPON_MORTAR) burst(w, shot->pos);
-        else weapons_enemy_down(w, hit);
+        else if (!guardian_struck(w, hit, shot->weapon)) weapons_enemy_down(w, hit);
     }
 }
 
@@ -156,7 +158,7 @@ static void fire_lance(World *w, Vec3 from, Vec3 dir)
         const int hit = enemies_hit_by(&w->enemies, at, next);
         if (hit >= 0) {
             at = enemies_near_copy(w->enemies.items[hit].pos, at);
-            weapons_enemy_down(w, hit);
+            if (!guardian_struck(w, hit, WEAPON_LANCE)) weapons_enemy_down(w, hit);
             break;
         }
         at = next;
