@@ -57,6 +57,7 @@ responds to its pilot. Any piloting option can go with any difficulty.
   half thrust is held.
 - Each option is a set of tuning values, not separate code paths, so all three run the same rules. Which option a run
   used is recorded with its score.
+- Chosen on the settings screen (PILOTING, engine 0.11's game settings), beside MOUSE SPEED and INVERT AIM.
 
 ### Controls (decided 2026-11-28: mouse-look)
 Leaning with the pointer and aiming by leaning proved too hard, so the game uses **mouse-look**, the layout of modern
@@ -69,7 +70,8 @@ the craft's lean. The camera no longer swings by itself (`view_follow_rate` 0).
 The game lists its own actions in `game/actions.def` (engine 0.10): FIRE, FLY FORWARD / BACK, SLIDE LEFT / RIGHT, CLIMB,
 DESCEND, HEIGHT HOLD, TURN LEFT / RIGHT, AIM FARTHER / NEARER, with default keys, pad buttons and the left mouse button on
 FIRE, and four axes (MOVE_X, MOVE_Y, LOOK_X, LOOK_Y). The arrow keys turn and aim, so it can be flown without a mouse.
-The controls screen shows these words and rebinds every key, pad button and mouse button.
+The controls screen shows these words and rebinds every key, pad button and mouse button. The left trigger is CLIMB's
+second binding and gives thrust as far as it is pulled (engine 0.11's `input_amount`).
 
 ### Controls (earlier, replaced by mouse-look)
 - **Mouse (the default):** as above. The pointer is captured and its movement per tick steers the craft.
@@ -95,6 +97,23 @@ The controls screen shows these words and rebinds every key, pad button and mous
 - **Objects on the land** are low-poly vector shapes, also projected and depth-sorted: home pads, structures, growths of the
   blight and enemy craft.
 
+## Worlds and sectors (decided 2026-11-28)
+The waves became **sectors**: each is a new land, and every `realm_sectors` (3) sectors the craft moves on to a new
+**world** (`game/realms.def`; "realm" in the code, as `World` is the game's state). After the last world the first
+comes round again, with the blight's pressure still rising by sector number.
+
+| World | Land | Its own rule |
+|---|---|---|
+| VERDANT | green valleys, a little sea, forests | none: the teaching world |
+| DUNES | low rolling sand, no sea, few trees, two outposts | a strong wind (a new direction each sector); the blight a little faster |
+| REEF | half sea: islands, six outposts, dense trees | one more blight source; slower spread; land on the islands |
+| CRAGS | tall sharp peaks, narrow valleys | a crosswind; the fastest spread; one more source |
+| FROST | gentle ice fields, wide | a breeze; slow spread, three more sources |
+
+What a world changes is tuning (a column per world of the land_*, tree_density and realm_* rows) and its vector
+colours (`game/realms.c`: land outline by height, sea, trees). The intro names the world and, on its first sector,
+says what it is like; the last sector ends with "<WORLD> IS CLEAN". The camera rises over high ground behind the craft.
+
 ## Safe landing spots
 Decided 2026-11-28: the land has **safe pads**. The home pad is in the middle of the world, and `land_outposts` outpost
 pads (4 by default) sit on dry ground, at least `land_outpost_spacing` tiles from each other. Every pad is flat, refuels a
@@ -102,7 +121,7 @@ craft resting on it, and is **never taken by the blight** (nor is the ground jus
 down on the blight, or the blight spreading under a landed craft, destroys the craft.
 
 ## The threat: the blight
-- Each wave the blight starts from a few **sources** (more each wave), on land and at least `blight_source_distance`
+- Each sector the blight starts from a few **sources** (more each sector, and a world may add some), on land and at least `blight_source_distance`
   tiles from the home pad. Through the wave intro it waits; then it **spreads from tile to tile** at seeded steps,
   faster in later waves and on harder levels. It never takes the sea or the pads.
 - **It gets into the trees.** A tree on blighted ground is blighted for good (crimson and magenta), and takes its tile
@@ -110,14 +129,15 @@ down on the blight, or the blight spreading under a landed craft, destroys the c
 - **Shooting:** FIRE sends shots from the guns, below the nose, with the craft's own speed, falling under gravity. The
   aim marker shows where they land. A shot on the ground cleans the tiles round where it lands; a shot into a blighted
   tree burns it; a healthy tree only stops it.
-- **A wave ends** when no tile and no tree is blighted (a bonus by wave number). **The game is lost** when the blight
+- **A sector ends** when no tile and no tree is blighted (a bonus by sector number). **The game is lost** when the blight
   covers `blight_lose_share` of the land, or with the last craft.
 - **The map** in the top right corner shows the blight, the pads and the craft (north up); under it, the share of the
   land the blight holds.
 - Enemy craft that seed new blight are still to come.
 
 ## How it maps to the engine's fixed shape
-- **Modes:** Classic (the same world and waves every game), Endless (a new world every game), Daily (the world of the day).
+- **Modes:** Classic (the same lands every game), Endless (new lands every game), Daily (the lands of the day). Each
+  sector's land comes from the game's seed and the sector's number.
   A story/mission campaign is a fourth way to play, which the engine does not yet offer (see below).
 - **Difficulties:** the engine's four scale gravity forgiveness, fuel, spread speed and enemy aggression.
 - **Three craft:** heavier, balanced and lighter handling (thrust, fuel, mass). This fits the engine as it is.
@@ -153,7 +173,7 @@ is the neon wireframe it was. The craft, shots, aim marker and HUD stay neon vec
   6. **Story screens or dialogue** beyond the engine's speech bubbles, if missions need them.
 
 ## Later: story, missions, places
-Not designed yet. The world of waves is built first, because missions are made from its parts: a mission is a place on
+Not designed yet. The worlds and sectors are built first, because missions are made from its parts: a mission is a place on
 the map, a starting state of the blight, a goal (clean this valley, protect that site, reach that pad on the fuel given)
 and a piece of story. Places to visit are named sites on the height map.
 
@@ -166,7 +186,7 @@ and a piece of story. Places to visit are named sites on the height map.
    `game/land.c`, and the spreading grid as an engine candidate, `game/physics/spread.c`.
 2b. **The chase camera and trees.** Built: `game/render3d/` (engine candidates: see ENGINE_CANDIDATES.md),
    `game/trees.c`, `game/tree_shapes.c`.
-3. **The blight:** spreading, drawing, clearing by shooting. Waves and the end of a game.
+3. **The blight:** spreading, drawing, clearing by shooting. Sectors, five worlds and the end of a game. Built.
 4. **Enemies and objects:** growths, enemy craft, home pads.
 5. **Sound and art direction.** The engine's events give the first sounds, then the game's own (`game/sfx.def`,
    `game/music.def`).
