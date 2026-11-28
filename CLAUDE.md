@@ -32,9 +32,10 @@ this folder as `../neon-kit` (or named with `-DNEON_KIT_DIR=`).
   `main`.
 - **This game is a test of the engine.** Decided 2026-11-28: what the game builds that another game could use (the 3D
   perspective, depth-sorted drawing, 3D shapes, props on a height map...) is meant to move into Neon Kit. Such code is
-  written as an ENGINE CANDIDATE: in `game/render3d/` (or a similar folder named as in the engine), with no game
+  written as an ENGINE CANDIDATE: in its own folder under `game/`, named as it would be in the engine, with no game
   includes, caller-owned fixed-size state, engine-style comments and its own tests, so it can be moved without
-  rewriting. Each candidate and each engine gap is listed in `ENGINE_CANDIDATES.md`.
+  rewriting. Each candidate and each engine gap is listed in `ENGINE_CANDIDATES.md`. The first ones (`render3d/`) are
+  in the engine since 0.8.
 - **The game always builds and its tests pass.** Rules live in the World (`game/world.c`), a pure function of seed and input:
   no drawing, no sound, no clock in it, so the tests run it headless. Events go out; the engine turns them into sounds,
   stats and achievements through the lists in `game/`.

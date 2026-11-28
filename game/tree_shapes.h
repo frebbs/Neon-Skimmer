@@ -3,7 +3,7 @@
  * ============================================================================= */
 #pragma once
 
-#include "game/render3d/mesh3d.h"
+#include "render3d/mesh3d.h"
 #include "game/trees.h"
 
 /* The shape of a kind of tree: its full height is 1 (scale it by the tree's height). */

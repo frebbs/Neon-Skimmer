@@ -16,7 +16,7 @@
 #include "core/tuning.h"
 #include "game/backdrop.h"
 #include "game/land_draw.h"
-#include "game/render3d/painter3d.h"
+#include "render3d/painter3d.h"
 #include "game/tree_shapes.h"
 #include "render/font.h"
 #include "render/neon.h"
@@ -31,7 +31,7 @@ static const Color HUD_WARN     = { 1.0f, 0.3f, 0.25f, 1.0f };
 static const Color TITLE_COLOR  = { 1.0f, 0.3f, 0.85f, 1.0f };
 static const Color PAD_COLOR    = { 1.0f, 0.72f, 0.2f, 1.0f };
 
-/* What each item of the far-to-near list is (game/render3d/painter3d.h). */
+/* What each item of the far-to-near list is (render3d/painter3d.h, in the engine). */
 enum { DRAW_TILE, DRAW_TREE, DRAW_SHADOW, DRAW_CRAFT };
 
 /* The list of this frame's things to draw: big, so in static memory. Only

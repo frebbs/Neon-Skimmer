@@ -5,18 +5,10 @@ game could use is meant to move into Neon Kit. This file lists that code, and th
 anything still follows the engine's own rules: a branch in `../neon-kit`, tests, docs, a CHANGELOG entry, and the
 example games still passing.
 
-## Ready to move: `game/render3d/`
-These are written to engine standards: no game includes, state owned by the caller with fixed sizes (no malloc),
-learner-level comments and their own tests (`tests/test_neon_skimmer.c`: `test_projection`, `test_painter`,
-`test_mesh`). Moving them means changing the include prefix `game/render3d/` to the engine's (`render3d/` or
-`render/`) and moving the tests to the engine's test programs.
-
-| File | What it gives a game |
-|---|---|
-| `math3d.h` | `Vec3` and its helpers (add, sub, scale, dot, cross, length, normalise, lerp), and `angle_delta` (the short way between two angles). |
-| `view3d.h/.c` | A perspective camera with a yaw and a pitch and no roll: project a point to the screen, find its depth, describe it from the camera, and a cheap "can this ball show" test for culling. |
-| `painter3d.h/.c` | Drawing far to near without a depth buffer: a fixed list of (depth, kind, index) items, sorted stably, that the game draws in order. |
-| `mesh3d.h/.c` | 3D vector shapes as data (points, lines, triangle faces with chosen outlined edges, palette slots), drawn turned, scaled and lit through a view. The 3D cousin of `render/shape.h`. |
+## Moved to the engine
+- **Engine 0.8: `render3d/`** (2026-11-28): `math3d.h` (Vec3), `view3d` (a perspective camera with yaw and pitch, projection,
+  depth, culling), `painter3d` (far-to-near drawing), `mesh3d` (3D vector shapes as data). Written here first, then moved,
+  with their tests (the engine's `<game>.render3d`). This game includes them from the engine and needs engine 0.8.
 
 ## Next candidates (game code now, generic in idea)
 - **A height map that wraps** (`game/land.c`): value noise in octaves, sea level, flattening an area. The engine has
@@ -36,6 +28,6 @@ learner-level comments and their own tests (`tests/test_neon_skimmer.c`: `test_p
 | Analog gamepad input: both sticks' axes, analog triggers | analog thrust, stick lean | full / gentle / off thrust (TD-002) |
 | Settings defined by a game, shown on the engine's screens and saved | the piloting option | `GameSetup.piloting` stays 0 (TD-003) |
 | Particles in 3D (simulated in the world, projected when drawn) | exhaust, wreck | sparks drawn from the crash time (TD-004) |
-| A renderer that only collects vertices, for headless drawing tests | testing `mesh3_draw` | the test fills a `Renderer` by hand (`collecting_renderer`), which depends on the struct's insides |
-| 3D projection and depth-sorted drawing | the whole game | `game/render3d/` (above) |
+| A renderer that only collects vertices, for headless drawing tests | testing `mesh3_draw` | the engine's `tests/test_render3d.c` fills a `Renderer` by hand, which depends on the struct's insides |
+| 3D projection and depth-sorted drawing | the whole game | done: engine 0.8, `render3d/` |
 | A campaign: missions, story between them, progress across sessions | DESIGN.md, later | not started |

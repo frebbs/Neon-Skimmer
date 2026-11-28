@@ -2,7 +2,7 @@
  * game/land_draw.h: drawing the landscape through a 3D view
  *
  * The land is drawn tile by tile, mixed with everything else in the scene
- * in one far-to-near list (game/render3d/painter3d.h): land_queue adds the
+ * in one far-to-near list (render3d/painter3d.h, in the engine): land_queue adds the
  * tiles the camera can see, and land_draw_tile draws one when the list
  * reaches it.
  *
@@ -16,8 +16,8 @@
 
 #include <SDL3/SDL_stdinc.h>
 #include "game/land.h"
-#include "game/render3d/painter3d.h"
-#include "game/render3d/view3d.h"
+#include "render3d/painter3d.h"
+#include "render3d/view3d.h"
 #include "render/renderer.h"
 
 /* Adds every tile the view can see to 'p' as items of 'kind'. */
