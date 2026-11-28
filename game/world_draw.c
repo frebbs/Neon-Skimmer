@@ -37,7 +37,7 @@ static const Color SHOT_COLOR   = { 1.0f, 0.95f, 0.45f, 1.0f };
 static const Color BLIGHT_COLOR = { 1.0f, 0.2f, 0.35f, 1.0f };
 
 /* What each item of the far-to-near list is (render3d/painter3d.h, in the engine). */
-enum { DRAW_TILE, DRAW_TREE, DRAW_SHADOW, DRAW_CRAFT, DRAW_SHOT, DRAW_AIM };
+enum { DRAW_TILE, DRAW_TREE, DRAW_SHADOW, DRAW_CRAFT, DRAW_SHOT, DRAW_AIM, DRAW_FX };
 
 /* The list of this frame's things to draw: big, so in static memory. Only
  * drawing touches it, and only inside world_draw. */
@@ -366,6 +366,7 @@ void world_draw(const World *w, Renderer *r, const Art *art, Uint64 ui_tick, flo
         painter3_add(&painter, view3_depth(&view, craft), DRAW_CRAFT, 0);
         if (world_aim(w, &aim)) painter3_add(&painter, view3_depth(&view, aim) - tune.land_tile_size * 0.5f, DRAW_AIM, 0);
     }
+    particles3_add_to_painter(&w->effects3, &painter, &view, DRAW_FX, 0.0f, alpha);
     painter3_sort(&painter);
     /* The atlas, when there is one (and pictures are on): the whole scene
      * from one texture, its flat shapes from its white cell. */
@@ -384,6 +385,7 @@ void world_draw(const World *w, Renderer *r, const Art *art, Uint64 ui_tick, flo
         case DRAW_TREE:   draw_tree(w, r, &view, atlas, (int)item->index); break;
         case DRAW_SHADOW: draw_shadow(w, r, &view, craft); break;
         case DRAW_CRAFT:  draw_craft(w, r, &view, craft, attitude); break;
+        case DRAW_FX:     particle3_draw(&w->effects3, (int)item->index, r, &view, alpha, land_fog); break;
         default: break;
         }
     }

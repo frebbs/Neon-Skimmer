@@ -112,6 +112,7 @@ void world_start(World *w, const GameSetup *setup)
     w->shake_strength = 1.0f;
     rng_seed(&w->rng, s.seed, 1u);
     particles_init(&w->particles, s.seed ^ 0x5EEDull);   /* effects have their own randomness (render/particle.h) */
+    particles3_init(&w->effects3, s.seed ^ 0x3DFull);
 
     /* ENDLESS and DAILY make their land from the game's seed (the Daily
      * seed is the day's), CLASSIC always from the same one. */
@@ -222,8 +223,30 @@ FlightInput world_controls(World *w, const Input *in)
     return f;
 }
 
+/* The effects' colours (vector look): flame, blight spores. */
+static const Color FX_FLAME  = { 1.0f, 0.55f, 0.15f, 1.0f };
+static const Color FX_SPORE  = { 1.0f, 0.2f, 0.35f, 1.0f };
+static const Color FX_ENGINE = { 0.3f, 0.8f, 1.0f, 1.0f };
+
+/* The land as the effects' ground (render3d/particle3d.h). */
+static float fx_ground(const void *ctx, float x, float z)
+{
+    return land_height_at((const Land *)ctx, x, z);
+}
+
+/* The engine's exhaust, while it burns: down along the craft's "up" axis, tilted by its lean. */
+static void exhaust(World *w)
+{
+    const Craft *c = &w->craft;
+    if (c->throttle <= 0.0f) return;
+    const Vec3 down = vec3_normalise(vec3(-c->attitude.x, -1.0f, -c->attitude.y), vec3(0.0f, -1.0f, 0.0f));
+    const Vec3 nozzle = vec3_add(c->pos, vec3_scale(down, tune.craft_draw_size * 0.5f));
+    particles3_exhaust(&w->effects3, nozzle, down, tune.fx_exhaust_speed, FX_ENGINE, tune.fx_exhaust_size, c->throttle);
+}
+
 static void crash(World *w)
 {
+    particles3_explosion(&w->effects3, w->craft.pos, FX_FLAME, tune.fx_explosion_size, tune.fx_explosion_sparks);
     w->wave_life_lost = true;
     w->alive = false;
     w->dead_time = 0.0f;
@@ -272,12 +295,14 @@ static void update_shots(World *w, float dt)
         if (h->kind == SHOT_HIT_GROUND) {
             const int cleaned = blight_clean(&w->blight, h->at.x, h->at.z, tune.shot_clean_radius);
             if (cleaned > 0) {
+                particles3_motes(&w->effects3, h->at, FX_SPORE, tune.fx_mote_size, SDL_min(cleaned, tune.fx_motes_max));
                 emit(w, EVT_BLIGHT_CLEARED, cleaned);
                 add_score(w, tune.score_blight_tile * cleaned);
             }
         } else if (h->tree >= 0 && w->trees.items[h->tree].blighted) {
             Tree *t = &w->trees.items[h->tree];
             t->active = false;
+            particles3_explosion(&w->effects3, vec3_add(t->base, vec3(0.0f, tune.fx_explosion_size, 0.0f)), FX_FLAME, tune.fx_explosion_size * 0.6f, tune.fx_explosion_sparks / 2);
             blight_clean(&w->blight, t->base.x, t->base.z, 0);
             emit(w, EVT_TREE_BURNED, 0);
             add_score(w, tune.score_tree_burned);
@@ -305,6 +330,7 @@ static void update_craft(World *w, const Input *in, float dt)
     update_hold(w, in, dt);
     const FlightInput f = world_controls(w, in);
     const FlightOutcome outcome = flight_step(&w->craft, &w->land, &f, w->piloting, w->cheat_immortal, dt);
+    exhaust(w);
     /* The trees are solid: the craft's underside inside one is a crash. */
     const Vec3 underside = vec3(w->craft.pos.x, w->craft.pos.y - tune.flight_clearance, w->craft.pos.z);
     if (outcome != FLIGHT_CRASHED && !w->cheat_immortal && trees_hit(&w->trees, underside) >= 0) {
@@ -370,6 +396,7 @@ void world_update(World *w, const Input *in, float dt)
     w->time       += dt;
     w->phase_time += dt;
     particles_update(&w->particles, dt);
+    particles3_update(&w->effects3, dt, fx_ground, &w->land);
 
     switch (w->phase) {
     case PHASE_WAVE_INTRO:

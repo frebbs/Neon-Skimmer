@@ -44,6 +44,7 @@
 #include "game/flight.h"
 #include "game/land.h"
 #include "render3d/view3d.h"
+#include "render3d/particle3d.h"
 #include "game/ship.h"
 #include "game/shots.h"
 #include "game/trees.h"
@@ -115,6 +116,7 @@ typedef struct World {
     Blight     blight;
 
     ParticleSystem particles;   /* effects only: never read by the rules */
+    Particles3     effects3;    /* 3D effects (exhaust, explosions, spores): never read by the rules */
     EventQueue     events;      /* kit: this tick's events; the App dispatches them */
 } World;
 

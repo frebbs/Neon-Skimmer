@@ -274,6 +274,20 @@ TF(craft_respawn_time, 0.0f, 30.0f,
 TF(craft_draw_size, 1.0f, 1000.0f,
    "drawn size of the craft, units of the world")
 
+TSECTION("3D effects (render3d/particle3d.h): looks only, never the rules")
+TF(fx_explosion_size, 1.0f, 1000.0f,
+   "an explosion's size (the craft, a burning tree: a little smaller), world units")
+TI(fx_explosion_sparks, 0, 200,
+   "sparks thrown out by an explosion")
+TF(fx_exhaust_speed, 0.0f, 5000.0f,
+   "how fast the exhaust leaves the engine, units per second")
+TF(fx_exhaust_size, 0.1f, 500.0f,
+   "an exhaust puff's radius at full thrust, world units")
+TF(fx_mote_size, 0.1f, 500.0f,
+   "a blight spore's radius when a shot cleans the blight, world units")
+TI(fx_motes_max, 0, 100,
+   "the most spores one shot's cleaning sends up")
+
 TSECTION("Mouse-look and the aim")
 TF(look_mouse_turn, 0.0f, 0.1f,
    "mouse-look: how far the camera turns per pixel the mouse moves sideways, radians")
