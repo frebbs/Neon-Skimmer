@@ -30,11 +30,12 @@ const char *realm_name(RealmId r);
 const char *realm_line(RealmId r);
 
 /* A world's colours (vector look): the land's outline from its lowlands to
- * its peaks, the sea's outline and fill, its trees. */
+ * its peaks, the sea's outline and fill, its trees, its sky. */
 typedef struct RealmLook {
     Color low, mid, high;
     Color sea_line, sea_fill;
-    Color plants[2];   /* the outline of a healthy tree: [0] a spire, [1] an orb (game/tree_shapes.h) */
+    Color plants[2];   /* the outline of a healthy tree: [0] the world's main kind, [1] its other (trees_realm_kind) */
+    Color sky;         /* the sky's tint at the horizon (game/backdrop.h), fading up into the dark */
 } RealmLook;
 
 const RealmLook *realm_look(RealmId r);

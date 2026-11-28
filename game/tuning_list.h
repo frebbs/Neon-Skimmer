@@ -101,6 +101,12 @@ TF(backdrop_mote_margin, 0.0f, 400.0f,
    "motes start and end this far outside the screen, units")
 TF(backdrop_field_strength, 0.0f, 1.0f,
    "the backdrop behind the play field, x the menus' (1 = the same)")
+TF(sky_brightness, 0.0f, 4.0f,
+   "the sky's tint at the horizon, x the world's sky colour (0: a black sky)")
+TF(sky_top, 0.0f, 1.0f,
+   "the sky's tint at the top of the screen, as a share of the horizon's")
+TF(sky_below, 0.0f, 3000.0f,
+   "how far under the horizon the sky's glow reaches (behind the farthest land), units")
 TF(firefly_size, 0.0f, 100.0f,
    "a backdrop firefly's glow size, units")
 TF(firefly_alpha, 0.0f, 3.0f,
@@ -248,8 +254,10 @@ TF(tree_picture_brightness, 0.0f, 4.0f,
 TSECTION("Trees")
 TF(tree_height, 1.0f, 5000.0f,
    "height of a tree of scale 1, units")
-TF(tree_hit_radius, 0.0f, 1000.0f,
-   "how wide a tree is solid (to each side of its trunk) at scale 1, units")
+TFA(tree_kind_height, 6, 0.1f, 5.0f,
+    "each kind's height, times tree_height", "spire orb cactus palm needle crystal")
+TFA(tree_hit_radius, 6, 0.0f, 1000.0f,
+    "how wide a tree is solid (to each side of its trunk) at scale 1, units", "spire orb cactus palm needle crystal")
 TFA(tree_density, 5, 0.0f, 1.0f,
     "in the heart of a forest, the chance that a tile holds a tree", "verdant dunes reef crags frost")
 TI(tree_forest_period, 1, 128,
@@ -260,8 +268,8 @@ TF(tree_max_slope, 0.0f, 10.0f,
    "no tree on a tile steeper than this (height change per unit across it)")
 TF(tree_line_brightness, 0.0f, 10.0f,
    "brightness of the trees (above 1 glows)")
-TF(tree_orb_share, 0.0f, 1.0f,
-   "the share of trees that are orbs rather than spires")
+TFA(tree_other_share, 5, 0.0f, 1.0f,
+    "the share of a world's trees of its other kind (orbs, dry spires, orbs, spires, frosted spires)", "verdant dunes reef crags frost")
 
 TSECTION("The map")
 TF(hud_map_size, 50.0f, 600.0f,

@@ -51,4 +51,4 @@ set(NEON_GAME_SOURCES
 )
 
 # The game's own tests (tests/test_<name>.c in this folder).
-set(NEON_GAME_TESTS neon_skimmer land flight controls blight enemies arsenal)
+set(NEON_GAME_TESTS neon_skimmer land flight controls blight enemies arsenal props)
