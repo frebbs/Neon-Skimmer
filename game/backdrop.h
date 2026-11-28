@@ -19,5 +19,12 @@
  * 'lights' is three colours for the motes, or NULL for the backdrop's own. */
 void backdrop_draw(Renderer *r, const Art *art, Uint64 tick, float alpha, float strength, const Color *lights);
 
+/* The play field's sky: a tint of colour 'tint' (times tune.sky_brightness)
+ * brightest at the horizon, at screen height 'horizon_y', fading to
+ * tune.sky_top of it at the top of the screen and to nothing
+ * tune.sky_below under the horizon. Drawn first, under the lights and the
+ * land. A world's tint is in its RealmLook (game/realms.c). */
+void backdrop_draw_sky(Renderer *r, float horizon_y, Color tint);
+
 /* The title screens' own backdrop under the lights (a game may draw a painting or a loop here; this starter draws nothing). */
 void backdrop_draw_title(Renderer *r, const Art *art, Uint64 tick, float alpha);

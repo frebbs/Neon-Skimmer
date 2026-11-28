@@ -93,7 +93,7 @@ static void queue_trees(const World *w, const View3 *v)
     for (int n = 0; n < w->trees.count; n++) {
         const Tree *tree = &w->trees.items[n];
         if (!tree->active) continue;
-        const float h = tune.tree_height * tree->scale;
+        const float h = tree_size(tree);
         const Vec3 base = nearest_copy(tree->base, v->eye);
         if (!view3_sphere_visible(v, vec3_add(base, vec3(0.0f, h * 0.5f, 0.0f)), h * 0.6f, reach)) continue;
         painter3_add(&painter, view3_depth(v, base) - bias, DRAW_TREE, (Uint32)n);
@@ -102,7 +102,8 @@ static void queue_trees(const World *w, const View3 *v)
 
 /* A tree's picture from the atlas, standing on its base and facing the
  * camera (render3d/billboard.h). Its height is the tree's, times
- * tune.tree_picture_scale (a picture has its trunk and roots too). */
+ * tune.tree_picture_scale (a picture has its trunk and roots too). The
+ * atlas has VERDANT's two trees only: every other kind shows as a spire. */
 static void draw_tree_picture(const Tree *tree, Renderer *r, const View3 *v, const Texture *atlas, Vec3 base, float brightness)
 {
     const int k = (tree->kind == TREE_ORB ? 1 : 0) + (tree->blighted ? 2 : 0);
@@ -110,7 +111,7 @@ static void draw_tree_picture(const Tree *tree, Renderer *r, const View3 *v, con
     const float wu = ATLAS_TREE_WIDTH[k] * ATLAS_CELL_UV, hu = ATLAS_TREE_HEIGHT[k] * ATLAS_CELL_UV;
     const Vec2 uv0 = vec2(o.x + (ATLAS_CELL_UV - wu) * 0.5f, o.y + ATLAS_CELL_UV - hu);
     const Vec2 uv1 = vec2(uv0.x + wu, o.y + ATLAS_CELL_UV);
-    const float height = tune.tree_height * tree->scale * tune.tree_picture_scale;
+    const float height = tree_size(tree) * tune.tree_picture_scale;
     const float width = height * ATLAS_TREE_WIDTH[k] / ATLAS_TREE_HEIGHT[k];
     const float k2 = brightness * tune.tree_picture_brightness;
     billboard3_draw(r, v, atlas, base, width, height, uv0, uv1, (Color){ k2, k2, k2, 1.0f });
@@ -124,11 +125,13 @@ static void draw_tree(const World *w, Renderer *r, const View3 *v, const Texture
         draw_tree_picture(tree, r, v, atlas, base, land_fog(view3_depth(v, base)));
         return;
     }
-    /* A healthy tree in its world's colours: the outline, and a dark fill of it. */
+    /* A healthy tree in its world's colours (its main kind's or its other
+     * kind's): the outline, and a dark fill of it. */
     Color palette[3];
     SDL_memcpy(palette, tree_palette(tree->kind, tree->blighted), sizeof palette);
     if (!tree->blighted) {
-        const Color plant = realm_look((RealmId)w->land.realm)->plants[tree->kind == TREE_ORB ? 1 : 0];
+        const int realm = w->land.realm;
+        const Color plant = realm_look((RealmId)realm)->plants[tree->kind == trees_realm_kind(realm, 0) ? 0 : 1];
         palette[1] = plant;
         palette[2] = (Color){ plant.r * 0.13f, plant.g * 0.13f, plant.b * 0.13f, 1.0f };
     }
@@ -140,7 +143,7 @@ static void draw_tree(const World *w, Renderer *r, const View3 *v, const Texture
         .light = &TREE_LIGHT,
         .ambient = 0.35f,
     };
-    mesh3_draw(r, v, tree_mesh(tree->kind), base, tune.tree_height * tree->scale, tree->yaw, &style);
+    mesh3_draw(r, v, tree_mesh(tree->kind), base, tree_size(tree), tree->yaw, &style);
 }
 
 /* The enemies and the hunters' bolts, at their copies nearest the eye. */
@@ -445,11 +448,16 @@ static void draw_messages(const World *w, Renderer *r)
 
 void world_draw(const World *w, Renderer *r, const Art *art, Uint64 ui_tick, float alpha)
 {
-    backdrop_draw(r, art, ui_tick, alpha, tune.backdrop_field_strength, NULL);   /* lights in the sky */
-
     const Vec3 craft = vec3_lerp(w->craft.prev_pos, w->craft.pos, alpha);
     View3 view;
     world_view(w, craft, lerpf(w->cam_prev_yaw, w->cam_yaw, alpha), &view);
+
+    /* The world's sky, then the lights in it. The horizon is where a point
+     * far ahead at the eye's height lands: the view's middle, raised by the
+     * camera's downward pitch (focal x tan(pitch)). */
+    const float horizon = view.centre.y - view.focal * view.sin_pitch / SDL_max(view.cos_pitch, 0.01f);
+    backdrop_draw_sky(r, horizon, realm_look((RealmId)w->land.realm)->sky);
+    backdrop_draw(r, art, ui_tick, alpha, tune.backdrop_field_strength, NULL);
 
     /* The scene: everything 3D into one list, sorted far to near, drawn in that order. */
     Vec3 aim = vec3(0.0f, 0.0f, 0.0f);
