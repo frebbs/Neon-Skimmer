@@ -67,8 +67,8 @@ typedef struct GameSetup {
     int        speed_percent;   /* the game speed setting (100 / 85 / 70); 0 = 100 */
     ShipType   ship;            /* the craft flown (game/ship.h); 0 = the balanced one */
     bool       cheat_ship;      /* that craft is only open thanks to the dev cheat: the run is marked cheated */
-    Piloting   piloting;        /* the game's own: how the craft answers its pilot (0 = Classic). The engine
-                                   leaves it at 0 until it can show a game's own settings (DESIGN.md). */
+    Piloting   piloting;        /* the game's own: how the craft answers its pilot (0 = Classic), from the
+                                   PILOTING setting (game/settings.def, skimmer_apply_settings) */
 } GameSetup;
 
 typedef struct World {
@@ -100,6 +100,8 @@ typedef struct World {
     Craft      craft;
     bool       alive;           /* false from a crash until the next craft waits on the pad */
     float      dead_time;       /* seconds since the crash (while !alive) */
+    float      look_speed;      /* the MOUSE SPEED setting: times the tuned mouse-look rates (1 = as tuned) */
+    bool       look_invert;     /* the INVERT AIM setting: the mouse moved up aims nearer */
     float      aim_pitch;       /* radians below level that the guns point (the mouse's up and down) */
     bool       hold_on;         /* the HEIGHT HOLD: an autopilot keeps the craft hold_height over the ground */
     float      hold_height;     /* units over the ground it holds (0: it settles and lands) */
@@ -157,6 +159,11 @@ void world_cheat_clear_wave(World *w);              /* the wave ends now */
 /* Debug builds: the engine's GAME_DEV_SCENE hook (game/dev.c): at stage 0
  * before a scene's NEON_WAVE jump, at stage 1 after it (NEON_BLIGHT_STEPS). */
 void skimmer_dev_scene(World *w, int stage);
+
+/* The game's own settings (game/settings.def), by GameSettingId: the engine
+ * calls this (GAME_APPLY_SETTINGS) after every change and every start of a
+ * game. The piloting option is kept for "play again"; the demo keeps its own. */
+void skimmer_apply_settings(World *w, const int *values);
 
 /* How many blight sources wave 'wave' starts with. */
 int world_blight_sources(int wave);

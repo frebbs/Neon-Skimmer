@@ -279,6 +279,10 @@ TF(look_mouse_turn, 0.0f, 0.1f,
    "mouse-look: how far the camera turns per pixel the mouse moves sideways, radians")
 TF(look_mouse_aim, 0.0f, 0.1f,
    "mouse-look: how far the aim tips per pixel the mouse moves up or down, radians")
+TF(look_speed_slowest, 0.05f, 10.0f,
+   "MOUSE SPEED at its lowest step, times the mouse-look rates above")
+TF(look_speed_fastest, 0.05f, 10.0f,
+   "MOUSE SPEED at its highest step, times the mouse-look rates above (the middle step should be 1)")
 TF(look_stick_turn, 0.0f, 20.0f,
    "how fast the right stick turns the camera at full push, radians per second")
 TF(look_stick_aim, 0.0f, 20.0f,

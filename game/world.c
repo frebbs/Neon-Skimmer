@@ -16,6 +16,7 @@
  * ============================================================================= */
 
 #include "game/world.h"
+#include "systems/save.h"   /* the game settings list: GAME_SETTING_*, save_game_setting_count */
 
 #include <SDL3/SDL.h>
 #include "core/config.h"
@@ -119,6 +120,7 @@ void world_start(World *w, const GameSetup *setup)
     trees_plant(&w->trees, &w->land, w->land_seed);
     blight_init(&w->blight, &w->land);
     w->piloting = (s.piloting >= 0 && s.piloting < PILOTING_COUNT) ? s.piloting : PILOTING_CLASSIC;
+    w->look_speed = 1.0f;   /* until the settings say otherwise (skimmer_apply_settings) */
     spawn_craft(w);
 
     emit(w, EVT_GAME_STARTED, 0);
@@ -179,11 +181,24 @@ static void update_hold(World *w, const Input *in, float dt)
 void world_look(World *w, const Input *in, float dt)
 {
     /* The mouse's motion, and the LOOK axes (the arrow keys, the right stick: game/actions.def). */
-    w->cam_yaw += in->mouse_dx * tune.look_mouse_turn + in->axis[AXIS_LOOK_X] * tune.look_stick_turn * dt;
+    w->cam_yaw += in->mouse_dx * tune.look_mouse_turn * w->look_speed + in->axis[AXIS_LOOK_X] * tune.look_stick_turn * dt;
     const float deg = SDL_PI_F / 180.0f;
-    /* Up the screen (negative) aims farther, at a shallower angle. */
-    w->aim_pitch = clampf(w->aim_pitch + in->mouse_dy * tune.look_mouse_aim + in->axis[AXIS_LOOK_Y] * tune.look_stick_aim * dt,
+    /* Up the screen (negative) aims farther, at a shallower angle; INVERT AIM swaps that. */
+    const float mouse_dy = w->look_invert ? -in->mouse_dy : in->mouse_dy;
+    w->aim_pitch = clampf(w->aim_pitch + mouse_dy * tune.look_mouse_aim * w->look_speed + in->axis[AXIS_LOOK_Y] * tune.look_stick_aim * dt,
                           tune.aim_min_degrees * deg, tune.aim_max_degrees * deg);
+}
+
+void skimmer_apply_settings(World *w, const int *values)
+{
+    /* MOUSE SPEED: its steps spread evenly from the slowest to the fastest. */
+    const int steps = save_game_setting_count(GAME_SETTING_MOUSE_SPEED) - 1;
+    const float t = steps > 0 ? (float)values[GAME_SETTING_MOUSE_SPEED] / (float)steps : 0.5f;
+    w->look_speed  = tune.look_speed_slowest + (tune.look_speed_fastest - tune.look_speed_slowest) * t;
+    w->look_invert = values[GAME_SETTING_MOUSE_INVERT] != 0;
+    if (w->demo) return;   /* the demo flies as the bot was tuned (Classic) */
+    const int p = values[GAME_SETTING_PILOTING];
+    w->piloting = w->setup.piloting = (p >= 0 && p < PILOTING_COUNT) ? (Piloting)p : PILOTING_CLASSIC;
 }
 
 FlightInput world_controls(World *w, const Input *in)

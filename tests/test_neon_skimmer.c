@@ -16,6 +16,7 @@
 #include "systems/achievements.h"
 #include "systems/stats.h"
 #include "core/paths.h"
+#include "systems/save.h"   /* the game settings list: GAME_SETTING_* */
 
 #include "game/land.h"
 #include "render3d/view3d.h"
@@ -875,6 +876,47 @@ static void test_words(void)
     }
 }
 
+/* The game's own settings (game/settings.def): piloting, mouse speed, invert. */
+static void test_settings(void)
+{
+    World w;
+    GameSetup s = { .mode = MODE_ENDLESS, .seed = 5 };
+    world_start(&w, &s);
+    CHECK(w.piloting == PILOTING_CLASSIC && w.look_speed == 1.0f && !w.look_invert);
+    int v[GAME_SETTING_COUNT] = { 0 };
+    v[GAME_SETTING_PILOTING]     = 1;
+    v[GAME_SETTING_MOUSE_SPEED]  = save_game_setting_default(GAME_SETTING_MOUSE_SPEED);
+    v[GAME_SETTING_MOUSE_INVERT] = 1;
+    skimmer_apply_settings(&w, v);
+    CHECK(w.piloting == PILOTING_ASSISTED && w.setup.piloting == PILOTING_ASSISTED);   /* kept for "play again" */
+    CHECK(SDL_fabsf(w.look_speed - 1.0f) < 0.001f);   /* the default step is as tuned */
+    CHECK(w.look_invert);
+    /* Inverted: the mouse moved up aims nearer (steeper). */
+    Input in;
+    SDL_memset(&in, 0, sizeof in);
+    const float before = w.aim_pitch;
+    in.mouse_dy = -10.0f;
+    world_look(&w, &in, GAME_TICK_DT);
+    CHECK(w.aim_pitch > before);
+    /* The fastest step turns faster than the slowest. */
+    v[GAME_SETTING_MOUSE_SPEED] = 0;
+    skimmer_apply_settings(&w, v);
+    const float slow = w.look_speed;
+    v[GAME_SETTING_MOUSE_SPEED] = save_game_setting_count(GAME_SETTING_MOUSE_SPEED) - 1;
+    skimmer_apply_settings(&w, v);
+    CHECK(w.look_speed > slow && slow > 0.0f);
+    /* The demo keeps Classic whatever the player chose. */
+    GameSetup d = { .mode = MODE_ENDLESS, .seed = 5, .demo = true };
+    world_start(&w, &d);
+    v[GAME_SETTING_PILOTING] = 1;
+    skimmer_apply_settings(&w, v);
+    CHECK(w.piloting == PILOTING_CLASSIC);
+    /* A fresh game with the setup kept: Assisted again. */
+    s.piloting = PILOTING_ASSISTED;
+    world_start(&w, &s);
+    CHECK(w.piloting == PILOTING_ASSISTED);
+}
+
 int main(void)
 {
     printf("test_neon_skimmer\n");
@@ -890,6 +932,7 @@ int main(void)
     test_camera();
     test_hold();
     test_aim();
+    test_settings();
     test_blight();
     test_shots();
     test_waves();
