@@ -26,3 +26,6 @@ GAME_EVENT(WEAPON_UPGRADE, "weapon_upgrade")   /* an upgrade collected; value = 
 GAME_EVENT(WEAPON_EMPTY,   "weapon_empty")     /* the weapon in hand ran out (the pulse took over); value = the WeaponId */
 GAME_EVENT(WEAPON_SWITCH,  "weapon_switch")    /* another weapon taken in hand; value = the WeaponId */
 GAME_EVENT(MORTAR_BURST,   "mortar_burst")     /* a mortar shell burst */
+GAME_EVENT(MISSION_CHOSEN, "mission_chosen")   /* the briefing: another mission chosen; value = its number */
+GAME_EVENT(MISSION_DONE,   "mission_done")     /* a campaign mission won; value = its score * CAMPAIGN_EVENT_STRIDE + its number (game/campaign.h) */
+GAME_EVENT(MISSION_FAILED, "mission_failed")   /* a campaign mission lost; value = why (a CampaignResult) */

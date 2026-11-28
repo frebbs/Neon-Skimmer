@@ -1,0 +1,89 @@
+/* =============================================================================
+ * game/missions.def: the CAMPAIGN's missions, in the order they are flown
+ *
+ * The campaign (a fourth way to play: game/campaign.h) is a chain of these.
+ * The first is open from the start; each one won opens the next. Each line
+ * is one mission:
+ *
+ *   id        its name in the code (MISSION_<id>). Its place in this list is
+ *             its number, which the save file uses (data: stats.cfg's
+ *             mission_N_best, game/stats.def): add new missions at the END.
+ *   sector    the sector it is flown as (1, 2, ...): its world (three a world:
+ *             1-3 VERDANT, 4-6 DUNES, 7-9 REEF, 10-12 CRAGS, 13-15 FROST), its
+ *             wind and how hard the blight presses (as in the other modes)
+ *   seed      the land it is flown over: always the same one
+ *   goal      what wins it (MissionGoal in game/campaign.h):
+ *               CLEAN  the whole land clean (no blight, no blighted tree, no seeder)
+ *               AREA   no blight and no blighted tree within 'radius' of the target pad
+ *               BURN   no blighted tree within 'radius' of the target pad (they start blighted)
+ *               HOLD   for 'amount' seconds, the blight kept out of 'radius' tiles round the
+ *                      target pad (more than tune.campaign_hold_tolerance tiles of it there: lost)
+ *               REACH  land on the target pad; no pad refuels on the way
+ *               HUNT   bring down 'amount' hunters
+ *   amount    seconds (HOLD) or hunters (HUNT); 0 otherwise
+ *   pad       the target pad: 1, 2... an outpost; -1 the outpost farthest from home
+ *   radius    tiles round the target pad that count (AREA, BURN, HOLD)
+ *   time      seconds to win it in (0: no limit; HOLD's time is its amount)
+ *   fuel      the share of the tank each craft starts with (1: full)
+ *   sources   blight sources at the start (-1: the sector's usual)
+ *   seeders   seeders at the start (-1: the sector's usual)
+ *   near      extra blight started near the target: inside its ring (AREA),
+ *             or a few tiles outside it (HOLD); 0 for none
+ *   then the words: the mission's name, its goal in one line, and three
+ *   lines of briefing. The vector font's characters only (A-Z 0-9 - + . :
+ *   ! < > / % and space): no commas or apostrophes. A test checks them.
+ *
+ * An X-macro list: no #pragma once on purpose.
+ * ============================================================================= */
+
+/*           id             sector seed  goal   amount pad radius time  fuel  sources seeders near */
+GAME_MISSION(FIRST_LIGHT,   1,     4101, CLEAN, 0,     -1, 0,     0,    1.0f, 2,      1,      0,
+             "FIRST LIGHT", "CLEAN THE WHOLE VALLEY",
+             "CONTROL: SOMETHING CRIMSON IS GROWING IN THE VALLEYS",
+             "PUT THE AIM BOX ON IT AND FIRE. BURN EVERY TREE IT TAKES",
+             "THE AMBER PADS REFUEL YOU. NEVER TOUCH DOWN ON THE BLIGHT")
+GAME_MISSION(ORCHARD,       2,     4206, BURN,  0,     -1, 9,     0,    1.0f, 2,      0,      0,
+             "THE ORCHARD", "BURN EVERY BLIGHTED TREE ROUND THE FAR PAD",
+             "THE OLD ORCHARD BY THE FAR PAD HAS TURNED",
+             "EVERY SICK TREE IN THE RING SPREADS IT BACK TO THE GROUND",
+             "BURN THEM ALL. THE MAP SHOWS THE RING")
+GAME_MISSION(LONG_HAUL,     4,     4308, REACH, 0,     -1, 0,     0,    0.5f, 3,      0,      0,
+             "LONG HAUL", "LAND ON THE FAR PAD ON HALF A TANK",
+             "THE DUNES OUTPOST HAS GONE SILENT",
+             "YOU HAVE HALF A TANK AND NO PAD WILL FILL IT ON THE WAY",
+             "RIDE THE WIND. COME DOWN SLOW AND LEVEL ON THE FAR PAD")
+GAME_MISSION(SANDSTORM,     5,     4405, CLEAN, 0,     -1, 0,     180,  1.0f, -1,     -1,     0,
+             "SANDSTORM", "CLEAN THE DUNES IN 3:00",
+             "A STORM IS COMING OVER THE DUNES",
+             "WHAT THE BLIGHT HOLDS WHEN IT ARRIVES IS LOST FOR GOOD",
+             "DOWN THE SEEDERS FIRST. THEN CLEAN THE LAND")
+GAME_MISSION(LIGHTHOUSE,    7,     4507, HOLD,  90,    -1, 8,     0,    1.0f, 2,      1,      4,
+             "THE LIGHTHOUSE", "KEEP THE BLIGHT FROM THE LIGHTHOUSE FOR 1:30",
+             "THE REEF LIGHTHOUSE GUIDES THE RELAY HOME",
+             "THE BLIGHT IS CLOSING ON ITS ISLAND FROM EVERY SIDE",
+             "HOLD THE RING CLEAN UNTIL THE RELAY IS THROUGH")
+GAME_MISSION(TIDE_POOLS,    8,     4608, AREA,  0,     -1, 9,     150,  1.0f, 2,      1,      6,
+             "TIDE POOLS", "CLEAN THE RING ROUND THE FAR PAD IN 2:30",
+             "THE TIDE POOLS FEED THE WHOLE REEF",
+             "THE BLIGHT HAS TAKEN THEM. CLEAN THE RING ROUND THE PAD",
+             "GROUND AND TREES ALIKE. THE REST OF THE REEF CAN WAIT")
+GAME_MISSION(HUNTER_PASS,   10,    4710, HUNT,  4,     -1, 0,     0,    1.0f, 2,      0,      0,
+             "HUNTER PASS", "BRING DOWN 4 HUNTERS",
+             "HUNTERS NEST IN THE CRAGS AND STRIKE AT THE RELAY",
+             "THEY COME IN LOW AND FIRE BOLTS. KEEP MOVING",
+             "LOCK ON AND BRING DOWN FOUR. THE LANCE STRIKES AT ONCE")
+GAME_MISSION(HIGH_ROAD,     11,    4817, REACH, 0,     -1, 0,     0,    1.0f, 3,      1,      0,
+             "THE HIGH ROAD", "LAND ON THE FAR PAD ON ONE TANK",
+             "THE CRAGS OUTPOST NEEDS A PILOT",
+             "THE PEAKS ARE HIGH AND NO PAD WILL REFUEL YOU ON THE WAY",
+             "FLY THE VALLEYS. CLIMBING BURNS FUEL")
+GAME_MISSION(WHITE_SILENCE, 13,    4913, HOLD,  120,   -1, 9,     0,    1.0f, 3,      1,      6,
+             "WHITE SILENCE", "KEEP THE BLIGHT FROM THE FAR PAD FOR 2:00",
+             "UNDER THE ICE THE BLIGHT IS AWAKE",
+             "THE LAST RELAY STATION STANDS ON THE FAR PAD",
+             "KEEP ITS RING CLEAN WHILE THE RELAY CALLS THE OTHERS")
+GAME_MISSION(THE_HEART,     15,    5015, CLEAN, 0,     -1, 0,     300,  1.0f, -1,     -1,     0,
+             "THE HEART", "CLEAN ALL OF FROST IN 5:00",
+             "THIS IS WHERE IT CAME FROM",
+             "EVERY SEEDER AND EVERY HUNTER IS HERE",
+             "CLEAN THE LAND AND THE FIVE WORLDS ARE FREE")

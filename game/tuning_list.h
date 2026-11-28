@@ -439,3 +439,35 @@ TFA(pilot_land_max_slide, 2, 0.0f, 10000.0f,
     "fastest speed across the ground that is still a landing, units per second", "classic assisted")
 TFA(pilot_land_max_tilt, 2, 0.0f, 90.0f,
     "most lean that is still a landing, degrees", "classic assisted")
+
+TSECTION("The campaign (game/campaign.h, game/missions.def)")
+TF(campaign_brief_delay, 0.0f, 5.0f,
+   "seconds the campaign briefing is up before FIRE may fly the mission (a key still held from the menu)")
+TF(campaign_brief_turn, -2.0f, 2.0f,
+   "how fast the land turns behind the briefing, radians per second")
+TF(campaign_clear_time, 0.0f, 20.0f,
+   "seconds of MISSION COMPLETE before the next briefing")
+TI(campaign_bonus, 0, 1000000,
+   "points for winning a mission")
+TI(campaign_bonus_step, 0, 1000000,
+   "more points for each mission further down the list")
+TI(campaign_time_bonus, 0, 100000,
+   "points for each second left on a timed mission")
+TI(campaign_hold_gap, 0, 40,
+   "HOLD: tiles outside the ring where its extra blight starts")
+TI(campaign_hold_spread, 1, 40,
+   "HOLD: how far beyond that gap the extra blight may start, tiles")
+TI(campaign_hold_tolerance, 0, 100,
+   "HOLD: the most blighted tiles the ring may hold before the mission is lost")
+TF(campaign_list_x, 0.0f, 1920.0f,
+   "the briefing: the left edge of the list of missions")
+TF(campaign_list_y, 0.0f, 1080.0f,
+   "the briefing: the first mission of the list, from the top")
+TF(campaign_list_step, 1.0f, 200.0f,
+   "the briefing: from one mission of the list to the next")
+TF(campaign_list_size, 4.0f, 100.0f,
+   "the briefing: the size of the list text")
+TF(campaign_story_x, 0.0f, 1920.0f,
+   "the briefing: the left edge of the chosen mission and its story")
+TF(campaign_story_size, 4.0f, 100.0f,
+   "the briefing: the size of the story text")

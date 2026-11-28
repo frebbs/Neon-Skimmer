@@ -52,6 +52,7 @@
 #include "game/ship.h"
 #include "game/shots.h"
 #include "game/trees.h"
+#include "game/campaign.h"
 
 /* kit: the screens ask for PHASE_PLAYING (play time counts) and
  * PHASE_GAME_OVER (the score tables, "play again"). */
@@ -124,6 +125,7 @@ typedef struct World {
     LockMode   lock_mode;       /* the TARGET LOCK setting (the demo: AUTO) */
     Arsenal    arsenal;         /* the five weapons, their ammo and levels (game/arsenal.h) */
     Pickups    pickups;         /* the crates of ammo and upgrades (game/pickups.h) */
+    Campaign   campaign;        /* MODE_CAMPAIGN: the missions, the one flown, what is won (game/campaign.h) */
     Vec3       beam_from, beam_to;   /* the LANCE's last beam, shown for beam_time seconds */
     float      beam_time;
     float      muzzle_flash;    /* seconds left of the guns' flash after a shot */
@@ -185,6 +187,10 @@ void skimmer_apply_settings(World *w, const int *values);
  * stats and achievements), and points (times the difficulty's multiplier). */
 void world_emit(World *w, EventType type, int value);
 void world_add_score(World *w, int points);
+
+/* Starts sector 'sector' now: its land, trees, blight, seeders and a craft
+ * on the home pad, at its intro (the campaign starts its missions so). */
+void world_start_sector(World *w, int sector);
 
 /* Seconds the current sector's intro lasts (a new world's is longer). */
 float world_intro_time(const World *w);

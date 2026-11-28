@@ -27,6 +27,11 @@ const char *skimmer_ship_achievement(int ship);   /* game/ship.c */
 #define GAME_SHIP_ACHIEVEMENT skimmer_ship_achievement  /* the Hauler opens with the achievement HUNTER ACE */
 #define GAME_SHIP_STATS   skimmer_ship_stats     /* the launch screen's short line about a craft (game/ship.c) */
 #define GAME_APPLY_SETTINGS skimmer_apply_settings  /* the game's own settings (game/settings.def) reach the World (game/world.c) */
+/* The campaign's records (game/stats.def) reach the World at the start of every game (game/campaign.c). */
+struct World;
+struct Stats;
+void skimmer_read_stats(struct World *w, const struct Stats *stats);
+#define GAME_READ_STATS   skimmer_read_stats
 /* Each weapon's own firing sound (game/craft_shape.c). */
 bool skimmer_sound_for_event(const GameEvent *e, SfxId *id, float *volume);
 #define GAME_SOUND_FOR_EVENT skimmer_sound_for_event

@@ -491,9 +491,14 @@ void world_draw(const World *w, Renderer *r, const Art *art, Uint64 ui_tick, flo
     renderer_set_atlas(r, NULL, 0.0f, 0.0f);   /* the HUD and the effects as usual */
     particles_draw(&w->particles, r, alpha, art_dot(art));
 
+    if (w->mode == MODE_CAMPAIGN && w->campaign.briefing) {   /* the briefing over the land, no HUD (game/campaign_draw.c) */
+        campaign_draw(w, r);
+        return;
+    }
     draw_top_strip(w, r);
     draw_flight_hud(w, r);
     arsenal_draw_rack(w, r, hud_size(r, tune.hud_text_size));
     draw_map(w, r);
-    draw_messages(w, r);
+    if (w->mode == MODE_CAMPAIGN) campaign_draw(w, r);   /* the mission's own words in place of the sector's */
+    else draw_messages(w, r);
 }

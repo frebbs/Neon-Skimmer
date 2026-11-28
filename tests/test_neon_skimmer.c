@@ -142,7 +142,8 @@ static void test_crash_and_lives(void)
     CHECK(w.phase == PHASE_GAME_OVER && w.lives == 0);
 }
 
-/* CLASSIC always makes the same land; ENDLESS and DAILY follow the seed. */
+/* CLASSIC always makes the same land; ENDLESS and DAILY follow the seed
+ * (the CAMPAIGN: each mission has its own, whatever the seed). */
 static void test_modes(void)
 {
     static World a, b;
@@ -152,7 +153,7 @@ static void test_modes(void)
         sb.seed = 2;
         world_start(&a, &sa);
         world_start(&b, &sb);
-        CHECK((SDL_memcmp(&a.land, &b.land, sizeof a.land) == 0) == (mode == MODE_CLASSIC));
+        CHECK((SDL_memcmp(&a.land, &b.land, sizeof a.land) == 0) == (mode == MODE_CLASSIC || mode == MODE_CAMPAIGN));
     }
     CHECK(game_mode_daily_seed(20261128) != game_mode_daily_seed(20261129));
     CHECK(game_mode_daily_seed(20261128) == game_mode_daily_seed(20261128));

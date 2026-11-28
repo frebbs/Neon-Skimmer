@@ -9,6 +9,10 @@
  *   NEON_ARSENAL=1        every weapon at its top level with a full load of
  *                         ammo: footage of all five (tools/capture_media.sh).
  *                         The run then never counts.
+ *   NEON_MISSION=N        (with NEON_MODE=campaign) mission N is flown at
+ *                         once, past its briefing; NEON_MISSIONS_WON=K: the
+ *                         briefing shows the first K missions won. Pictures
+ *                         of the campaign. The run then never counts.
  *   NEON_CRASH=1          the craft starts high over its pad, falling fast:
  *                         it crashes as the sector begins, for looking at the
  *                         wreck (the explosion). The run then never counts.
@@ -19,8 +23,27 @@
 #include <SDL3/SDL.h>
 #include "core/tuning.h"
 
+/* NEON_MISSIONS_WON and NEON_MISSION (above). */
+static void dev_campaign(World *w)
+{
+    const char *won = SDL_getenv("NEON_MISSIONS_WON"), *mission = SDL_getenv("NEON_MISSION");   /* borrowed */
+    if (w->mode != MODE_CAMPAIGN || (won == NULL && mission == NULL)) return;
+    if (won != NULL) {
+        CampaignProgress p;
+        SDL_memset(&p, 0, sizeof p);
+        for (int m = 0; m < SDL_clamp(SDL_atoi(won), 0, MISSION_COUNT); m++) {
+            p.done[m] = true;
+            p.best[m] = 4000 + 1500 * m;   /* a made-up best, to be seen */
+        }
+        campaign_set_progress(w, &p);
+    }
+    if (mission != NULL) campaign_launch(w, SDL_clamp(SDL_atoi(mission), 1, MISSION_COUNT) - 1);
+    w->cheated = true;
+}
+
 void skimmer_dev_scene(World *w, int stage)
 {
+    if (stage == 1) dev_campaign(w);
     if (stage == 1 && SDL_getenv("NEON_ARSENAL") != NULL) {
         for (int k = 0; k < WEAPON_COUNT; k++) {
             w->arsenal.level[k] = WEAPON_LEVEL_MAX;
