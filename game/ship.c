@@ -21,7 +21,7 @@ static ShipDef SHIPS[SHIP_COUNT] = {
         .art = ART_SHIP_B, .color = { 0.55f, 1.0f, 0.45f, 1.0f },
     },
     [SHIP_HEAVY] = {
-        .name = "THE HAULER", .about = "HEAVY. BIG TANK. MORTARS", .unlock_text = "DOWN 4 HUNTERS IN ONE GAME",   /* the 4 is tune.hauler_unlock_hunters: keep the two in step */
+        .name = "THE HAULER", .about = "HEAVY. BIG TANK. MORTARS", .unlock_text = "DOWN 8 HUNTERS OVER ANY GAMES",   /* the achievement hunter_ace (data/achievements.txt): keep the two in step */
         .art = ART_SHIP_C, .color = { 1.0f, 0.65f, 0.25f, 1.0f },
     },
 };
@@ -60,11 +60,16 @@ bool ship_unlocked_by(ShipType type, const GameEvent *e)
     if (e->cheated) return false;
     switch (type) {
     case SHIP_FAST:  return e->type == EVT_WAVE_STARTED && e->wave >= tune.ship_unlock_wave;
-    case SHIP_HEAVY: return e->type == EVT_HUNTER_TALLY && e->value >= tune.hauler_unlock_hunters;
+    case SHIP_HEAVY: return false;   /* an achievement opens it: skimmer_ship_achievement */
     case SHIP_BALANCED:
     case SHIP_COUNT:
     default:         return false;
     }
+}
+
+const char *skimmer_ship_achievement(int ship)
+{
+    return ship == SHIP_HEAVY ? "hunter_ace" : NULL;   /* the Hauler: hunters brought down over every game */
 }
 
 void ship_draw(Renderer *r, const Art *art, ShipType type, Vec2 pos, float height, float tilt, float lit)

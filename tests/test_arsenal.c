@@ -93,15 +93,16 @@ static void test_firing(void)
     press(&in, ACTION_WEAPON_2);
     tick(&w, &in);
     CHECK(w.arsenal.selected == WEAPON_SCATTER && saw_event(&w, EVT_WEAPON_SWITCH, WEAPON_SCATTER));
-    /* The wheel's actions step through them. */
+    /* NEXT / PREVIOUS (the wheel's notches are bound to them) step through them. */
     release_all(&in);
-    press(&in, ACTION_WHEEL_PREV);
+    press(&in, ACTION_PREV_WEAPON);
     tick(&w, &in);
     CHECK(w.arsenal.selected == WEAPON_PULSE);
     release_all(&in);
-    press(&in, ACTION_WHEEL_NEXT);
+    press(&in, ACTION_NEXT_WEAPON);
     tick(&w, &in);
     CHECK(w.arsenal.selected == WEAPON_SCATTER);
+    CHECK(input_default_mouse(ACTION_NEXT_WEAPON) == INPUT_MOUSE_WHEEL_DOWN && input_default_mouse(ACTION_PREV_WEAPON) == INPUT_MOUSE_WHEEL_UP);
     /* SCATTER: one round, a burst of pellets. */
     release_all(&in);
     press(&in, ACTION_FIRE);
@@ -226,10 +227,10 @@ static void test_craft(void)
         flight_step(&heavy.craft, &heavy.land, &up, PILOTING_CLASSIC, false, GAME_TICK_DT);
     }
     CHECK(light.craft.pos.y > heavy.craft.pos.y);
-    /* The Hauler: unlocked by the hunters downed in one game. */
-    const GameEvent few = { .type = EVT_HUNTER_TALLY, .value = tune.hauler_unlock_hunters - 1 };
-    const GameEvent enough = { .type = EVT_HUNTER_TALLY, .value = tune.hauler_unlock_hunters };
-    CHECK(!ship_unlocked_by(SHIP_HEAVY, &few) && ship_unlocked_by(SHIP_HEAVY, &enough) && !ship_unlocked_by(SHIP_FAST, &enough));
+    /* The Hauler: opened by an achievement (hunters over every game), never by one event. */
+    const GameEvent down = { .type = EVT_ENEMY_DOWN, .value = ENEMY_HUNTER };
+    CHECK(!ship_unlocked_by(SHIP_HEAVY, &down) && SDL_strcmp(skimmer_ship_achievement(SHIP_HEAVY), "hunter_ace") == 0);
+    CHECK(skimmer_ship_achievement(SHIP_BALANCED) == NULL && skimmer_ship_achievement(SHIP_FAST) == NULL);
 }
 
 int main(void)

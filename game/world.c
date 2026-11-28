@@ -167,7 +167,7 @@ void world_start(World *w, const GameSetup *setup)
     w->land_seed = (w->mode == MODE_CLASSIC) ? (Uint64)CLASSIC_LAND_SEED : s.seed;
     w->piloting = (s.piloting >= 0 && s.piloting < PILOTING_COUNT) ? s.piloting : PILOTING_CLASSIC;
     w->look_speed = 1.0f;   /* until the settings say otherwise (skimmer_apply_settings) */
-    w->lock.target = -1;
+    aim3_lock_clear(&w->lock);
     w->lock_mode = LOCK_AUTO;
     arsenal_init(&w->arsenal, w->ship);
 

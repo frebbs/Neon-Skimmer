@@ -10,10 +10,8 @@
  *                a V tail and one big engine at the back;
  *   THE HAULER   a broad lifting body with four engine pods at its corners,
  *                a raised cockpit and a chin turret with two barrels.
- * The craft LEANS, which mesh3_draw's yaw alone cannot show: so each frame
- * its points are turned into the world by the craft's own axes, and the
- * turned copy is drawn (at the origin, unscaled, unturned). The faces still
- * sort far to near. Around the mesh: a glow and flame at each engine's
+ * The craft LEANS: it is drawn with the engine's mesh3_draw_oriented (Neon
+ * Kit 0.13), turned by the craft's own axes (a Basis3). Around the mesh: a glow and flame at each engine's
  * exhaust ring, blinking lights at the wingtips, the guns' flash.
  *
  * Palette slots: 0 the guns, 1 the hull's outline, 2 the hull's fill,
@@ -28,6 +26,7 @@
 #include "game/weapons.h"
 #include "render/neon.h"
 #include "render3d/mesh3d.h"
+#include "render3d/mesh3d_oriented.h"
 
 #define HULL(a, b, c)   { a, b, c, 2, 1, MESH3_EDGES_ALL }
 #define GLASS(a, b, c)  { a, b, c, 3, 4, MESH3_EDGES_ALL }
@@ -196,11 +195,12 @@ typedef struct CraftLook {
 static void draw_shape(Renderer *r, const View3 *v, ShipType ship, Vec3 at, Vec3 right, Vec3 up, Vec3 fwd, float s, const CraftLook *look)
 {
     const CraftShape *shape = shape_of(ship);
-    /* The points turned into the world, 'static': kept off the stack, filled anew each time. */
+    /* Where its parts are in the world (the engines, the lights, the guns), from the same axes the mesh is drawn with.
+     * 'static': kept off the stack, filled anew each time. */
     static Vec3 world[MESH3_MAX_POINTS];
     for (int k = 0; k < shape->point_count; k++) {
         const Vec3 p = shape->points[k];
-        world[k] = vec3_add(at, vec3_add(vec3_scale(right, -p.x * s), vec3_add(vec3_scale(up, p.y * s), vec3_scale(fwd, p.z * s))));
+        world[k] = vec3_add(at, vec3_add(vec3_scale(right, p.x * s), vec3_add(vec3_scale(up, p.y * s), vec3_scale(fwd, p.z * s))));
     }
     /* The engines first (behind the hull from most views): a glow at each exhaust ring, a flame with thrust. */
     const float flicker = 0.85f + 0.15f * SDL_sinf(look->time * 47.0f) * SDL_sinf(look->time * 31.0f);
@@ -215,14 +215,15 @@ static void draw_shape(Renderer *r, const View3 *v, ShipType ship, Vec3 at, Vec3
             neon_line(r, a, b, tune.vector_line_width * 1.5f, color_scale(ENGINE_GLOW, 1.2f * look->brightness));
         }
     }
-    const Mesh3 mesh = { world, shape->point_count, shape->lines, shape->line_count, shape->faces, shape->face_count };
+    const Mesh3 mesh = { shape->points, shape->point_count, shape->lines, shape->line_count, shape->faces, shape->face_count };
     const Color hull = ship_def(ship)->color;
     const Color palette[6] = { look->guns, hull, color_scale(hull, 0.09f), GLASS_FILL, GLASS_LINE, POD_LINE };
-    const Mesh3Style style = {
+    const Mesh3OrientedStyle style = { .base = {
         .palette = palette, .line_width = tune.vector_line_width, .line_ref_depth = tune.view_eye_back,
         .brightness = look->brightness, .light = &SUN, .ambient = 0.45f,
-    };
-    mesh3_draw(r, v, &mesh, vec3(0.0f, 0.0f, 0.0f), 1.0f, 0.0f, &style);
+    } };
+    const Basis3 basis = { .right = right, .up = up, .forward = fwd };
+    mesh3_draw_oriented(r, v, &mesh, at, s, &basis, &style);
     /* The wingtip lights blink in turn; the guns flash when they fire. */
     Vec2 p;
     const bool blink = SDL_fmodf(look->time, 1.2f) < 0.15f;

@@ -7,8 +7,8 @@
  *   THE KESTREL   light: more thrust, a quick lean, less drag, a small tank
  *                 and tighter landings; lance-heavy (unlocked in the DUNES)
  *   THE HAULER    heavy: four engines, sluggish, a big tank, forgiving
- *                 landings and a bigger rack; mortar-heavy (unlocked by
- *                 bringing down tune.hauler_unlock_hunters hunters in one game)
+ *                 landings and a bigger rack; mortar-heavy (unlocked by the
+ *                 achievement HUNTER ACE: 8 hunters brought down over any games)
  *
  * Each has its own 3D shape (game/craft_shape.c).
  *
@@ -63,6 +63,10 @@ const ShipDef *ship_def(ShipType type);
 /* The launch screen's line of numbers about a craft (the engine's hook
  * GAME_SHIP_STATS, game/game_info.h): into 'text', 'size' bytes. */
 void skimmer_ship_stats(const ShipDef *def, char *text, size_t size);
+
+/* The achievement that opens craft 'ship' (the engine's GAME_SHIP_ACHIEVEMENT,
+ * a ShipType as an int), or NULL: the Hauler's is "hunter_ace". */
+const char *skimmer_ship_achievement(int ship);
 
 /* True if event 'e' earns craft 'type': the Dart on reaching wave
  * tune.ship_unlock_wave, the Wedge on reaching the top combo. Never from a

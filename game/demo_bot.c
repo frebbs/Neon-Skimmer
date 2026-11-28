@@ -261,7 +261,7 @@ static void lean_towards(const World *w, Input *in, Vec2 want, float most)
 static void choose_weapon(const World *w, Input *in, WeaponId want)
 {
     static const Action KEYS[WEAPON_COUNT] = { ACTION_WEAPON_1, ACTION_WEAPON_2, ACTION_WEAPON_3, ACTION_WEAPON_4, ACTION_WEAPON_5 };
-    if (w->arsenal.selected != want && arsenal_ready(&w->arsenal, want)) hold_action(in, KEYS[want], !in->was_down[KEYS[want]]);
+    if (w->arsenal.selected != (int)want && arsenal_ready(&w->arsenal, want)) hold_action(in, KEYS[want], !in->was_down[KEYS[want]]);
 }
 
 /* The weapon for the job: the lance (else, locked on, a seeker) against a

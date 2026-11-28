@@ -73,7 +73,6 @@ TIA(loadout_scatter, 3, 0, 999, "scatter rounds a new craft carries", "skimmer k
 TIA(loadout_lance, 3, 0, 999, "lance rounds a new craft carries", "skimmer kestrel hauler")
 TIA(loadout_mortar, 3, 0, 999, "mortar rounds a new craft carries", "skimmer kestrel hauler")
 TIA(loadout_seeker, 3, 0, 999, "seeker rounds a new craft carries", "skimmer kestrel hauler")
-TI(hauler_unlock_hunters, 1, 999, "hunters brought down in one game that unlock the Hauler")
 TI(ship_unlock_wave, 1, 999, "the sector whose start unlocks the Kestrel (its unlock text in game/ship.c names it too: the first of the DUNES)")
 
 TSECTION("HUD layout")

@@ -26,4 +26,3 @@ GAME_EVENT(WEAPON_UPGRADE, "weapon_upgrade")   /* an upgrade collected; value = 
 GAME_EVENT(WEAPON_EMPTY,   "weapon_empty")     /* the weapon in hand ran out (the pulse took over); value = the WeaponId */
 GAME_EVENT(WEAPON_SWITCH,  "weapon_switch")    /* another weapon taken in hand; value = the WeaponId */
 GAME_EVENT(MORTAR_BURST,   "mortar_burst")     /* a mortar shell burst */
-GAME_EVENT(HUNTER_TALLY,   "hunter_tally")     /* hunters brought down so far this game; value = the count (the Hauler's unlock) */
