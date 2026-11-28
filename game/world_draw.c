@@ -29,7 +29,6 @@
 #include "render/font.h"
 #include "render/neon.h"
 
-static const Color FLAME_COLOR  = { 1.0f, 0.55f, 0.15f, 1.0f };
 static const Color SHADOW_COLOR = { 0.0f, 0.0f, 0.0f, 0.85f };
 static const Color HUD_COLOR    = { 0.3f, 0.9f, 1.0f, 1.0f };
 static const Color HUD_DIM      = { 0.3f, 0.6f, 0.8f, 0.8f };
@@ -295,23 +294,6 @@ static void draw_aim(const World *w, Renderer *r, const View3 *v, Vec3 at)
     }
 }
 
-/* After a crash: sparks flying out from the wreck, in 3D, fading. */
-static void draw_wreck(const World *w, Renderer *r, const View3 *v)
-{
-    const float t = w->dead_time, fade = clampf(1.0f - t / SDL_max(0.1f, tune.craft_respawn_time), 0.0f, 1.0f);
-    if (fade <= 0.0f) return;
-    Vec2 from, to;
-    if (!view3_project(v, w->craft.pos, &from, NULL)) return;
-    enum { SPARKS = 14 };
-    for (int k = 0; k < SPARKS; k++) {
-        const float a = (float)k * (2.0f * SDL_PI_F / (float)SPARKS);
-        const float rise = 0.4f + 0.6f * (float)((k * 7) % 5) / 4.0f;   /* a fixed spread of heights */
-        const float reach = t * tune.craft_draw_size * 9.0f;
-        const Vec3 end = vec3(w->craft.pos.x + SDL_cosf(a) * reach, w->craft.pos.y + rise * reach - 200.0f * t * t, w->craft.pos.z + SDL_sinf(a) * reach);
-        if (view3_project(v, end, &to, NULL)) neon_line(r, from, to, tune.vector_line_width, color_scale(FLAME_COLOR, fade));
-    }
-}
-
 /* The text size, bigger with Settings > Accessibility > HUD SIZE. */
 static float hud_size(const Renderer *r, float size)
 {
@@ -460,9 +442,14 @@ void world_draw(const World *w, Renderer *r, const Art *art, Uint64 ui_tick, flo
     queue_enemies(w, &view, alpha);
     arsenal_queue_pickups(w, &painter, &view, DRAW_PICKUP, alpha);
     if (w->alive) {
+        /* The shadow stands on its tile (a little nearer than it, as a tree
+         * does). The craft is always above its shadow, so it is drawn after
+         * it: near the ground its middle can be farther than the shadow's
+         * place, and the shadow would then cover its lower half. */
         const Vec3 ground = vec3(craft.x, land_height_at(&w->land, craft.x, craft.z), craft.z);
-        painter3_add(&painter, view3_depth(&view, ground) - tune.land_tile_size * 0.5f, DRAW_SHADOW, 0);
-        painter3_add(&painter, view3_depth(&view, craft), DRAW_CRAFT, 0);
+        const float shadow_depth = view3_depth(&view, ground) - tune.land_tile_size * 0.5f;
+        painter3_add(&painter, shadow_depth, DRAW_SHADOW, 0);
+        painter3_add(&painter, SDL_min(view3_depth(&view, craft), shadow_depth - 1.0f), DRAW_CRAFT, 0);
         if (world_aim(w, &aim)) painter3_add(&painter, view3_depth(&view, aim) - tune.land_tile_size * 0.5f, DRAW_AIM, 0);
     }
     particles3_add_to_painter(&w->effects3, &painter, &view, DRAW_FX, 0.0f, alpha);
@@ -491,7 +478,6 @@ void world_draw(const World *w, Renderer *r, const Art *art, Uint64 ui_tick, flo
         default: break;
         }
     }
-    if (!w->alive) draw_wreck(w, r, &view);
     arsenal_draw_beam(w, r, &view);
     draw_lock(w, r, &view);
     renderer_set_atlas(r, NULL, 0.0f, 0.0f);   /* the HUD and the effects as usual */
