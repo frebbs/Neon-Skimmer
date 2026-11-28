@@ -11,7 +11,7 @@ runs today is a starter: a ship that moves and shoots.
 - Land slowly and level. Land on the amber pad to refuel. Esc pauses.
 
 ## Build and run
-Needs the Neon Kit engine beside this folder (`../neon-kit`), and what the engine needs: CMake 3.25+, Ninja, a C17 compiler,
+Needs the Neon Kit engine, version 0.8 or later, beside this folder (`../neon-kit`), and what the engine needs: CMake 3.25+, Ninja, a C17 compiler,
 SDL3, Python 3, and the Vulkan shader tools.
 
 ```sh

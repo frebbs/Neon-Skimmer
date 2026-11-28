@@ -15,7 +15,7 @@
 #include <stdbool.h>
 #include <SDL3/SDL_stdinc.h>
 #include "game/land.h"
-#include "game/render3d/math3d.h"
+#include "render3d/math3d.h"
 
 enum { TREE_MAX = 1536 };
 

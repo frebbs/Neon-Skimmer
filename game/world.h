@@ -41,7 +41,7 @@
 #include "core/game_mode.h"
 #include "game/flight.h"
 #include "game/land.h"
-#include "game/render3d/view3d.h"
+#include "render3d/view3d.h"
 #include "game/ship.h"
 #include "game/trees.h"
 
