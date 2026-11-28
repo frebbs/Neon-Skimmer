@@ -47,7 +47,7 @@ typedef struct Craft {
     float throttle;         /* the thrust actually given this tick (0 when out of fuel) */
     float fuel;             /* 0 .. tune.flight_fuel_max */
     bool  landed;           /* resting on the ground: no gravity, no drift */
-    bool  on_pad;           /* landed on the home pad (it refuels there) */
+    bool  on_pad;           /* landed on a pad, home or outpost (it refuels there) */
 } Craft;
 
 /* What a tick of flight ended in, for the World to act on. */
@@ -68,6 +68,11 @@ FlightOutcome flight_step(Craft *c, const Land *land, const FlightInput *in, Pil
 
 /* The craft's thrust axis (its "up") for an attitude: a unit vector. */
 Vec3 flight_axis(Vec2 attitude);
+
+/* The way the craft's nose points: towards 'yaw' (the camera's facing,
+ * 0 = north), tipped with the craft's lean, at right angles to its axis.
+ * Leaning forward points it down ahead. A unit vector. */
+Vec3 flight_nose(Vec2 attitude, float yaw);
 
 /* How far the craft leans for an attitude, in degrees. */
 float flight_tilt_degrees(Vec2 attitude);

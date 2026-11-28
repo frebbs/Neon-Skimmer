@@ -3,7 +3,7 @@
  *
  * Trees grow in FORESTS: a slow noise over the land says where the woods
  * are, and within them each tile may hold one tree, a little off its middle.
- * None grow in the sea, on the home pad or on steep ground. They are made at
+ * None grow in the sea, on or beside a landing pad, or on steep ground. They are made at
  * the start of a game from the seed alone, like the land, and are solid:
  * flying into one is a crash. (Later, the blight spreads to them.)
  *
@@ -30,7 +30,8 @@ typedef struct Tree {
     float    scale;    /* times tune.tree_height */
     float    yaw;      /* how it is turned (radians): trees are not all alike */
     TreeKind kind;
-    bool     active;
+    bool     blighted;   /* the blight got into it: it spreads the blight to its tile until it is shot */
+    bool     active;     /* false once burnt */
 } Tree;
 
 typedef struct Trees {
@@ -46,6 +47,9 @@ void trees_plant(Trees *t, const Land *land, Uint64 seed);
  * scale), from the ground to its top. The world wraps, so the nearest copy
  * of each tree counts. */
 int trees_hit(const Trees *t, Vec3 p);
+
+/* How many living trees are blighted. */
+int trees_blighted(const Trees *t);
 
 /* The height of a tree's top above the sea's 0. */
 float tree_top(const Tree *tree);

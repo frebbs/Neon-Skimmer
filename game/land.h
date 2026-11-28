@@ -23,10 +23,15 @@
  * is 64 KB, which is why a World is never put on the stack. */
 enum { LAND_CELLS = 128 };
 
+/* The most landing pads a land has: the home pad and its outposts. */
+enum { LAND_PADS_MAX = 8 };
+
 typedef struct Land {
     float height[LAND_CELLS][LAND_CELLS];   /* [j][i]: row j (north), column i (east), in game units */
     float sea_level;                        /* the height of the sea: no corner is lower */
-    int   pad_i, pad_j;                     /* the home pad's middle corner */
+    int   pad_i, pad_j;                     /* the home pad's middle corner (also pads 0) */
+    int   pad_count;                        /* pads in use: the home pad, then the outposts */
+    int   pads_i[LAND_PADS_MAX], pads_j[LAND_PADS_MAX];   /* each pad's middle corner */
 } Land;
 
 /* Wraps any whole number into 0 .. LAND_CELLS - 1 (negative ones too). */
@@ -36,7 +41,9 @@ static inline int land_wrap(int i)
 }
 
 /* Fills the land from 'seed' and the tuning values (tune.land_*): rolling
- * noise, flattened into sea below the sea level, and a flat home pad. */
+ * noise, flattened into sea below the sea level, a flat home pad in the
+ * middle of the world and up to tune.land_outposts flat outpost pads, on
+ * dry land and well apart. Every pad is a SAFE landing spot. */
 void land_generate(Land *land, Uint64 seed);
 
 /* The height of corner (i, j); any i and j, wrapped. */
@@ -48,6 +55,20 @@ float land_height_at(const Land *land, float x, float z);
 
 /* True if tile (i, j) is sea: all four of its corners at the sea level. */
 bool land_tile_is_sea(const Land *land, int i, int j);
+
+/* The pad that tile (i, j) is part of (0 = the home pad), or -1. A pad's
+ * tiles are the square of tune.land_pad_radius tiles each way round its
+ * middle corner. */
+int land_pad_at(const Land *land, int i, int j);
+
+/* True if tile (i, j) is within 'margin' tiles of any pad's tiles. */
+bool land_near_pad(const Land *land, int i, int j, int margin);
+
+/* The signed distance from 'a' to 'b' round the wrapping grid (-64 .. 63). */
+static inline int land_delta(int a, int b)
+{
+    return land_wrap(b - a + LAND_CELLS / 2) - LAND_CELLS / 2;
+}
 
 /* The width (and depth) of the whole world in game units. */
 float land_world_size(void);

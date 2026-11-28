@@ -137,6 +137,11 @@ TI(land_pad_ramp, 0, 16,
 TF(land_pad_height, 0.0f, 5000.0f,
    "how high the pad sits above the sea, units")
 
+TI(land_outposts, 0, 7,
+   "how many outpost pads besides the home pad (safe places to land and refuel)")
+TI(land_outpost_spacing, 4, 64,
+   "tiles (each way) at least between two pads")
+
 TSECTION("The view: camera and landscape drawing")
 TF(view_follow_rate, 0.0f, 50.0f,
    "how fast the camera swings round behind the craft's travel, per second (0 = always faces north)")
@@ -171,6 +176,54 @@ TF(sea_line_brightness, 0.0f, 10.0f,
 TF(sea_shimmer_speed, 0.0f, 20.0f,
    "speed of the light rolling across the sea, radians per second")
 
+TSECTION("The blight, the shots and the score")
+TF(blight_step_time, 0.05f, 10.0f,
+   "seconds between two spreading steps of the blight")
+TF(blight_spread_chance, 0.0f, 1.0f,
+   "at a step, the chance a blighted tile passes it to a neighbour (wave 1, Normal)")
+TF(blight_spread_gain, 0.0f, 10.0f,
+   "x how much faster it spreads when the wave pressure is at its top (1 = twice)")
+TI(blight_sources_base, 1, 64,
+   "blight sources in wave 1")
+TI(blight_sources_per_wave, 0, 16,
+   "more sources each wave after the first")
+TI(blight_sources_max, 1, 64,
+   "the most sources a wave starts with")
+TI(blight_source_distance, 0, 64,
+   "tiles (each way) at least between the home pad and a source")
+TI(blight_pad_margin, 0, 8,
+   "tiles round every pad that the blight never takes")
+TF(blight_lose_share, 0.01f, 1.0f,
+   "the game is lost when the blight covers this share of the land")
+TF(shot_speed, 0.0f, 10000.0f,
+   "speed of a shot leaving the nose (the craft's own is added), units per second")
+TF(shot_gravity, 0.0f, 10000.0f,
+   "how hard gravity pulls a shot down, units per second per second")
+TF(shot_life, 0.1f, 20.0f,
+   "seconds a shot lasts if it hits nothing")
+TF(shot_cooldown, 0.0f, 5.0f,
+   "seconds between two shots with FIRE held")
+TF(shot_muzzle, 0.0f, 1000.0f,
+   "how far ahead of the craft's middle a shot starts, units")
+TI(shot_clean_radius, 0, 8,
+   "tiles (each way) round where a shot lands that it cleans")
+TI(score_blight_tile, 0, 100000,
+   "points for each blighted tile cleaned")
+TI(score_tree_burned, 0, 100000,
+   "points for a blighted tree burnt")
+TI(wave_clear_bonus, 0, 1000000,
+   "points for clearing a wave, times the wave number")
+
+TSECTION("Pictures (assets/sprites/atlas.png)")
+TF(land_texture_brightness, 0.0f, 4.0f,
+   "brightness of the land's pictures (when the atlas is there)")
+TF(land_line_textured, 0.0f, 4.0f,
+   "the tile outlines' brightness over the pictures, as a share of the plain one (0: no grid)")
+TF(tree_picture_scale, 0.1f, 5.0f,
+   "a tree picture's height, times the tree's (the picture has its trunk and roots)")
+TF(tree_picture_brightness, 0.0f, 4.0f,
+   "brightness of the tree pictures")
+
 TSECTION("Trees")
 TF(tree_height, 1.0f, 5000.0f,
    "height of a tree of scale 1, units")
@@ -189,6 +242,12 @@ TF(tree_line_brightness, 0.0f, 10.0f,
 TF(tree_orb_share, 0.0f, 1.0f,
    "the share of trees that are orbs rather than spires")
 
+TSECTION("The map")
+TF(hud_map_size, 50.0f, 600.0f,
+   "width and height of the map in the top right corner, units")
+TF(hud_map_alpha, 0.0f, 1.0f,
+   "how dark the map's background is, 0..1")
+
 TSECTION("Flight")
 TF(flight_gravity, 0.0f, 10000.0f,
    "how hard gravity pulls the craft down, units per second per second")
@@ -206,16 +265,48 @@ TF(flight_fuel_burn, 0.0f, 1000.0f,
    "fuel burnt per second at full thrust")
 TF(flight_refuel_rate, 0.0f, 10000.0f,
    "fuel gained per second while resting on the home pad")
-TF(flight_mouse_range, 1.0f, 2000.0f,
-   "how far the pointer is from the middle of the screen for the furthest lean, units")
 TF(flight_stick_lean, 0.0f, 1.0f,
-   "the lean a stick or key held all the way gives, as a share of the furthest")
+   "the lean the move keys (W A S D) or the left stick held all the way give, as a share of the furthest")
 TF(flight_half_thrust, 0.0f, 1.0f,
    "the gentle thrust (middle button, or DASH), as a share of the full")
 TF(craft_respawn_time, 0.0f, 30.0f,
    "seconds after a crash before the next craft waits on the pad")
 TF(craft_draw_size, 1.0f, 1000.0f,
    "drawn size of the craft, units of the world")
+
+TSECTION("Mouse-look and the aim")
+TF(look_mouse_turn, 0.0f, 0.1f,
+   "mouse-look: how far the camera turns per pixel the mouse moves sideways, radians")
+TF(look_mouse_aim, 0.0f, 0.1f,
+   "mouse-look: how far the aim tips per pixel the mouse moves up or down, radians")
+TF(look_stick_turn, 0.0f, 20.0f,
+   "how fast the right stick turns the camera at full push, radians per second")
+TF(look_stick_aim, 0.0f, 20.0f,
+   "how fast the right stick tips the aim at full push, radians per second")
+TF(aim_min_degrees, -45.0f, 89.0f,
+   "the shallowest aim (the farthest), degrees below level")
+TF(aim_max_degrees, -45.0f, 89.0f,
+   "the steepest aim (the nearest), degrees below level")
+
+TSECTION("The height hold and the guns' angle")
+TI(hold_default, 0, 1,
+   "1: every craft starts with the height hold on (E switches it); 0: off, the 1987 feel")
+TF(hold_gain, 0.0f, 20.0f,
+   "how strongly the hold steers towards its height: wanted climb per unit of height missing, per second")
+TF(hold_response, 0.0f, 50.0f,
+   "how quickly the hold reaches the climb it wants, per second")
+TF(hold_max_climb, 0.0f, 5000.0f,
+   "fastest climb the hold asks for, units per second")
+TF(hold_max_sink, 0.0f, 5000.0f,
+   "fastest sink the hold asks for, units per second")
+TF(hold_land_sink, 0.0f, 1000.0f,
+   "how fast the hold comes down to land at a height of 0, units per second (below the landing limits)")
+TF(hold_change_rate, 0.0f, 5000.0f,
+   "how fast the thrust buttons raise or lower the held height, units per second")
+TF(hold_max_height, 0.0f, 10000.0f,
+   "the highest height over the ground the hold keeps, units")
+TF(shot_pitch_degrees, -45.0f, 89.0f,
+   "the aim at the start of every flight, degrees below level")
 
 TSECTION("Piloting options: one column each (game/flight.h)")
 TFA(pilot_attitude_ease, 2, 0.0f, 100.0f,

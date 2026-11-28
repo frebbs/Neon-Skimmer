@@ -1,10 +1,15 @@
 /* =============================================================================
  * game/world.c: the rules of the game (see world.h)
  *
- * The flight prototype's rules: the land is made from the seed at the
- * start; every tick the controls become a FlightInput and the flight model
- * moves the craft (game/flight.c). A crash costs a life; the next craft
- * waits on the home pad, and the last life lost ends the game. Every tick runs the same steps in the same order, so
+ * The land, its trees and pads are made from the seed at the start. Each
+ * wave the blight starts from its sources and, once the wave is under way,
+ * spreads (game/blight.c). Every tick the controls become a FlightInput,
+ * the flight model moves the craft (game/flight.c) and FIRE sends shots
+ * from its nose (game/shots.c): a shot on the ground cleans the blight
+ * there, a shot on a blighted tree burns it. A crash (hard ground, a tree,
+ * the sea, or touching down on the blight) costs a life; the next craft
+ * waits on the home pad. The wave ends when the land is clean; the game
+ * ends with the last life, or when the blight covers too much of it. Every tick runs the same steps in the same order, so
  * a seed and the inputs always replay the same game.
  * The rules never play a sound or draw: they EMIT events (core/events.h);
  * the engine's listeners and world_draw.c do the rest.
@@ -27,7 +32,7 @@ static void emit(World *w, EventType type, int value)
         .type = type, .value = value, .x = w->craft.pos.x,
         .wave = w->wave, .lives = w->lives, .score = w->score,
         .difficulty = (int)w->difficulty, .mode = (int)w->mode,
-        .flawless = true, .perfect = true,
+        .flawless = !w->wave_life_lost, .perfect = true,
         .cheated = w->cheated || w->demo,
     };
     events_push(&w->events, &e);
@@ -39,9 +44,29 @@ static void set_phase(World *w, WorldPhase phase)
     w->phase_time = 0.0f;
 }
 
+int world_blight_sources(int wave)
+{
+    const int n = tune.blight_sources_base + (SDL_max(wave, 1) - 1) * tune.blight_sources_per_wave;
+    return SDL_clamp(n, 1, tune.blight_sources_max);
+}
+
+/* Points, times the difficulty's multiplier. */
+static void add_score(World *w, int points)
+{
+    const int gained = (int)((float)points * difficulty_profile(w->difficulty)->score_multiplier + 0.5f);
+    if (gained <= 0) return;
+    w->score += gained;
+    emit(w, EVT_SCORE_CHANGED, gained);
+}
+
 static void start_wave(World *w, int wave)
 {
     w->wave = wave;
+    w->wave_life_lost = false;
+    /* CLASSIC brings the same waves every game: its randomness restarts
+     * from the wave's number. The other modes carry on from the seed. */
+    if (w->mode == MODE_CLASSIC) rng_seed(&w->rng, 1000u + (Uint64)wave, 1u);
+    blight_seed(&w->blight, &w->land, &w->rng, world_blight_sources(wave));
     set_phase(w, PHASE_WAVE_INTRO);
     emit(w, EVT_WAVE_STARTED, 0);
 }
@@ -62,6 +87,9 @@ static void spawn_craft(World *w)
     w->alive = true;
     w->dead_time = 0.0f;
     w->cam_yaw = w->cam_prev_yaw = 0.0f;   /* every flight starts facing north */
+    w->aim_pitch = tune.shot_pitch_degrees * SDL_PI_F / 180.0f;
+    w->hold_on = tune.hold_default != 0;
+    w->hold_height = 0.0f;                  /* resting on the pad: climb to take off */
 }
 
 void world_start(World *w, const GameSetup *setup)
@@ -89,6 +117,7 @@ void world_start(World *w, const GameSetup *setup)
     w->land_seed = (w->mode == MODE_CLASSIC) ? (Uint64)CLASSIC_LAND_SEED : s.seed;
     land_generate(&w->land, w->land_seed);
     trees_plant(&w->trees, &w->land, w->land_seed);
+    blight_init(&w->blight, &w->land);
     w->piloting = (s.piloting >= 0 && s.piloting < PILOTING_COUNT) ? s.piloting : PILOTING_CLASSIC;
     spawn_craft(w);
 
@@ -96,44 +125,147 @@ void world_start(World *w, const GameSetup *setup)
     start_wave(w, 1);
 }
 
+/* The highest ground under the craft now and where it will be in the next
+ * second and a half, so the hold climbs before a hill, not into it. */
+static float ground_ahead(const World *w)
+{
+    const Craft *c = &w->craft;
+    float g = land_height_at(&w->land, c->pos.x, c->pos.z);
+    for (int s = 1; s <= 3; s++) {
+        const float t = 0.5f * (float)s;
+        g = SDL_max(g, land_height_at(&w->land, c->pos.x + c->vel.x * t, c->pos.z + c->vel.z * t));
+    }
+    return g;
+}
+
+/* The height hold's thrust: the climb or sink it wants towards its height
+ * over the ground ahead, then the push that gives it, as a share of the
+ * engine's full thrust (along the craft's lean). At a height of 0 it comes
+ * down at a steady, gentle rate until it lands, and then rests. */
+static float hold_throttle(const World *w)
+{
+    const Craft *c = &w->craft;
+    if (c->landed && w->hold_height <= 0.0f) return 0.0f;
+    float want_vy;
+    if (w->hold_height <= 0.0f) {
+        want_vy = -tune.hold_land_sink;
+    } else {
+        const float target = flight_rest_height(ground_ahead(w)) + w->hold_height;
+        want_vy = clampf((target - c->pos.y) * tune.hold_gain, -tune.hold_max_sink, tune.hold_max_climb);
+    }
+    const float need = (want_vy - c->vel.y) * tune.hold_response + tune.flight_gravity;
+    const float up = SDL_max(flight_axis(c->attitude).y, 0.2f);
+    return clampf(need / (tune.flight_thrust * up), 0.0f, 1.0f);
+}
+
+/* USE (E, pad Y) switches the hold on and off; switched on, it holds the
+ * height the craft is at. While on, JUMP (Space, pad A) raises the held
+ * height and DASH (Shift, left shoulder) lowers it; lowered to 0, the craft
+ * lands. */
+static void update_hold(World *w, const Input *in, float dt)
+{
+    const Craft *c = &w->craft;
+    if (input_pressed(in, ACTION_USE)) {
+        w->hold_on = !w->hold_on;
+        const float above = c->pos.y - flight_rest_height(land_height_at(&w->land, c->pos.x, c->pos.z));
+        w->hold_height = c->landed ? 0.0f : clampf(above, 0.0f, tune.hold_max_height);
+    }
+    if (!w->hold_on) return;
+    const bool up = input_down(in, ACTION_JUMP);
+    const bool down = input_down(in, ACTION_DASH);
+    w->hold_height = clampf(w->hold_height + ((float)up - (float)down) * tune.hold_change_rate * dt, 0.0f, tune.hold_max_height);
+}
+
+void world_look(World *w, const Input *in, float dt)
+{
+    w->cam_yaw += in->mouse_dx * tune.look_mouse_turn + in->look_x * tune.look_stick_turn * dt;
+    const float deg = SDL_PI_F / 180.0f;
+    /* Up the screen (negative) aims farther, at a shallower angle. */
+    w->aim_pitch = clampf(w->aim_pitch + in->mouse_dy * tune.look_mouse_aim + in->look_y * tune.look_stick_aim * dt,
+                          tune.aim_min_degrees * deg, tune.aim_max_degrees * deg);
+}
+
 FlightInput world_controls(World *w, const Input *in)
 {
     FlightInput f = { .attitude = { 0.0f, 0.0f }, .throttle = 0.0f };
-    /* The device that moved last steers. The stick and the keys give a
-     * lean towards where they push (up = north); the pointer's distance
-     * from the middle of the screen gives the lean (up the screen = north). */
-    const Vec2 stick = vec2(in->move_x, -in->move_y);
-    if (vec2_length(stick) > 0.05f) w->use_mouse = false;
-    else if (in->mouse_seen && in->mouse_moved) w->use_mouse = true;
-    Vec2 screen;   /* the lean as seen on the screen: x right, y away from the camera */
-    if (w->use_mouse && in->mouse_seen) {
-        screen = vec2((in->mouse_x - (float)GAME_WIDTH * 0.5f) / tune.flight_mouse_range,
-                      -(in->mouse_y - (float)GAME_HEIGHT * 0.5f) / tune.flight_mouse_range);
-    } else {
-        screen = vec2_scale(stick, tune.flight_stick_lean);
-    }
-    /* The screen's "away" is the camera's facing: turn the lean by the
-     * camera's yaw to get it over the ground (x east, y north). */
+    /* The move keys or the left stick lean the craft: up (W) away from the
+     * camera, right (D) to its right. Turned by the camera's yaw to get the
+     * lean over the ground (x east, y north). */
+    const Vec2 screen = vec2_scale(vec2(in->move_x, -in->move_y), tune.flight_stick_lean);
     const float s = SDL_sinf(w->cam_yaw), c = SDL_cosf(w->cam_yaw);
     f.attitude = vec2(screen.x * c + screen.y * s, -screen.x * s + screen.y * c);
-    /* Left button or JUMP (Space, pad A): full thrust. Middle button or
-     * DASH (Shift, left shoulder): the gentle thrust, for hovering. */
-    if (in->mouse_down[INPUT_MOUSE_LEFT] || input_down(in, ACTION_JUMP)) {
-        f.throttle = 1.0f;
-    } else if (in->mouse_down[INPUT_MOUSE_MIDDLE] || input_down(in, ACTION_DASH)) {
-        f.throttle = tune.flight_half_thrust;
+    /* With the height hold on, the autopilot works the engine. */
+    if (w->hold_on) {
+        f.throttle = hold_throttle(w);
+        return f;
     }
+    /* Hold off: JUMP (Space, pad A) full thrust, DASH (Shift, left shoulder) the gentle thrust. */
+    if (input_down(in, ACTION_JUMP)) f.throttle = 1.0f;
+    else if (input_down(in, ACTION_DASH)) f.throttle = tune.flight_half_thrust;
     return f;
 }
 
 static void crash(World *w)
 {
+    w->wave_life_lost = true;
     w->alive = false;
     w->dead_time = 0.0f;
     w->craft.vel = vec3(0.0f, 0.0f, 0.0f);
     w->craft.throttle = 0.0f;
     if (!w->cheat_infinite_lives) w->lives--;
     emit(w, EVT_PLAYER_HIT, 0);
+}
+
+Vec3 world_gun_direction(float yaw, float pitch)
+{
+    const float cp = SDL_cosf(pitch);
+    return vec3(SDL_sinf(yaw) * cp, -SDL_sinf(pitch), SDL_cosf(yaw) * cp);
+}
+
+bool world_aim(const World *w, Vec3 *impact)
+{
+    const Craft *c = &w->craft;
+    const Vec3 gun = world_gun_direction(w->cam_yaw, w->aim_pitch);
+    return shots_predict(vec3_add(c->pos, vec3_scale(gun, tune.shot_muzzle)), vec3_add(c->vel, vec3_scale(gun, tune.shot_speed)), &w->land, impact);
+}
+
+/* The left button, or FIRE (Ctrl, pad X): a shot from the guns, along the
+ * aim, whenever the cooldown allows. */
+static void fire(World *w, const Input *in, float dt)
+{
+    if (w->fire_cooldown > 0.0f) w->fire_cooldown -= dt;
+    const bool held = input_down(in, ACTION_FIRE) || in->mouse_down[INPUT_MOUSE_LEFT];
+    if (!held || w->fire_cooldown > 0.0f || !w->alive) return;
+    const Craft *c = &w->craft;
+    const Vec3 gun = world_gun_direction(w->cam_yaw, w->aim_pitch);
+    const Vec3 from = vec3_add(c->pos, vec3_scale(gun, tune.shot_muzzle));
+    if (!shots_fire(w->shots, from, vec3_add(c->vel, vec3_scale(gun, tune.shot_speed)))) return;
+    w->fire_cooldown = tune.shot_cooldown;
+    emit(w, EVT_SHOT_FIRED, 0);
+}
+
+/* What this tick's shots hit: the ground (cleaning the blight there) or a
+ * tree (burning it, if it is blighted; a healthy tree just stops it). */
+static void update_shots(World *w, float dt)
+{
+    ShotHit hits[SHOT_HITS_MAX];
+    const int n = shots_step(w->shots, &w->land, &w->trees, dt, hits);
+    for (int k = 0; k < n; k++) {
+        const ShotHit *h = &hits[k];
+        if (h->kind == SHOT_HIT_GROUND) {
+            const int cleaned = blight_clean(&w->blight, h->at.x, h->at.z, tune.shot_clean_radius);
+            if (cleaned > 0) {
+                emit(w, EVT_BLIGHT_CLEARED, cleaned);
+                add_score(w, tune.score_blight_tile * cleaned);
+            }
+        } else if (h->tree >= 0 && w->trees.items[h->tree].blighted) {
+            Tree *t = &w->trees.items[h->tree];
+            t->active = false;
+            blight_clean(&w->blight, t->base.x, t->base.z, 0);
+            emit(w, EVT_TREE_BURNED, 0);
+            add_score(w, tune.score_tree_burned);
+        }
+    }
 }
 
 /* One tick of the craft: flown while alive, and after a crash, the next
@@ -153,6 +285,7 @@ static void update_craft(World *w, const Input *in, float dt)
         spawn_craft(w);
         return;
     }
+    update_hold(w, in, dt);
     const FlightInput f = world_controls(w, in);
     const FlightOutcome outcome = flight_step(&w->craft, &w->land, &f, w->piloting, w->cheat_immortal, dt);
     /* The trees are solid: the craft's underside inside one is a crash. */
@@ -161,25 +294,32 @@ static void update_craft(World *w, const Input *in, float dt)
         crash(w);
         return;
     }
+    /* Resting on the blight is death: touching down on it, or it spreading under a landed craft. */
+    if (outcome != FLIGHT_CRASHED && w->craft.landed && !w->craft.on_pad && !w->cheat_immortal
+        && blight_at(&w->blight, w->craft.pos.x, w->craft.pos.z)) {
+        crash(w);
+        return;
+    }
     switch (outcome) {
     case FLIGHT_CRASHED:  crash(w); break;
-    case FLIGHT_LANDED:   emit(w, EVT_LANDED, w->craft.on_pad ? 1 : 0); break;
+    case FLIGHT_LANDED: {
+        const float tile = tune.land_tile_size;
+        const int pad = land_pad_at(&w->land, (int)SDL_floorf(w->craft.pos.x / tile), (int)SDL_floorf(w->craft.pos.z / tile));
+        emit(w, EVT_LANDED, pad < 0 ? 0 : pad == 0 ? 1 : 2);
+        break;
+    }
     case FLIGHT_FUEL_OUT: emit(w, EVT_FUEL_OUT, 0); break;
     case FLIGHT_TOOK_OFF:
     case FLIGHT_FLYING:   break;
     }
 }
 
-/* The chase camera: it swings round to face the way the craft travels over
- * the ground, faster the faster the craft goes; nearly still, it stays as
- * it is. A follow rate of 0 keeps it facing north. */
+/* The camera's own swing (besides mouse-look): with a follow rate above 0
+ * it also turns towards the way the craft travels over the ground, faster
+ * the faster it goes. 0 (the default): only the player turns it. */
 static void update_camera(World *w, float dt)
 {
-    w->cam_prev_yaw = w->cam_yaw;
-    if (tune.view_follow_rate <= 0.0f) {
-        w->cam_yaw = w->cam_prev_yaw = 0.0f;
-        return;
-    }
+    if (tune.view_follow_rate <= 0.0f) return;
     const Vec3 v = w->craft.vel;
     const float speed = SDL_sqrtf(v.x * v.x + v.z * v.z);
     const float min_speed = SDL_max(1.0f, tune.view_follow_min_speed);
@@ -189,25 +329,53 @@ static void update_camera(World *w, float dt)
     w->cam_yaw += angle_delta(w->cam_yaw, target) * SDL_min(1.0f, tune.view_follow_rate * eagerness * dt);
 }
 
+/* The blight's turn: it spreads (faster in later waves and on harder
+ * levels); the wave ends when it is gone, the game when it covers too much. */
+static void update_blight(World *w, float dt)
+{
+    const float chance = tune.blight_spread_chance * (1.0f + tune.blight_spread_gain * wave_pressure(w->wave, w->difficulty));
+    const int trees = blight_update(&w->blight, &w->trees, &w->rng, chance, dt);
+    if (trees > 0) emit(w, EVT_TREE_BLIGHTED, trees);
+    if (w->blight.grid.count == 0 && trees_blighted(&w->trees) == 0) {
+        emit(w, EVT_WAVE_CLEARED, 0);
+        add_score(w, tune.wave_clear_bonus * w->wave);
+        set_phase(w, PHASE_WAVE_CLEAR);
+    } else if (blight_share(&w->blight) >= tune.blight_lose_share) {
+        set_phase(w, PHASE_GAME_OVER);
+        emit(w, EVT_GAME_OVER, 1);   /* value 1: the land was lost (0: the last craft) */
+    }
+}
+
 void world_update(World *w, const Input *in, float dt)
 {
     events_clear(&w->events);
+    w->cam_prev_yaw = w->cam_yaw;   /* (for drawing between ticks: the look and the camera's swing change it) */
     w->time       += dt;
     w->phase_time += dt;
     particles_update(&w->particles, dt);
 
     switch (w->phase) {
     case PHASE_WAVE_INTRO:
+        world_look(w, in, dt);
         update_craft(w, in, dt);
+        fire(w, in, dt);
+        update_shots(w, dt);
         update_camera(w, dt);
         if (w->phase_time >= tune.wave_intro_time) set_phase(w, PHASE_PLAYING);
         break;
     case PHASE_PLAYING:
+        world_look(w, in, dt);
         update_craft(w, in, dt);
+        fire(w, in, dt);
+        update_shots(w, dt);
         update_camera(w, dt);
+        if (w->phase == PHASE_PLAYING) update_blight(w, dt);
         break;
     case PHASE_WAVE_CLEAR:
+        world_look(w, in, dt);
         update_craft(w, in, dt);
+        fire(w, in, dt);
+        update_shots(w, dt);
         update_camera(w, dt);
         if (w->phase_time >= tune.wave_clear_time) start_wave(w, w->wave + 1);
         break;
@@ -250,7 +418,9 @@ void world_set_speed(World *w, int percent)
 
 float world_music_intensity(const World *w)
 {
-    return w->phase == PHASE_PLAYING ? 0.5f : 0.3f;   /* nothing to fight yet: calm */
+    /* Calm between waves; rising with the share of the land the blight holds. */
+    if (w->phase != PHASE_PLAYING) return 0.3f;
+    return SDL_min(1.0f, 0.4f + blight_share(&w->blight) / SDL_max(0.01f, tune.blight_lose_share));
 }
 
 void world_apply_autofire(const World *w, Input *in)
@@ -278,8 +448,11 @@ void world_cheat_clear_wave(World *w)
 {
     if (w->phase != PHASE_PLAYING) return;
     w->cheated = true;
-    emit(w, EVT_WAVE_CLEARED, 0);
-    set_phase(w, PHASE_WAVE_CLEAR);
+    /* Every blighted tile cleaned and every blighted tree gone: the next tick ends the wave. */
+    blight_clean(&w->blight, 0.0f, 0.0f, LAND_CELLS);
+    for (int n = 0; n < w->trees.count; n++) {
+        if (w->trees.items[n].blighted) w->trees.items[n].active = false;
+    }
 }
 
 void world_cheat_skip_wave(World *w)

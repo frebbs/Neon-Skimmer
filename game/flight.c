@@ -35,6 +35,14 @@ Vec3 flight_axis(Vec2 attitude)
     return vec3(attitude.x * s, SDL_cosf(tilt), attitude.y * s);
 }
 
+Vec3 flight_nose(Vec2 attitude, float yaw)
+{
+    const Vec3 up = flight_axis(attitude);
+    const Vec3 facing = vec3(SDL_sinf(yaw), 0.0f, SDL_cosf(yaw));
+    /* The facing, less its part along the axis: what is left is at right angles to it. */
+    return vec3_normalise(vec3_sub(facing, vec3_scale(up, vec3_dot(facing, up))), facing);
+}
+
 float flight_rest_height(float ground)
 {
     return ground + tune.flight_clearance;
@@ -62,15 +70,11 @@ static void wrap_axis(float *pos, float *prev, float size)
     }
 }
 
-/* True if the home pad is under (x, z). */
+/* True if a landing pad is under (x, z). */
 static bool over_pad(const Land *land, float x, float z)
 {
-    const float tile = tune.land_tile_size, half = (float)tune.land_pad_radius * tile;
-    const float size = land_world_size();
-    /* The shortest way round the wrapping world from the pad's middle. */
-    float dx = SDL_fmodf(x - (float)land->pad_i * tile + size * 1.5f, size) - size * 0.5f;
-    float dz = SDL_fmodf(z - (float)land->pad_j * tile + size * 1.5f, size) - size * 0.5f;
-    return SDL_fabsf(dx) <= half && SDL_fabsf(dz) <= half;
+    const float tile = tune.land_tile_size;
+    return land_pad_at(land, (int)SDL_floorf(x / tile), (int)SDL_floorf(z / tile)) >= 0;
 }
 
 /* Judges a touch-down: a landing, or a crash. */

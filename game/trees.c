@@ -10,19 +10,12 @@
 /* Noise layers of their own, so trees never line up with the land's hills. */
 enum { SALT_FOREST = 20, SALT_CHANCE = 21, SALT_JITTER_X = 22, SALT_JITTER_Z = 23, SALT_SIZE = 24, SALT_KIND = 25, SALT_TURN = 26 };
 
-/* The signed distance from 'a' to 'b' round the wrapping grid. */
-static int wrapped_delta(int a, int b)
-{
-    return land_wrap(b - a + LAND_CELLS / 2) - LAND_CELLS / 2;
-}
-
 /* True if tile (i, j) may hold a tree: land, off the pad (and its ramp),
  * and not too steep (the height change across the tile, per unit). */
 static bool fertile(const Land *land, int i, int j)
 {
     if (land_tile_is_sea(land, i, j)) return false;
-    const int keep_clear = tune.land_pad_radius + tune.land_pad_ramp + 1;
-    if (SDL_abs(wrapped_delta(land->pad_i, i)) <= keep_clear && SDL_abs(wrapped_delta(land->pad_j, j)) <= keep_clear) return false;
+    if (land_near_pad(land, i, j, tune.land_pad_ramp + 1)) return false;
     const float h[4] = { land_corner(land, i, j), land_corner(land, i + 1, j), land_corner(land, i, j + 1), land_corner(land, i + 1, j + 1) };
     float lo = h[0], hi = h[0];
     for (int k = 1; k < 4; k++) {
@@ -56,6 +49,13 @@ void trees_plant(Trees *t, const Land *land, Uint64 seed)
             };
         }
     }
+}
+
+int trees_blighted(const Trees *t)
+{
+    int n = 0;
+    for (int k = 0; k < t->count; k++) n += t->items[k].active && t->items[k].blighted;
+    return n;
 }
 
 float tree_top(const Tree *tree)

@@ -9,7 +9,7 @@
 #   event           what counts: an event name from core/events.c (game_started,
 #                   wave_cleared, shot_fired, score_changed, combo_changed,
 #                   game_over...) or one of the game's own from game/events.def
-#                   (landed, fuel_out)
+#                   (landed, fuel_out, blight_cleared, tree_burned, tree_blighted)
 #   count           how many matching events unlock it (default 1)
 #   scope           lifetime (default: adds up over all games) or game
 #   filters         min_wave, min_score, min_difficulty (easy/normal/hard/insane),
@@ -46,6 +46,26 @@ icon  = skill
 name  = RUNNING ON EMPTY
 desc  = RUN THE TANK DRY
 event = fuel_out
+
+[first_cleanse]
+name  = FIRST CLEANSE
+desc  = SHOOT THE BLIGHT OFF THE LAND
+event = blight_cleared
+icon  = kill
+
+[forester]
+name  = FORESTER
+desc  = BURN 50 BLIGHTED TREES
+event = tree_burned
+count = 50
+icon  = kill
+
+[outpost]
+name  = OUTPOST
+desc  = LAND ON AN OUTPOST PAD
+event = landed
+value = 2
+icon  = skill
 
 [clear_skies]
 name  = CLEAR SKIES

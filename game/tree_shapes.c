@@ -53,10 +53,15 @@ static const Mesh3 MESHES[TREE_KIND_COUNT] = {
     [TREE_ORB]   = { ORB_POINTS, COUNT(ORB_POINTS), ORB_LINES, COUNT(ORB_LINES), ORB_FACES, COUNT(ORB_FACES) },
 };
 
-/* Lime spires and sea-green orbs, on amber trunks. */
+/* Lime spires and sea-green orbs, on amber trunks; once blighted, crimson
+ * and magenta on a dead grey trunk. */
 static const Color PALETTES[TREE_KIND_COUNT][3] = {
     [TREE_SPIRE] = { { 0.9f, 0.55f, 0.2f, 1.0f }, { 0.45f, 1.0f, 0.3f, 1.0f }, { 0.03f, 0.14f, 0.03f, 1.0f } },
     [TREE_ORB]   = { { 0.9f, 0.55f, 0.2f, 1.0f }, { 0.2f, 1.0f, 0.7f, 1.0f }, { 0.02f, 0.13f, 0.09f, 1.0f } },
+};
+static const Color BLIGHTED[TREE_KIND_COUNT][3] = {
+    [TREE_SPIRE] = { { 0.5f, 0.45f, 0.5f, 1.0f }, { 1.0f, 0.12f, 0.3f, 1.0f }, { 0.18f, 0.0f, 0.05f, 1.0f } },
+    [TREE_ORB]   = { { 0.5f, 0.45f, 0.5f, 1.0f }, { 1.0f, 0.25f, 0.8f, 1.0f }, { 0.16f, 0.0f, 0.12f, 1.0f } },
 };
 
 const Mesh3 *tree_mesh(TreeKind kind)
@@ -64,7 +69,8 @@ const Mesh3 *tree_mesh(TreeKind kind)
     return &MESHES[(kind >= 0 && kind < TREE_KIND_COUNT) ? kind : TREE_SPIRE];
 }
 
-const Color *tree_palette(TreeKind kind)
+const Color *tree_palette(TreeKind kind, bool blighted)
 {
-    return PALETTES[(kind >= 0 && kind < TREE_KIND_COUNT) ? kind : TREE_SPIRE];
+    const TreeKind k = (kind >= 0 && kind < TREE_KIND_COUNT) ? kind : TREE_SPIRE;
+    return blighted ? BLIGHTED[k] : PALETTES[k];
 }
