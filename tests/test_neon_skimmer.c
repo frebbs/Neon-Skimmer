@@ -18,7 +18,10 @@
 #include "core/paths.h"
 
 #include "game/land.h"
-#include "game/view3d.h"
+#include "game/render3d/mesh3d.h"
+#include "game/render3d/painter3d.h"
+#include "game/render3d/view3d.h"
+#include "game/trees.h"
 
 /* Runs the intro out, so the game is in PHASE_PLAYING. */
 static void to_playing(World *w, Input *in)
@@ -26,13 +29,16 @@ static void to_playing(World *w, Input *in)
     run_ticks(w, in, (int)(tune.wave_intro_time * (float)GAME_TICK_RATE) + 2);
 }
 
-/* ---- game/view3d.h: the projection ------------------------------------- */
+/* ---- render3d: the engine candidates ------------------------------------ */
+
+static const Vec2 SCREEN = { 1920.0f, 1080.0f };
+static const Vec2 MIDDLE = { 960.0f, 540.0f };
 
 static void test_projection(void)
 {
     View3 v;
-    const Vec2 mid = vec2(960.0f, 540.0f);
-    view3_init(&v, vec3(0.0f, 0.0f, 0.0f), 0.0f, SDL_PI_F * 0.5f, 1920.0f, mid, 1.0f);   /* level, 90 degrees across */
+    const Vec2 mid = MIDDLE;
+    view3_init(&v, vec3(0.0f, 0.0f, 0.0f), 0.0f, 0.0f, SDL_PI_F * 0.5f, SCREEN, mid, 1.0f);   /* north, level, 90 degrees across */
     Vec2 s;
     float depth = 0.0f;
     /* Straight ahead: the middle of the screen, at its distance. */
@@ -46,8 +52,71 @@ static void test_projection(void)
     /* Behind the camera, or nearer than the near plane: not drawn. */
     CHECK(!view3_project(&v, vec3(0.0f, 0.0f, -10.0f), &s, NULL) && !view3_project(&v, vec3(0.0f, 0.0f, 0.5f), &s, NULL));
     /* Pitched down: a point below and ahead comes up towards the middle. */
-    view3_init(&v, vec3(0.0f, 0.0f, 0.0f), SDL_PI_F / 4.0f, SDL_PI_F * 0.5f, 1920.0f, mid, 1.0f);
+    view3_init(&v, vec3(0.0f, 0.0f, 0.0f), 0.0f, SDL_PI_F / 4.0f, SDL_PI_F * 0.5f, SCREEN, mid, 1.0f);
     CHECK(view3_project(&v, vec3(0.0f, -100.0f, 100.0f), &s, NULL) && SDL_fabsf(s.y - mid.y) < 0.01f);
+    /* Turned a quarter to face east: east is ahead, north is to the LEFT. */
+    view3_init(&v, vec3(0.0f, 0.0f, 0.0f), SDL_PI_F * 0.5f, 0.0f, SDL_PI_F * 0.5f, SCREEN, mid, 1.0f);
+    CHECK(view3_project(&v, vec3(100.0f, 0.0f, 0.0f), &s, &depth) && SDL_fabsf(s.x - mid.x) < 0.01f && SDL_fabsf(depth - 100.0f) < 0.01f);
+    CHECK(view3_project(&v, vec3(100.0f, 0.0f, 50.0f), &s, NULL) && s.x < mid.x);
+    CHECK(view3_depth(&v, vec3(0.0f, 0.0f, 100.0f)) < 0.01f);   /* due north is beside it, not ahead */
+    const Vec3 f = view3_forward_flat(&v), r = view3_right(&v);
+    CHECK(SDL_fabsf(f.x - 1.0f) < 0.001f && SDL_fabsf(r.z + 1.0f) < 0.001f);   /* facing east, its right is south */
+    /* The cheap visibility test: in front and inside the view, yes; behind, beyond the reach or far off to a side, no. */
+    CHECK(view3_sphere_visible(&v, vec3(500.0f, 0.0f, 0.0f), 10.0f, 1000.0f));
+    CHECK(!view3_sphere_visible(&v, vec3(-500.0f, 0.0f, 0.0f), 10.0f, 1000.0f));
+    CHECK(!view3_sphere_visible(&v, vec3(2000.0f, 0.0f, 0.0f), 10.0f, 1000.0f));
+    CHECK(!view3_sphere_visible(&v, vec3(100.0f, 0.0f, 900.0f), 10.0f, 1000.0f));
+    CHECK(view3_sphere_visible(&v, vec3(100.0f, 0.0f, 120.0f), 30.0f, 1000.0f));   /* reaching in from just off the edge */
+    /* angle_delta takes the short way round. */
+    CHECK(SDL_fabsf(angle_delta(3.0f, -3.0f) - (2.0f * SDL_PI_F - 6.0f)) < 0.001f);
+}
+
+static void test_painter(void)
+{
+    static Painter3 p;   /* big: static */
+    painter3_clear(&p);
+    painter3_add(&p, 10.0f, 1, 100);
+    painter3_add(&p, 50.0f, 2, 200);
+    painter3_add(&p, 10.0f, 3, 300);
+    painter3_add(&p, 30.0f, 4, 400);
+    painter3_sort(&p);
+    /* Far first; equal depths in the order they were added. */
+    CHECK(p.count == 4 && p.items[0].index == 200 && p.items[1].index == 400 && p.items[2].index == 100 && p.items[3].index == 300);
+    painter3_clear(&p);
+    for (int i = 0; i < PAINTER3_MAX + 5; i++) painter3_add(&p, (float)i, 0, (Uint32)i);
+    CHECK(p.count == PAINTER3_MAX && p.dropped == 5);
+}
+
+/* A renderer that only collects vertices (no window, no GPU): enough to
+ * count what a drawing call produced. */
+static Renderer *collecting_renderer(void)
+{
+    static Renderer r;
+    static Vertex vertices[RENDERER_MAX_VERTICES];
+    SDL_memset(&r, 0, sizeof r);
+    r.vertices = vertices;
+    r.scale = 1.0f;
+    return &r;
+}
+
+static void test_mesh(void)
+{
+    static const Vec3 POINTS[] = { { 0, 0, 0 }, { 0, 1, 0 }, { -1, 1, 0 }, { 1, 1, 0 }, { 0, 2, 0 } };
+    static const Mesh3Line LINES[] = { { 0, 1, 0 } };
+    static const Mesh3Face FACES[] = { { 2, 3, 4, 1, 0, MESH3_EDGES_ALL } };
+    const Mesh3 mesh = { POINTS, 5, LINES, 1, FACES, 1 };
+    const Color palette[2] = { { 1, 1, 1, 1 }, { 0.1f, 0.1f, 0.1f, 1 } };
+    const Mesh3Style style = { .palette = palette, .line_width = 2.0f, .brightness = 1.0f };
+    View3 v;
+    view3_init(&v, vec3(0.0f, 1.0f, -10.0f), 0.0f, 0.0f, SDL_PI_F * 0.5f, SCREEN, MIDDLE, 1.0f);
+    Renderer *r = collecting_renderer();
+    mesh3_draw(r, &v, &mesh, vec3(0.0f, 0.0f, 0.0f), 1.0f, 0.0f, &style);
+    /* One line (6 vertices) and one face: its fill (3) and three outlines (18). */
+    CHECK(r->vertex_count == 6 + 3 + 18);
+    /* Behind the camera: nothing at all. */
+    r = collecting_renderer();
+    mesh3_draw(r, &v, &mesh, vec3(0.0f, 0.0f, -20.0f), 1.0f, 0.0f, &style);
+    CHECK(r->vertex_count == 0);
 }
 
 /* ---- game/land.h: the landscape ----------------------------------------- */
@@ -95,6 +164,34 @@ static void test_land(void)
         flat = flat && land_corner(&a, a.pad_i + d, a.pad_j) == pad && land_corner(&a, a.pad_i, a.pad_j - d) == pad;
     }
     CHECK(flat);
+}
+
+/* ---- game/trees.h: the forests -------------------------------------------- */
+
+static void test_trees(void)
+{
+    static Land land;
+    static Trees a, b;
+    land_generate(&land, 41);
+    trees_plant(&a, &land, 41);
+    trees_plant(&b, &land, 41);
+    CHECK(a.count > 50 && a.count <= TREE_MAX && SDL_memcmp(&a, &b, sizeof a) == 0);   /* woods, the same every time */
+    const float tile = tune.land_tile_size;
+    bool on_ground = true, dry = true, off_pad = true;
+    for (int n = 0; n < a.count; n++) {
+        const Tree *t = &a.items[n];
+        on_ground = on_ground && SDL_fabsf(t->base.y - land_height_at(&land, t->base.x, t->base.z)) < 0.01f;
+        dry = dry && !land_tile_is_sea(&land, (int)SDL_floorf(t->base.x / tile), (int)SDL_floorf(t->base.z / tile));
+        const int di = (int)SDL_floorf(t->base.x / tile) - land.pad_i, dj = (int)SDL_floorf(t->base.z / tile) - land.pad_j;
+        off_pad = off_pad && !(SDL_abs(di) <= tune.land_pad_radius && SDL_abs(dj) <= tune.land_pad_radius);
+    }
+    CHECK(on_ground && dry && off_pad);
+    /* Solid: inside the trunk's reach and below the top is a hit; above it or beside it, not. */
+    const Tree *t = &a.items[0];
+    CHECK(trees_hit(&a, vec3(t->base.x, t->base.y + 10.0f, t->base.z)) == 0);
+    CHECK(trees_hit(&a, vec3(t->base.x, tree_top(t) + 5.0f, t->base.z)) != 0);
+    /* The world wraps: the same tree, a whole world away, is still hit. */
+    CHECK(trees_hit(&a, vec3(t->base.x + land_world_size(), t->base.y + 10.0f, t->base.z)) == 0);
 }
 
 /* ---- game/world.h: the game ---------------------------------------------- */
@@ -322,6 +419,48 @@ static void test_controls(void)
     CHECK(f.attitude.x == 0.0f && f.attitude.y == 0.0f);   /* let go: level (the pointer does not steer until it moves) */
 }
 
+/* The chase camera swings round behind the craft's travel, and the
+ * controls follow it: "away from the camera" is the way it faces. */
+static void test_camera(void)
+{
+    static World w;
+    start_game(&w, 6, DIFFICULTY_NORMAL);
+    CHECK(w.cam_yaw == 0.0f);
+    /* Flying east, fast: after a while the camera faces east. */
+    w.craft.landed = false;
+    w.craft.pos.y += 2000.0f;
+    Input in;
+    memset(&in, 0, sizeof in);
+    for (int t = 0; t < GAME_TICK_RATE * 4; t++) {
+        w.craft.vel = vec3(600.0f, 0.0f, 0.0f);
+        w.craft.pos.y = w.craft.prev_pos.y = 3000.0f;   /* held up high, out of the way */
+        run_ticks(&w, &in, 1);
+    }
+    CHECK(SDL_fabsf(angle_delta(w.cam_yaw, SDL_PI_F * 0.5f)) < 0.05f);
+    /* Now the pointer pushed "up the screen" leans the craft east. */
+    in.mouse_seen = in.mouse_moved = true;
+    in.mouse_x = (float)GAME_WIDTH * 0.5f;
+    in.mouse_y = (float)GAME_HEIGHT * 0.5f - tune.flight_mouse_range;
+    const FlightInput f = world_controls(&w, &in);
+    CHECK(f.attitude.x > 0.95f && SDL_fabsf(f.attitude.y) < 0.05f);
+    /* Nearly still: the camera stays where it is. */
+    const float yaw = w.cam_yaw;
+    memset(&in, 0, sizeof in);
+    w.craft.vel = vec3(0.0f, 0.0f, 10.0f);
+    run_ticks(&w, &in, 1);
+    CHECK(w.cam_yaw == yaw);
+    /* A follow rate of 0: always north. */
+    tune.view_follow_rate = 0.0f;
+    w.craft.vel = vec3(600.0f, 0.0f, 0.0f);
+    run_ticks(&w, &in, 1);
+    CHECK(w.cam_yaw == 0.0f);
+    tuning_reset(&tune);
+    /* The view: behind the craft (opposite to the facing) and above it. */
+    View3 v;
+    world_view(&w, w.craft.pos, SDL_PI_F * 0.5f, &v);
+    CHECK(v.eye.x < w.craft.pos.x && SDL_fabsf(v.eye.z - w.craft.pos.z) < 0.01f && v.eye.y > w.craft.pos.y);
+}
+
 static void test_crash_and_lives(void)
 {
     static World w;
@@ -352,6 +491,15 @@ static void test_crash_and_lives(void)
         landed = saw_event(&w, EVT_LANDED, 1);
     }
     CHECK(landed && w.craft.landed);
+
+    /* Flying into a tree is a crash. */
+    const Tree *tree = &w.trees.items[0];
+    w.craft = (Craft){ .pos = vec3(tree->base.x, tree->base.y + 40.0f, tree->base.z), .fuel = 50.0f };
+    w.craft.prev_pos = w.craft.pos;
+    run_ticks(&w, &in, 1);
+    CHECK(!w.alive && saw_event(&w, EVT_PLAYER_HIT, -1));
+    run_ticks(&w, &in, respawn);
+    CHECK(w.alive && w.craft.on_pad);
 
     /* The immortal cheat: no crash. */
     world_cheat_set_immortal(&w, true);
@@ -412,7 +560,7 @@ static void test_view(void)
     static World w;
     start_game(&w, 8, DIFFICULTY_NORMAL);
     View3 v;
-    world_view(&w, w.craft.pos, &v);
+    world_view(&w, w.craft.pos, 0.0f, &v);
     CHECK(v.eye.z < w.craft.pos.z && v.eye.y > w.craft.pos.y);
     Vec2 s;
     CHECK(view3_project(&v, w.craft.pos, &s, NULL));
@@ -544,13 +692,17 @@ int main(void)
 {
     printf("test_neon_skimmer\n");
     test_projection();
+    test_painter();
+    test_mesh();
     test_land();
+    test_trees();
     test_start();
     test_flight_forces();
     test_flight_fuel();
     test_flight_landing();
     test_flight_wrap();
     test_controls();
+    test_camera();
     test_crash_and_lives();
     test_modes();
     test_deterministic();

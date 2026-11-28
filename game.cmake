@@ -28,7 +28,11 @@ set(NEON_GAME_SOURCES
         game/flight.c
         game/land.c
         game/land_draw.c
-        game/view3d.c
+        game/render3d/mesh3d.c
+        game/render3d/painter3d.c
+        game/render3d/view3d.c
+        game/trees.c
+        game/tree_shapes.c
         game/demo_bot.c
         game/backdrop.c
         game/ship.c

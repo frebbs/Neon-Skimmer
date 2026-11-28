@@ -59,9 +59,15 @@ responds to its pilot. Any piloting option can go with any difficulty.
 ## The world
 - A **height-map landscape** made from the seed: a square grid that wraps, so flying off one edge brings the craft back on
   the opposite edge. There are hills, valleys, flat ground and sea (sea level clamps the land).
-- The camera sits behind (south of) and above the craft and always faces north. The land scrolls under it and the view
-  never turns, as in the flight games of the period. Only a window of the grid round it is drawn, as **tiles projected
-  to the screen**, from farthest to nearest.
+- **The chase camera** (decided 2026-11-28) sits behind and above the craft. It swings round to face the way the craft
+  travels over the ground, faster the faster it goes, and holds still when the craft is nearly still. The controls
+  follow it: the pointer pushed up the screen leans the craft away from the camera, whichever way that is. A follow rate
+  of 0 (`view_follow_rate`) gives the period's fixed view that always faces north.
+- The land is drawn as **tiles projected to the screen**, all of the scene (tiles, trees, the craft and its shadow)
+  sorted by depth and drawn from farthest to nearest, within a reach that fades into fog.
+- **Trees** grow in forests placed by a slow noise over the land, never in the sea, on the pad or on steep ground. There
+  are two kinds, neon spires and orbs. They are solid, so flying into one is a crash. They are what the blight will
+  spread into.
 - **Objects on the land** are low-poly vector shapes, also projected and depth-sorted: home pads, structures, growths of the
   blight and enemy craft.
 
@@ -115,6 +121,8 @@ and a piece of story. Places to visit are named sites on the height map.
    Built: `game/land.c`, `game/view3d.c`, `game/land_draw.c`.
 2. **The flight:** the craft with mouse attitude, thrust, gravity, fuel, landing and crashing. Tests for each rule.
    Built: `game/flight.c`, with Classic and Assisted piloting as columns of the `pilot_*` tuning rows.
+2b. **The chase camera and trees.** Built: `game/render3d/` (engine candidates: see ENGINE_CANDIDATES.md),
+   `game/trees.c`, `game/tree_shapes.c`.
 3. **The blight:** spreading, drawing, clearing by shooting. Waves and the end of a game.
 4. **Enemies and objects:** growths, enemy craft, home pads.
 5. **Sound and art direction.** The engine's events give the first sounds, then the game's own (`game/sfx.def`,
@@ -129,6 +137,4 @@ and a piece of story. Places to visit are named sites on the height map.
 - Is a third piloting option (Steady) worth having, or are two enough?
 - Does a run on Assisted piloting go in its own score table, or the same one with a mark?
 - How large is the world, and how far ahead can the player see? (Now 128 x 128 tiles, 28 rows drawn ahead.)
-- Should the camera always face north (as now, the style of the period), or turn to follow the craft? A turning camera
-  needs the land drawn in another order (still far to near) but changes no rule.
 - Can the craft land anywhere gentle enough (as now), or only on flat ground or on pads?

@@ -72,8 +72,8 @@ float land_draw_reach(void)
     return (float)tune.view_tiles_ahead * tune.land_tile_size;
 }
 
-/* 1 near the camera, falling to 0 at the window's far edge. */
-static float fog(float depth)
+/* 1 near the camera, falling to 0 at the reach. */
+float land_fog(float depth)
 {
     const float reach = land_draw_reach();
     const float t = (depth - reach * tune.view_fog_start) / SDL_max(1.0f, reach * (tune.view_fog_end - tune.view_fog_start));
@@ -92,7 +92,7 @@ static void draw_tile(Renderer *r, const Land *land, const View3 *v, int i, int 
     if (!view3_project(v, vec3(x1, h10, z0), &b, NULL)) return;
     if (!view3_project(v, vec3(x0, h01, z1), &c, NULL)) return;
     if (!view3_project(v, vec3(x1, h11, z1), &d, NULL)) return;
-    const float lit = fog(depth);
+    const float lit = land_fog(depth);
     if (lit <= 0.0f) return;
 
     Color line, fill;
@@ -121,15 +121,33 @@ static void draw_tile(Renderer *r, const Land *land, const View3 *v, int i, int 
     renderer_line(r, c, a, wl, line);
 }
 
-void land_draw(Renderer *r, const Land *land, const View3 *v, float time)
+/* A tile's unwrapped place, packed in one number: (i, j) as two 16-bit
+ * halves. The casts through Uint16 / Sint16 keep negative numbers right. */
+static Uint32 pack(int i, int j)
 {
-    const float tile = tune.land_tile_size;
+    return ((Uint32)(Uint16)i << 16) | (Uint32)(Uint16)j;
+}
+
+void land_queue(Painter3 *p, const Land *land, const View3 *v, Uint16 kind)
+{
+    const float tile = tune.land_tile_size, reach = land_draw_reach();
     const int ci = (int)SDL_floorf(v->eye.x / tile), cj = (int)SDL_floorf(v->eye.z / tile);
-    const int side = tune.view_tiles_side;
-    for (int j = cj + tune.view_tiles_ahead; j >= cj; j--) {          /* far rows first */
-        for (int k = side; k >= 0; k--) {                              /* then from the outside in */
-            draw_tile(r, land, v, ci - k, j, time);
-            if (k > 0) draw_tile(r, land, v, ci + k, j, time);
+    const int n = tune.view_tiles_ahead;
+    for (int j = cj - n; j <= cj + n; j++) {
+        for (int i = ci - n; i <= ci + n; i++) {
+            const float h00 = land_corner(land, i, j), h10 = land_corner(land, i + 1, j);
+            const float h01 = land_corner(land, i, j + 1), h11 = land_corner(land, i + 1, j + 1);
+            const float lo = SDL_min(SDL_min(h00, h10), SDL_min(h01, h11)), hi = SDL_max(SDL_max(h00, h10), SDL_max(h01, h11));
+            /* A ball round the tile: its middle, and wide enough for its corners and its slope. */
+            const Vec3 mid = vec3(((float)i + 0.5f) * tile, (lo + hi) * 0.5f, ((float)j + 0.5f) * tile);
+            const float radius = tile * 0.71f + (hi - lo) * 0.5f;
+            if (!view3_sphere_visible(v, mid, radius, reach)) continue;
+            painter3_add(p, view3_depth(v, mid), kind, pack(i, j));
         }
     }
+}
+
+void land_draw_tile(Renderer *r, const Land *land, const View3 *v, Uint32 index, float time)
+{
+    draw_tile(r, land, v, (Sint16)(Uint16)(index >> 16), (Sint16)(Uint16)(index & 0xFFFFu), time);
 }
