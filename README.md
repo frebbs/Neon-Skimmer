@@ -13,7 +13,7 @@ A 3D thrust-craft shooter in neon vectors, and the proving ground of the <a href
 
 A heavy craft hangs on one engine over a landscape that wraps at its edges. Something crimson is spreading across
 the ground, tile by tile, into the trees, and the blight's own craft are planting more of it. Lean, thrust, aim,
-land on the amber pads to refuel, and clean the land before it is lost. Five worlds, five weapons, a sky that fights
+land on the amber pads to refuel, and clean the land before it is lost. Five worlds, three craft, five weapons, a sky that fights
 back, all drawn in glowing vector lines.
 
 ## ▸ The first game on Neon Kit, and its test
@@ -34,10 +34,12 @@ folder, engine-style, with tests), then moved. What the game has given the engin
 | its own controls in its own words | game-defined actions and axes, bindable mouse buttons, a controls screen built from the list (and the fix for a screen nobody could leave) | 0.10 |
 | a piloting option and mouse settings; thrust on a trigger; exhaust and explosions; a spreading blight | game-defined settings, analog triggers, 3D particles, a spreading grid | 0.11 |
 | twelve actions on one controls screen | menus that fit any number of rows | 0.11.1 |
+| choosing weapons with the mouse wheel; a target lock for falling shots; a weapon rack | the wheel as bindings, `physics/aim3d.h`, `systems/rack.h` | 0.14 |
 
-**Waiting to move in**, built in the game for now: the mouse wheel (an SDL event watch turns notches into key presses),
-3D shapes drawn in any orientation (the craft leans), the target lock with its ballistic firing solution, and the
-weapon rack. [ENGINE_CANDIDATES.md](ENGINE_CANDIDATES.md) keeps the list, and the gaps still found.
+It also uses what other work on the engine brought: craft opened by an achievement (the Hauler), 3D shapes turned
+any way round (the craft lean and bank), a test renderer. **Next in line** for the engine: the wrapping landscape and
+its drawing, the small map, props scattered over a height map. [ENGINE_CANDIDATES.md](ENGINE_CANDIDATES.md) keeps the
+list, and the gaps still found.
 
 ## ▸ Five worlds
 
@@ -61,7 +63,7 @@ trees, wind and blight. After FROST the first world comes round again, harder.
   <img src="https://raw.githubusercontent.com/frebbs/Neon-Skimmer/media/arsenal.webp" alt="Mortar shells burst over a blighted valley; a crate is collected" width="720">
 </p>
 
-Five weapons on a rack, chosen with the number keys, the mouse wheel, Tab or the right button, or RB on a pad.
+Five weapons on a rack, chosen with the number keys, the mouse wheel, Tab, or RB on a pad.
 
 | | | Level up |
 |---|---|---|
@@ -135,12 +137,12 @@ piloting is the faithful one; **Assisted** eases the lean and widens the landing
 | Fly forward / back / left / right | W / S / A / D | left stick |
 | Climb / descend | Space / Shift (or C) | A or LT (as far as it is pulled) / LB |
 | Height hold on / off | E | Y |
-| Choose a weapon | 1 to 5, the mouse wheel, Tab / R or the right button (next), ` (previous) | RB (next) |
+| Choose a weapon | 1 to 5, the mouse wheel, Tab / R (next), ` (previous) | RB (next) |
 | Pause | Esc | Start |
 
 ## ▸ Fly it
 
-Needs [Neon Kit](https://github.com/frebbs/Neon-Kit) 0.11 or later beside this folder, CMake 3.25+, Ninja, a C17
+Needs [Neon Kit](https://github.com/frebbs/Neon-Kit) 0.14 or later beside this folder, CMake 3.25+, Ninja, a C17
 compiler, SDL3, Python 3 and the Vulkan shader tools.
 
 ```sh

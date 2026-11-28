@@ -127,11 +127,18 @@ The blight has craft of its own (`game/enemies.h`), vector shapes like everythin
 - One shot brings either down (`seeder_hit_radius`, `hunter_hit_radius`), for points and an explosion.
 
 ## The craft and its arsenal (decided 2026-11-28)
-**The craft** is the game's own design (`game/craft_shape.c`): a delta-winged skimmer with a pointed fuselage, a raised
-glass canopy, swept wings with turned-down tips, an engine pod under each wing whose exhaust glows and flames with
-the thrust, a tail fin and twin gun barrels under the nose (lit in the colour of the weapon in hand). The wingtip
-lights blink in turn; the guns flash when they fire. It leans with the craft: its points are turned by the craft's own
-axes each frame. Its shadow is its outline, fading as it settles.
+**Three craft**, each of the game's own design (`game/craft_shape.c`) with its own handling and loadout (the craft_* and
+loadout_* rows):
+
+| | Shape | Handling | Loadout | Opens |
+|---|---|---|---|---|
+| THE SKIMMER | a delta wing: pointed fuselage, glass canopy, swept wings with turned-down tips, two engine pods, a fin | as tuned | a bit of everything | always |
+| THE KESTREL | a needle: forward-swept wings, canards, a V tail, one big engine | more thrust, a quick lean, less drag; a small tank, tight landings | lance-heavy | reaching the DUNES |
+| THE HAULER | a broad lifting body, four engine pods, a chin turret | sluggish, more drag; a big tank, forgiving landings, a bigger rack | mortar-heavy | the achievement HUNTER ACE (8 hunters over any games) |
+
+Each draws its engines' glow and flame with the thrust, wingtip lights blinking in turn and the guns' flash, and leans
+with the craft (the engine's `mesh3_draw_oriented`). The launch screen shows the chosen one as a turning 3D model. The
+shadow is the craft's outline, fading as it settles.
 
 **Five weapons** (`game/arsenal.h`), on a rack at the bottom right of the HUD (slots placed by the engine's
 `ui/inventory.h`): each shows its sign, its number key, its rounds and its level as pips.
@@ -145,14 +152,12 @@ axes each frame. Its shadow is its outline, fading as it settles.
 | SEEKER | missiles that turn after the locked target | one more in a salvo |
 
 A trigger pull spends one round (not the PULSE's); an empty weapon gives way to the PULSE. Choosing: the number keys,
-NEXT / PREVIOUS (Tab or R or the right button / `), pad RB, and the mouse wheel. **Crates** float over the land: a
+NEXT / PREVIOUS (Tab or R / `), pad RB, and the mouse wheel. **Crates** float over the land: a
 downed seeder often leaves ammo, a downed hunter an upgrade (or a double load of ammo for a weapon at the top), and every
 outpost holds a supply crate each sector. A crate is collected by flying over it, up to `pickup_reach_above` high, so
 the craft need not skim the trees. Every number is a column of the weapon_* rows.
 
-**The mouse wheel** is the game's own for now (`game/wheel.c`): the engine's input has none, so an SDL event watch
-turns each notch into a press of F13 or F14, the keys of two hidden actions. It moves to the engine later
-(ENGINE_CANDIDATES.md).
+**The mouse wheel** (engine 0.14) is bound to NEXT and PREVIOUS WEAPON, a notch down and up.
 
 ## Target lock (decided 2026-11-28)
 Shots fall, and the aim box shows only where they land, so hitting a flying enemy by eye is hard. The guns help,
@@ -166,6 +171,13 @@ by as much as the difficulty and the **TARGET LOCK** setting allow (`game/lock.h
 - The difficulty sets the cone, the lock's time and the turn: generous on Easy, none on Insane (the sight only).
   The setting has three values: AUTO, SIGHT ONLY, OFF. The demo flies with AUTO.
 - The guns can now point a little above level (`aim_min_degrees` -12), so a hunter can be hit without the lock.
+
+## Each world's props (decided 2026-11-28)
+Each world grows its own props, a main kind and a few of another: VERDANT spires and orbs; DUNES cacti among dry
+spires; REEF palms among orbs; CRAGS rock needles among hardy spires; FROST ice crystals among frosted spires. All are
+trees to the rules: solid, taken by the blight, burnt once blighted; each kind has its own height and solid width
+(tune.tree_kind_height, tree_hit_radius). The sky behind the land takes the world's tint, brightest at the horizon:
+warm over DUNES, cold over FROST.
 
 ## Safe landing spots
 Decided 2026-11-28: the land has **safe pads**. The home pad is in the middle of the world, and `land_outposts` outpost
