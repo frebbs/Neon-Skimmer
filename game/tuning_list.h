@@ -366,6 +366,14 @@ TF(fx_explosion_size, 1.0f, 1000.0f,
    "an explosion's size (the craft, a burning tree: a little smaller), world units")
 TI(fx_explosion_sparks, 0, 200,
    "sparks thrown out by an explosion")
+TI(fx_crash_embers, 0, 100,
+   "glowing embers that drift up from the craft's wreck")
+TF(fx_crash_ember_size, 0.1f, 500.0f,
+   "a wreck's ember's radius, world units (they rise the faster, the bigger)")
+TI(fx_crash_smoke, 0, 40,
+   "puffs of dark smoke that linger over the craft's wreck")
+TF(fx_crash_smoke_life, 0.1f, 20.0f,
+   "how long the wreck's longest smoke lasts, seconds")
 TF(fx_exhaust_speed, 0.0f, 5000.0f,
    "how fast the exhaust leaves the engine, units per second")
 TF(fx_exhaust_size, 0.1f, 500.0f,

@@ -298,9 +298,32 @@ static void exhaust(World *w)
     particles3_exhaust(&w->effects3, nozzle, down, tune.fx_exhaust_speed, FX_ENGINE, tune.fx_exhaust_size, c->throttle);
 }
 
+/* The wreck: the explosion, then embers drifting up and dark smoke that
+ * lingers over the place until the next craft comes. Looks only: the
+ * effects have their own random numbers, so the rules never see them. */
+static void crash_effects(World *w)
+{
+    const Vec3 at = w->craft.pos;
+    particles3_explosion(&w->effects3, at, FX_FLAME, tune.fx_explosion_size, tune.fx_explosion_sparks);
+    particles3_motes(&w->effects3, at, FX_FLAME, tune.fx_crash_ember_size, tune.fx_crash_embers);
+    for (int k = 0; k < tune.fx_crash_smoke; k++) {
+        /* particle3_spawn hands back a slot INSIDE the pool (or NULL when it is full): set it up now, never keep it. */
+        Particle3 *p = particle3_spawn(&w->effects3, PARTICLE3_SMOKE, at);
+        if (p == NULL) break;
+        const float a = (float)k * 2.4f;   /* spread round the wreck (2.4 radians: no two puffs line up) */
+        const float out = tune.fx_explosion_size * 0.6f;
+        p->vel = vec3(SDL_cosf(a) * out, tune.fx_explosion_size * (1.0f + 0.25f * (float)(k % 3)), SDL_sinf(a) * out);
+        p->color = (Color){ 0.16f, 0.14f, 0.2f, 0.55f };
+        p->size = tune.fx_explosion_size * 0.7f;
+        p->grow = 4.0f;
+        p->life = tune.fx_crash_smoke_life * (0.7f + 0.3f * (float)(k % 4) / 3.0f);
+        p->drag = 0.5f;
+    }
+}
+
 static void crash(World *w)
 {
-    particles3_explosion(&w->effects3, w->craft.pos, FX_FLAME, tune.fx_explosion_size, tune.fx_explosion_sparks);
+    crash_effects(w);
     w->wave_life_lost = true;
     w->alive = false;
     w->dead_time = 0.0f;
