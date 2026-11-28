@@ -1,0 +1,53 @@
+/* =============================================================================
+ * game/land.h: the landscape, a height map that wraps at its edges
+ *
+ * The land is a square grid of LAND_CELLS x LAND_CELLS corner heights. Tile
+ * (i, j) is the square between corners (i, j) and (i + 1, j + 1). The grid
+ * WRAPS: corner LAND_CELLS is corner 0 again, so the world has no edge.
+ * Flying off one side brings the craft back on the opposite side.
+ *
+ * Axes: x runs east, z runs north, y is height (up). A corner's place in the
+ * world is (i * tile, height, j * tile), where 'tile' is tune.land_tile_size.
+ *
+ * The heights are made once, at the start of a game, from the seed alone
+ * (land_generate), so the same seed always makes the same land. They are
+ * plain data embedded in the World: no pointers, nothing to free.
+ * ============================================================================= */
+#pragma once
+
+#include <stdbool.h>
+#include <SDL3/SDL_stdinc.h>
+
+/* The grid's size: a power of two, so that wrapping is a cheap bit mask
+ * and every power-of-two noise period divides it evenly. 128 x 128 floats
+ * is 64 KB, which is why a World is never put on the stack. */
+enum { LAND_CELLS = 128 };
+
+typedef struct Land {
+    float height[LAND_CELLS][LAND_CELLS];   /* [j][i]: row j (north), column i (east), in game units */
+    float sea_level;                        /* the height of the sea: no corner is lower */
+    int   pad_i, pad_j;                     /* the home pad's middle corner */
+} Land;
+
+/* Wraps any whole number into 0 .. LAND_CELLS - 1 (negative ones too). */
+static inline int land_wrap(int i)
+{
+    return i & (LAND_CELLS - 1);   /* two's complement: -1 & 127 == 127 */
+}
+
+/* Fills the land from 'seed' and the tuning values (tune.land_*): rolling
+ * noise, flattened into sea below the sea level, and a flat home pad. */
+void land_generate(Land *land, Uint64 seed);
+
+/* The height of corner (i, j); any i and j, wrapped. */
+float land_corner(const Land *land, int i, int j);
+
+/* The height under the world point (x, z), between the four corners round
+ * it (bilinear). Any x and z, wrapped. */
+float land_height_at(const Land *land, float x, float z);
+
+/* True if tile (i, j) is sea: all four of its corners at the sea level. */
+bool land_tile_is_sea(const Land *land, int i, int j);
+
+/* The width (and depth) of the whole world in game units. */
+float land_world_size(void);

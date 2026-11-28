@@ -9,7 +9,7 @@
 #   event           what counts: an event name from core/events.c (game_started,
 #                   wave_cleared, shot_fired, score_changed, combo_changed,
 #                   game_over...) or one of the game's own from game/events.def
-#                   (pod_shot)
+#                   (landed, fuel_out)
 #   count           how many matching events unlock it (default 1)
 #   scope           lifetime (default: adds up over all games) or game
 #   filters         min_wave, min_score, min_difficulty (easy/normal/hard/insane),
@@ -29,18 +29,23 @@ name  = FIRST FLIGHT
 desc  = START YOUR FIRST GAME
 event = game_started
 
-[first_pod]
-name  = FIRST POD
-desc  = SHOOT A POD
-event = pod_shot
-icon  = kill
+[touchdown]
+name  = TOUCHDOWN
+desc  = LAND THE CRAFT GENTLY
+event = landed
+icon  = skill
 
-[pod_hunter]
-name  = POD HUNTER
-desc  = SHOOT 500 PODS
-event = pod_shot
-count = 500
-icon  = kill
+[home_again]
+name  = HOME AGAIN
+desc  = LAND BACK ON THE HOME PAD
+event = landed
+value = 1
+icon  = skill
+
+[running_on_empty]
+name  = RUNNING ON EMPTY
+desc  = RUN THE TANK DRY
+event = fuel_out
 
 [clear_skies]
 name  = CLEAR SKIES
@@ -54,23 +59,11 @@ event = wave_cleared
 flawless = 1
 min_wave = 3
 
-[sharpshooter]
-name  = SHARPSHOOTER
-desc  = CLEAR A WAVE WITHOUT MISSING A SHOT
-event = wave_cleared
-perfect = 1
-
 [wave_ten]
 name  = TEN DOWN
 desc  = CLEAR WAVE 10
 event = wave_cleared
 min_wave = 10
-
-[chain]
-name  = CHAIN
-desc  = REACH A X8 COMBO
-event = combo_changed
-min_value = 8
 
 [five_figures]
 name  = FIVE FIGURES

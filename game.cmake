@@ -25,6 +25,10 @@ set(NEON_GAME_NEEDS_KIT 0.7)
 set(NEON_GAME_SOURCES
         game/world.c
         game/world_draw.c
+        game/flight.c
+        game/land.c
+        game/land_draw.c
+        game/view3d.c
         game/demo_bot.c
         game/backdrop.c
         game/ship.c

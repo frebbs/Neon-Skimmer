@@ -28,7 +28,8 @@ to master), and **piloting options** give a more forgiving flight. Piloting is c
 - The **mouse sets the craft's attitude**: moving the pointer away from the centre tips the craft in that direction.
   Distance from the centre gives the tilt, direction gives the heading. Steering never changes speed directly: thrust does.
 - **Left button: main thrust** along the craft's axis. Pointing it away from straight down turns lift into sideways speed.
-  **Right button: fire.** **Middle button (or a key): a gentler half thrust** for fine hovering (to be confirmed in play).
+  **Middle button: a gentler thrust** (a share of the full, just above what holds a level craft up) for fine hovering.
+  **Right button: fire** (not built yet).
 - Constant **gravity**, a little **air drag**, and **momentum** that carries on after thrust stops.
 - **Fuel** burns while thrusting and is refilled on a home pad. Running dry means falling.
 - **Landing**: touching the ground slowly and nearly level is a landing, and anything else is a crash. Crash speed and
@@ -49,16 +50,18 @@ responds to its pilot. Any piloting option can go with any difficulty.
 ### Controls
 - **Mouse (the default):** as above. The pointer is captured and its movement per tick steers the craft.
 - **Gamepad:** the left stick sets the attitude (its deflection gives the tilt, the same mapping as the mouse's distance
-  from the centre). The right trigger is analog thrust, so it gives the half thrust for free. The right shoulder or face
-  button fires.
-- **Keyboard (fallback):** keys tilt the attitude at a fixed rate. Space is thrust and a second key fires. Assisted
-  piloting is recommended with it.
+  from the centre). A is full thrust and the left shoulder is the gentle thrust. Once the engine reads analog triggers,
+  the right trigger becomes analog thrust.
+- **Keyboard (fallback):** the arrows or WASD lean the craft. Space is full thrust and Shift is the gentle thrust.
+  Assisted piloting is recommended with it.
+- Whichever device moved last steers, so the mouse and a pad can be swapped at any moment.
 
 ## The world
 - A **height-map landscape** made from the seed: a square grid that wraps, so flying off one edge brings the craft back on
   the opposite edge. There are hills, valleys, flat ground and sea (sea level clamps the land).
-- The camera sits behind and above the craft. Only a window of the grid round it is drawn, as **tiles projected to the
-  screen**, from farthest to nearest.
+- The camera sits behind (south of) and above the craft and always faces north. The land scrolls under it and the view
+  never turns, as in the flight games of the period. Only a window of the grid round it is drawn, as **tiles projected
+  to the screen**, from farthest to nearest.
 - **Objects on the land** are low-poly vector shapes, also projected and depth-sorted: home pads, structures, growths of the
   blight and enemy craft.
 
@@ -109,7 +112,9 @@ and a piece of story. Places to visit are named sites on the height map.
 
 ## Build order
 1. **The landscape prototype:** a seeded height map, projected and drawn in neon, with the camera following a point.
+   Built: `game/land.c`, `game/view3d.c`, `game/land_draw.c`.
 2. **The flight:** the craft with mouse attitude, thrust, gravity, fuel, landing and crashing. Tests for each rule.
+   Built: `game/flight.c`, with Classic and Assisted piloting as columns of the `pilot_*` tuning rows.
 3. **The blight:** spreading, drawing, clearing by shooting. Waves and the end of a game.
 4. **Enemies and objects:** growths, enemy craft, home pads.
 5. **Sound and art direction.** The engine's events give the first sounds, then the game's own (`game/sfx.def`,
@@ -123,4 +128,7 @@ and a piece of story. Places to visit are named sites on the height map.
 - What is the half-thrust control on the mouse: the middle button, the mouse wheel, or a key?
 - Is a third piloting option (Steady) worth having, or are two enough?
 - Does a run on Assisted piloting go in its own score table, or the same one with a mark?
-- How large is the world, and how far ahead can the player see?
+- How large is the world, and how far ahead can the player see? (Now 128 x 128 tiles, 28 rows drawn ahead.)
+- Should the camera always face north (as now, the style of the period), or turn to follow the craft? A turning camera
+  needs the land drawn in another order (still far to near) but changes no rule.
+- Can the craft land anywhere gentle enough (as now), or only on flat ground or on pads?

@@ -48,16 +48,8 @@
 TSECTION("Game flow and scoring")
 TF(wave_intro_time, 0.0f, 7.2f,
    "seconds of WAVE n / GET READY before the wave starts")
-TF(combo_window, 0.0f, 10.0f,
-   "seconds after shooting a pod in which the next one raises the combo")
 TI(combo_max, 1, 99,
    "highest combo multiplier (pod and head points are multiplied by it)")
-TI(wave_clear_bonus, 0, 100000,
-   "points for clearing a wave, times the wave number")
-TI(extra_life_every, 0, 10000000,
-   "an extra life every this many points (0 = never)")
-TI(lives_max, 1, 99,
-   "most lives that can be held")
 TF(wave_clear_time, 0.0f, 10.0f,
    "seconds of WAVE CLEARED before the next wave")
 TF(game_over_input_delay, 0.0f, 10.0f,
@@ -66,32 +58,8 @@ TF(game_over_input_delay, 0.0f, 10.0f,
 TSECTION("The player and its shots")
 TF(player_speed, 0.0f, 3600.0f,
    "the ship's top speed, units per second")
-TF(player_size, 8.0f, 80.0f,
-   "the ship's size, units (shots leave from its nose; the drawn size is this times player_draw_scale)")
-TF(player_edge_margin, 0.0f, 200.0f,
-   "how close the ship's centre may get to the left, right and bottom edges, units (its drawn half-size, so it stays on screen)")
-TF(player_hit_radius, 1.0f, 80.0f,
-   "an enemy whose centre is this close to the ship destroys it, units")
-TF(player_fire_cooldown, 0.0f, 2.0f,
-   "least seconds between two shots")
-TF(shot_speed, 100.0f, 8000.0f,
-   "shot speed, units per second (a shot checks for hits every 16 units of its path, so any speed is safe)")
-TF(player_dead_time, 0.0f, 6.0f,
-   "seconds between the ship blowing up and the next one (or game over)")
-TF(player_tilt_rate, 0.0f, 60.0f,
-   "how quickly the ship leans into a turn, per second")
 TF(player_tilt_angle, 0.0f, 1.5f,
    "how far it leans at full sideways speed, radians")
-TF(player_draw_scale, 0.2f, 6.0f,
-   "the ship's drawn height, x its collision size")
-TF(player_blink_period, 0.02f, 2.0f,
-   "seconds per blink while invulnerable after a respawn")
-TF(shot_length, 1.0f, 200.0f,
-   "drawn length of a shot, units")
-TF(shot_width, 0.5f, 30.0f,
-   "drawn width of a shot, units")
-TF(shot_brightness, 0.0f, 8.0f,
-   "shot brightness (x the neon colour)")
 
 TSECTION("The three craft (one column per craft)")
 TFA(ship_speed, 3, 0.1f, 4.0f, "x the ship's speed, per craft", "arrow dart wedge")
@@ -100,14 +68,6 @@ TIA(ship_extra_shots, 3, 0, 8, "extra shots that may be in flight at once, per c
 TFA(ship_hit_radius, 3, 0.1f, 4.0f, "x how near an enemy must come to destroy the ship, per craft (its size)", "arrow dart wedge")
 TFA(ship_draw_scale, 3, 0.1f, 4.0f, "x the drawn size, per craft", "arrow dart wedge")
 TI(ship_unlock_wave, 1, 999, "the wave whose start unlocks the Dart (its unlock text in game/ship.c names it too)")
-
-TSECTION("Feel: screen shake and music")
-TF(trauma_decay, 0.0f, 10.0f,
-   "how fast screen shake (trauma) fades, per second")
-TF(trauma_death, 0.0f, 1.0f,
-   "shake when the ship is destroyed")
-TF(shake_max, 0.0f, 100.0f,
-   "the furthest full shake moves the screen, units")
 
 TSECTION("HUD layout")
 TF(hud_large_scale, 0.0f, 5.0f,
@@ -155,30 +115,96 @@ TF(spore_alpha, 0.0f, 2.0f,
 TF(vector_line_width, 0.5f, 20.0f,
    "line width of the vector shapes (GRAPHICS = VECTORS), units")
 
-TSECTION("The game: the ship zone and the pods")
-TF(player_zone_height, 0.0f, 1080.0f,
-   "how far up from the bottom edge the ship may fly, units")
-TI(pod_count_base, 1, 48,
-   "pods in wave 1")
-TI(pod_count_per_wave, 0, 16,
-   "more pods each wave after the first")
-TI(pod_count_max, 1, 48,
-   "the most pods a wave brings (the pool holds 48)")
-TF(pod_spawn_gap, 0.0f, 10.0f,
-   "seconds between two pods arriving")
-TF(pod_speed, 0.0f, 2000.0f,
-   "how fast a pod sinks in wave 1 on Normal, units per second")
-TF(pod_speed_gain, 0.0f, 10.0f,
-   "x how much faster pods sink when the wave pressure is at its top (1 = twice as fast)")
-TF(pod_sway, 0.0f, 800.0f,
-   "how far a pod sways to each side of its path, units")
-TF(pod_sway_speed, 0.0f, 20.0f,
-   "speed of that sway, radians per second")
-TF(pod_size, 1.0f, 400.0f,
-   "drawn height of a pod, units")
-TF(pod_hit_radius, 1.0f, 400.0f,
-   "how near a shot must pass a pod centre to destroy it, units")
-TI(score_pod, 0, 100000,
-   "points for a pod (times the combo)")
-TF(trauma_pod, 0.0f, 1.0f,
-   "screen shake added by a destroyed pod, 0..1")
+TSECTION("Land")
+TF(land_tile_size, 10.0f, 2000.0f,
+   "width of one land tile, units")
+TF(land_height_max, 0.0f, 20000.0f,
+   "height of the highest peak above 0, units")
+TF(land_sea_level, 0.0f, 1.0f,
+   "the sea: land below this share of land_height_max is flat sea, 0..1")
+TI(land_base_period, 1, 128,
+   "tiles between the coarsest noise points (the size of the hills); rounded down to a power of two")
+TI(land_octaves, 1, 8,
+   "how many layers of noise, from hills down to roughness")
+TF(land_roughness, 0.0f, 1.0f,
+   "how strong each finer layer of noise is, against the one before")
+TF(land_shape, 0.1f, 5.0f,
+   "above 1: wider valleys and sharper peaks; below 1: rounder hills")
+TI(land_pad_radius, 1, 16,
+   "half the width of the flat home pad, tiles")
+TI(land_pad_ramp, 0, 16,
+   "tiles round the pad over which the land eases to its height")
+TF(land_pad_height, 0.0f, 5000.0f,
+   "how high the pad sits above the sea, units")
+
+TSECTION("The view: camera and landscape drawing")
+TF(view_eye_back, 0.0f, 10000.0f,
+   "how far behind (south of) the craft the camera is, units")
+TF(view_eye_height, -5000.0f, 10000.0f,
+   "how far above the craft the camera is, units")
+TF(view_pitch_degrees, -89.0f, 89.0f,
+   "how far the camera looks down from level, degrees")
+TF(view_fov_degrees, 10.0f, 170.0f,
+   "the field of view across the screen, degrees")
+TF(view_centre_y, 0.0f, 1.0f,
+   "where the middle of the view is, as a share of the screen height from the top")
+TF(view_near, 1.0f, 5000.0f,
+   "points nearer than this along the view are not drawn, units")
+TI(view_tiles_ahead, 1, 64,
+   "rows of tiles drawn in front of the camera")
+TI(view_tiles_side, 1, 64,
+   "columns of tiles drawn to each side of the camera")
+TF(view_fog_start, 0.0f, 2.0f,
+   "where the fog begins, as a share of the distance drawn ahead")
+TF(view_fog_end, 0.0f, 2.0f,
+   "where the fog hides everything, as a share of the distance drawn ahead")
+TF(land_line_width, 0.1f, 20.0f,
+   "width of the tile outlines near the camera, units")
+TF(land_line_brightness, 0.0f, 10.0f,
+   "brightness of the tile outlines (above 1 glows)")
+TF(land_fill_brightness, 0.0f, 1.0f,
+   "brightness of the tile fills against their outlines")
+TF(sea_line_brightness, 0.0f, 10.0f,
+   "brightness of the sea outlines")
+TF(sea_shimmer_speed, 0.0f, 20.0f,
+   "speed of the light rolling across the sea, radians per second")
+
+TSECTION("Flight")
+TF(flight_gravity, 0.0f, 10000.0f,
+   "how hard gravity pulls the craft down, units per second per second")
+TF(flight_thrust, 0.0f, 20000.0f,
+   "the full thrust of the engine, units per second per second (above gravity: it climbs)")
+TF(flight_max_tilt_degrees, 0.0f, 89.0f,
+   "the furthest the craft can lean, degrees")
+TF(flight_clearance, 0.0f, 1000.0f,
+   "height of the craft's middle above the ground when it rests on it, units")
+TF(flight_ceiling, 0.0f, 100000.0f,
+   "no flying higher than this height, units")
+TF(flight_fuel_max, 1.0f, 100000.0f,
+   "a full tank")
+TF(flight_fuel_burn, 0.0f, 1000.0f,
+   "fuel burnt per second at full thrust")
+TF(flight_refuel_rate, 0.0f, 10000.0f,
+   "fuel gained per second while resting on the home pad")
+TF(flight_mouse_range, 1.0f, 2000.0f,
+   "how far the pointer is from the middle of the screen for the furthest lean, units")
+TF(flight_stick_lean, 0.0f, 1.0f,
+   "the lean a stick or key held all the way gives, as a share of the furthest")
+TF(flight_half_thrust, 0.0f, 1.0f,
+   "the gentle thrust (middle button, or DASH), as a share of the full")
+TF(craft_respawn_time, 0.0f, 30.0f,
+   "seconds after a crash before the next craft waits on the pad")
+TF(craft_draw_size, 1.0f, 1000.0f,
+   "drawn size of the craft, units of the world")
+
+TSECTION("Piloting options: one column each (game/flight.h)")
+TFA(pilot_attitude_ease, 2, 0.0f, 100.0f,
+    "how quickly the lean follows the pilot, per second (0 = at once)", "classic assisted")
+TFA(pilot_drag, 2, 0.0f, 10.0f,
+    "share of its speed the craft loses per second to the air", "classic assisted")
+TFA(pilot_land_max_sink, 2, 0.0f, 10000.0f,
+    "fastest descent that is still a landing, units per second", "classic assisted")
+TFA(pilot_land_max_slide, 2, 0.0f, 10000.0f,
+    "fastest speed across the ground that is still a landing, units per second", "classic assisted")
+TFA(pilot_land_max_tilt, 2, 0.0f, 90.0f,
+    "most lean that is still a landing, degrees", "classic assisted")

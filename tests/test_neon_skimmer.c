@@ -17,23 +17,87 @@
 #include "systems/stats.h"
 #include "core/paths.h"
 
+#include "game/land.h"
+#include "game/view3d.h"
+
 /* Runs the intro out, so the game is in PHASE_PLAYING. */
 static void to_playing(World *w, Input *in)
 {
     run_ticks(w, in, (int)(tune.wave_intro_time * (float)GAME_TICK_RATE) + 2);
 }
 
-/* An empty field with ONE pod standing still at (x, y): no sway, no speed.
- * One more pod is "still to come", a long time from now, so shooting this
- * one doesn't end the wave. (tune.pod_sway is put back by tuning_reset.) */
-static void one_pod(World *w, float x, float y)
+/* ---- game/view3d.h: the projection ------------------------------------- */
+
+static void test_projection(void)
 {
-    tune.pod_sway = 0.0f;
-    for (int i = 0; i < POD_MAX; i++) w->pods[i].active = false;
-    w->pods_to_spawn = 1;
-    w->spawn_timer = 1000.0f;
-    w->pods[0] = (Pod){ .active = true, .pos = { x, y }, .prev_pos = { x, y }, .home_x = x };
+    View3 v;
+    const Vec2 mid = vec2(960.0f, 540.0f);
+    view3_init(&v, vec3(0.0f, 0.0f, 0.0f), 0.0f, SDL_PI_F * 0.5f, 1920.0f, mid, 1.0f);   /* level, 90 degrees across */
+    Vec2 s;
+    float depth = 0.0f;
+    /* Straight ahead: the middle of the screen, at its distance. */
+    CHECK(view3_project(&v, vec3(0.0f, 0.0f, 100.0f), &s, &depth) && s.x == mid.x && s.y == mid.y && depth == 100.0f);
+    /* 90 degrees across: a point 45 degrees to the right lands on the screen's right edge. */
+    CHECK(view3_project(&v, vec3(100.0f, 0.0f, 100.0f), &s, NULL) && SDL_fabsf(s.x - 1920.0f) < 0.01f);
+    /* Up in the world is up the screen (smaller y); twice as far is half as far from the middle. */
+    CHECK(view3_project(&v, vec3(0.0f, 50.0f, 100.0f), &s, NULL) && s.y < mid.y);
+    Vec2 far;
+    CHECK(view3_project(&v, vec3(0.0f, 50.0f, 200.0f), &far, NULL) && SDL_fabsf((mid.y - far.y) * 2.0f - (mid.y - s.y)) < 0.01f);
+    /* Behind the camera, or nearer than the near plane: not drawn. */
+    CHECK(!view3_project(&v, vec3(0.0f, 0.0f, -10.0f), &s, NULL) && !view3_project(&v, vec3(0.0f, 0.0f, 0.5f), &s, NULL));
+    /* Pitched down: a point below and ahead comes up towards the middle. */
+    view3_init(&v, vec3(0.0f, 0.0f, 0.0f), SDL_PI_F / 4.0f, SDL_PI_F * 0.5f, 1920.0f, mid, 1.0f);
+    CHECK(view3_project(&v, vec3(0.0f, -100.0f, 100.0f), &s, NULL) && SDL_fabsf(s.y - mid.y) < 0.01f);
 }
+
+/* ---- game/land.h: the landscape ----------------------------------------- */
+
+static void test_land(void)
+{
+    static Land a, b, c;   /* 64 KB each: static, not on the stack */
+    land_generate(&a, 77);
+    land_generate(&b, 77);
+    land_generate(&c, 78);
+    CHECK(SDL_memcmp(&a, &b, sizeof a) == 0);   /* the same seed makes the same land */
+    CHECK(SDL_memcmp(&a, &c, sizeof a) != 0);   /* another seed, another land */
+
+    /* Every height between the sea and the highest peak; some sea and some high land. */
+    int sea = 0, high = 0;
+    bool in_range = true;
+    for (int j = 0; j < LAND_CELLS; j++) {
+        for (int i = 0; i < LAND_CELLS; i++) {
+            const float h = a.height[j][i];
+            in_range = in_range && h >= a.sea_level && h <= tune.land_height_max;
+            sea  += land_tile_is_sea(&a, i, j);
+            high += h > a.sea_level + (tune.land_height_max - a.sea_level) * 0.5f;
+        }
+    }
+    CHECK(in_range && sea > 0 && high > 0);
+
+    /* It wraps: corner LAND_CELLS is corner 0, and so is -LAND_CELLS. */
+    CHECK(land_corner(&a, LAND_CELLS + 3, 5) == land_corner(&a, 3, 5));
+    CHECK(land_corner(&a, -1, -1) == land_corner(&a, LAND_CELLS - 1, LAND_CELLS - 1));
+    const float size = land_world_size(), tile = tune.land_tile_size;
+    CHECK(land_height_at(&a, 3.5f * tile + size, 7.25f * tile) == land_height_at(&a, 3.5f * tile, 7.25f * tile));
+
+    /* Between corners the height is blended: exact on a corner, halfway at a midpoint. */
+    CHECK(land_height_at(&a, 10.0f * tile, 20.0f * tile) == land_corner(&a, 10, 20));
+    const float mid = land_height_at(&a, 10.5f * tile, 20.0f * tile);
+    CHECK(SDL_fabsf(mid - (land_corner(&a, 10, 20) + land_corner(&a, 11, 20)) * 0.5f) < 0.01f);
+    /* And no step at the world's seam. */
+    const float seam_in = land_height_at(&a, size - 0.01f, 9.0f * tile), seam_out = land_height_at(&a, 0.0f, 9.0f * tile);
+    CHECK(SDL_fabsf(seam_in - seam_out) < 1.0f);
+
+    /* The home pad is flat, at its height above the sea. */
+    const float pad = a.sea_level + tune.land_pad_height;
+    bool flat = true;
+    for (int d = -tune.land_pad_radius; d <= tune.land_pad_radius; d++) {
+        flat = flat && land_corner(&a, a.pad_i + d, a.pad_j) == pad && land_corner(&a, a.pad_i, a.pad_j - d) == pad;
+    }
+    CHECK(flat);
+}
+
+/* ---- game/world.h: the game ---------------------------------------------- */
 
 static void test_start(void)
 {
@@ -41,15 +105,284 @@ static void test_start(void)
     start_game(&w, 1, DIFFICULTY_NORMAL);
     CHECK(w.phase == PHASE_WAVE_INTRO && w.wave == 1 && w.score == 0 && w.lives == NORMAL_LIVES);
     CHECK(saw_event(&w, EVT_GAME_STARTED, -1) && saw_event(&w, EVT_WAVE_STARTED, -1));
-    CHECK(w.player.alive && world_pods_alive(&w) == 0 && world_hiscore_counts(&w));
+    CHECK(world_hiscore_counts(&w) && w.piloting == PILOTING_CLASSIC);
+    /* The craft starts resting on the pad, level, with a full tank. */
+    const Craft *c = &w.craft;
+    CHECK(w.alive && c->landed && c->on_pad && c->fuel == tune.flight_fuel_max);
+    CHECK(c->pos.x == (float)w.land.pad_i * tune.land_tile_size && c->pos.z == (float)w.land.pad_j * tune.land_tile_size);
+    CHECK(c->pos.y == flight_rest_height(land_height_at(&w.land, c->pos.x, c->pos.z)));
     Input in;
     memset(&in, 0, sizeof in);
     to_playing(&w, &in);
-    CHECK(w.phase == PHASE_PLAYING);
-    run_ticks(&w, &in, GAME_TICK_RATE * 2);
-    CHECK(world_pods_alive(&w) > 0);   /* the wave's pods are arriving */
-    CHECK(world_wave_pods(1) == tune.pod_count_base && world_wave_pods(2) > world_wave_pods(1));
-    CHECK(world_wave_pods(9999) <= POD_MAX);
+    CHECK(w.phase == PHASE_PLAYING && c->landed && c->pos.x == (float)w.land.pad_i * tune.land_tile_size);   /* no input: it stays */
+}
+
+/* ---- game/flight.h: the flight model, on its own ------------------------ */
+
+static const FlightInput NOTHING = { { 0.0f, 0.0f }, 0.0f };
+
+/* Steps the craft 'ticks' times with the same input; the last outcome. */
+static FlightOutcome fly(Craft *c, const Land *land, FlightInput in, Piloting p, int ticks)
+{
+    FlightOutcome o = FLIGHT_FLYING;
+    for (int t = 0; t < ticks; t++) o = flight_step(c, land, &in, p, false, GAME_TICK_DT);
+    return o;
+}
+
+/* A craft in the air above the pad, still, level and fuelled. */
+static void in_the_air(Craft *c, const Land *land, float height)
+{
+    flight_place(c, land, (float)land->pad_i * tune.land_tile_size, (float)land->pad_j * tune.land_tile_size);
+    c->landed = false;
+    c->pos.y = c->prev_pos.y = c->pos.y + height;
+}
+
+static void test_flight_forces(void)
+{
+    static Land land;
+    land_generate(&land, 31);
+    Craft c;
+
+    /* The attitude: level is straight up; the furthest lean is the tuned tilt. */
+    const Vec3 up = flight_axis(vec2(0.0f, 0.0f));
+    CHECK(up.x == 0.0f && up.y == 1.0f && up.z == 0.0f);
+    const Vec3 east = flight_axis(vec2(1.0f, 0.0f));
+    CHECK(east.x > 0.0f && east.z == 0.0f && SDL_fabsf(flight_tilt_degrees(vec2(1.0f, 0.0f)) - tune.flight_max_tilt_degrees) < 0.01f);
+    CHECK(SDL_fabsf(east.x * east.x + east.y * east.y - 1.0f) < 0.001f);
+
+    /* Resting with no thrust: nothing moves. Full thrust: it takes off and climbs. */
+    flight_place(&c, &land, (float)land.pad_i * tune.land_tile_size, (float)land.pad_j * tune.land_tile_size);
+    const float rest = c.pos.y;
+    CHECK(fly(&c, &land, NOTHING, PILOTING_CLASSIC, 30) == FLIGHT_FLYING && c.landed && c.pos.y == rest);
+    const FlightInput full = { { 0.0f, 0.0f }, 1.0f };
+    CHECK(flight_step(&c, &land, &full, PILOTING_CLASSIC, false, GAME_TICK_DT) == FLIGHT_TOOK_OFF && !c.landed);
+    fly(&c, &land, full, PILOTING_CLASSIC, 30);
+    CHECK(c.pos.y > rest && c.vel.y > 0.0f);
+
+    /* No thrust: it falls, faster and faster (drag only trims it a little). */
+    in_the_air(&c, &land, 2000.0f);
+    fly(&c, &land, NOTHING, PILOTING_CLASSIC, GAME_TICK_RATE);
+    CHECK(c.vel.y < -tune.flight_gravity * 0.8f && c.vel.y > -tune.flight_gravity * 1.01f);
+
+    /* Thrust that just balances gravity holds the height. */
+    in_the_air(&c, &land, 1500.0f);
+    const float y0 = c.pos.y;
+    const FlightInput hover = { { 0.0f, 0.0f }, tune.flight_gravity / tune.flight_thrust };
+    fly(&c, &land, hover, PILOTING_CLASSIC, GAME_TICK_RATE * 2);
+    CHECK(SDL_fabsf(c.pos.y - y0) < 1.0f && SDL_fabsf(c.vel.y) < 0.5f);
+
+    /* Leaning north and thrusting gives speed northwards, not east. */
+    in_the_air(&c, &land, 1500.0f);
+    const FlightInput north = { { 0.0f, 1.0f }, 1.0f };
+    fly(&c, &land, north, PILOTING_CLASSIC, GAME_TICK_RATE);
+    CHECK(c.vel.z > 100.0f && SDL_fabsf(c.vel.x) < 0.01f);
+    /* Momentum: with the engine off it carries on (and drag slows it a little). */
+    const float vz = c.vel.z;
+    fly(&c, &land, NOTHING, PILOTING_CLASSIC, GAME_TICK_RATE);
+    CHECK(c.vel.z > vz * 0.5f && c.vel.z < vz);
+    /* Assisted has more drag: the same push leaves it slower. */
+    Craft a;
+    in_the_air(&a, &land, 1500.0f);
+    fly(&a, &land, north, PILOTING_ASSISTED, GAME_TICK_RATE);
+    CHECK(a.vel.z < vz);
+
+    /* The lean: at once in Classic, easing in with Assisted. */
+    in_the_air(&c, &land, 1500.0f);
+    in_the_air(&a, &land, 1500.0f);
+    const FlightInput lean = { { 0.5f, 0.0f }, 0.0f };
+    flight_step(&c, &land, &lean, PILOTING_CLASSIC, false, GAME_TICK_DT);
+    flight_step(&a, &land, &lean, PILOTING_ASSISTED, false, GAME_TICK_DT);
+    CHECK(c.attitude.x == 0.5f && a.attitude.x > 0.0f && a.attitude.x < 0.5f);
+    fly(&a, &land, lean, PILOTING_ASSISTED, GAME_TICK_RATE * 2);
+    CHECK(SDL_fabsf(a.attitude.x - 0.5f) < 0.01f);
+}
+
+static void test_flight_fuel(void)
+{
+    static Land land;
+    land_generate(&land, 32);
+    Craft c;
+    in_the_air(&c, &land, 2500.0f);
+    const FlightInput full = { { 0.0f, 0.0f }, 1.0f };
+    fly(&c, &land, full, PILOTING_CLASSIC, GAME_TICK_RATE);
+    CHECK(SDL_fabsf(c.fuel - (tune.flight_fuel_max - tune.flight_fuel_burn)) < 0.01f);
+    /* The last drop: FUEL_OUT once, then no thrust at all. */
+    c.fuel = tune.flight_fuel_burn * GAME_TICK_DT * 0.5f;
+    CHECK(flight_step(&c, &land, &full, PILOTING_CLASSIC, false, GAME_TICK_DT) == FLIGHT_FUEL_OUT && c.fuel == 0.0f);
+    CHECK(flight_step(&c, &land, &full, PILOTING_CLASSIC, false, GAME_TICK_DT) == FLIGHT_FLYING && c.throttle == 0.0f);
+    /* Resting on the pad refills the tank; resting elsewhere does not. */
+    flight_place(&c, &land, (float)land.pad_i * tune.land_tile_size, (float)land.pad_j * tune.land_tile_size);
+    c.on_pad = true;
+    c.fuel = 0.0f;
+    fly(&c, &land, NOTHING, PILOTING_CLASSIC, GAME_TICK_RATE);
+    CHECK(SDL_fabsf(c.fuel - SDL_min(tune.flight_fuel_max, tune.flight_refuel_rate)) < 0.01f);
+    c.on_pad = false;
+    const float before = c.fuel;
+    fly(&c, &land, NOTHING, PILOTING_CLASSIC, GAME_TICK_RATE);
+    CHECK(c.fuel == before);
+}
+
+/* A craft just above the pad, coming down at 'sink' with a drift and lean. */
+static FlightOutcome touch_down(const Land *land, float sink, float drift, Vec2 lean, Piloting p, Craft *c)
+{
+    in_the_air(c, land, 0.5f);
+    c->vel = vec3(drift, -sink, 0.0f);
+    c->attitude = lean;
+    const FlightInput hold = { lean, tune.flight_gravity / tune.flight_thrust };   /* no extra fall in the tick */
+    return flight_step(c, land, &hold, p, false, GAME_TICK_DT);
+}
+
+static void test_flight_landing(void)
+{
+    static Land land;
+    land_generate(&land, 33);
+    Craft c;
+    const Vec2 level = { 0.0f, 0.0f };
+    const float sink_ok = tune.pilot_land_max_sink[PILOTING_CLASSIC] * 0.5f;
+    CHECK(touch_down(&land, sink_ok, 0.0f, level, PILOTING_CLASSIC, &c) == FLIGHT_LANDED);
+    CHECK(c.landed && c.on_pad && c.vel.y == 0.0f && c.pos.y == flight_rest_height(land_height_at(&land, c.pos.x, c.pos.z)));
+    /* Too fast down, too fast across or too tilted: a crash in Classic... */
+    const float sink_hard = (tune.pilot_land_max_sink[PILOTING_CLASSIC] + tune.pilot_land_max_sink[PILOTING_ASSISTED]) * 0.5f;
+    CHECK(touch_down(&land, sink_hard, 0.0f, level, PILOTING_CLASSIC, &c) == FLIGHT_CRASHED);
+    CHECK(touch_down(&land, sink_ok, tune.pilot_land_max_slide[PILOTING_CLASSIC] * 1.2f, level, PILOTING_CLASSIC, &c) == FLIGHT_CRASHED);
+    const Vec2 tilted = { (tune.pilot_land_max_tilt[PILOTING_CLASSIC] + 3.0f) / tune.flight_max_tilt_degrees, 0.0f };
+    CHECK(touch_down(&land, sink_ok, 0.0f, tilted, PILOTING_CLASSIC, &c) == FLIGHT_CRASHED);
+    /* ...but within Assisted's wider limits, a landing. */
+    CHECK(touch_down(&land, sink_hard, 0.0f, level, PILOTING_ASSISTED, &c) == FLIGHT_LANDED);
+    CHECK(touch_down(&land, sink_ok, 0.0f, tilted, PILOTING_ASSISTED, &c) == FLIGHT_LANDED);
+    /* The immortal cheat turns a crash into a hard landing. */
+    in_the_air(&c, &land, 0.5f);
+    c.vel = vec3(0.0f, -sink_hard * 3.0f, 0.0f);
+    CHECK(flight_step(&c, &land, &NOTHING, PILOTING_CLASSIC, true, GAME_TICK_DT) == FLIGHT_LANDED);
+
+    /* The sea is never a landing, however gentle. */
+    int si = -1, sj = -1;
+    for (int j = 0; j < LAND_CELLS && si < 0; j++) {
+        for (int i = 0; i < LAND_CELLS && si < 0; i++) {
+            if (land_tile_is_sea(&land, i, j)) { si = i; sj = j; }
+        }
+    }
+    CHECK(si >= 0);
+    if (si >= 0) {
+        const float tile = tune.land_tile_size;
+        flight_place(&c, &land, ((float)si + 0.5f) * tile, ((float)sj + 0.5f) * tile);
+        c.landed = false;
+        c.pos.y += 0.5f;
+        c.vel = vec3(0.0f, -sink_ok, 0.0f);
+        CHECK(flight_step(&c, &land, &NOTHING, PILOTING_ASSISTED, false, GAME_TICK_DT) == FLIGHT_CRASHED);
+    }
+}
+
+/* The world has no edge: off the east side, back on the west, with no jump
+ * between two ticks (prev_pos moves with it). */
+static void test_flight_wrap(void)
+{
+    static Land land;
+    land_generate(&land, 34);
+    Craft c;
+    in_the_air(&c, &land, 2500.0f);
+    const float size = land_world_size();
+    c.pos.x = c.prev_pos.x = size - 1.0f;
+    c.vel = vec3(300.0f, 0.0f, -300.0f);
+    c.pos.z = c.prev_pos.z = 1.0f;
+    fly(&c, &land, NOTHING, PILOTING_CLASSIC, 2);
+    CHECK(c.pos.x >= 0.0f && c.pos.x < size * 0.01f && c.pos.z > size * 0.99f && c.pos.z < size);
+    CHECK(SDL_fabsf(c.pos.x - c.prev_pos.x) < 300.0f * GAME_TICK_DT + 0.01f);
+}
+
+/* ---- game/world.h: controls, crashes and lives ------------------------- */
+
+static void test_controls(void)
+{
+    static World w;
+    start_game(&w, 4, DIFFICULTY_NORMAL);
+    Input in;
+    memset(&in, 0, sizeof in);
+    /* The pointer: its distance from the middle is the lean; up the screen is north. */
+    in.mouse_seen = in.mouse_moved = true;
+    in.mouse_x = (float)GAME_WIDTH * 0.5f + tune.flight_mouse_range * 0.5f;
+    in.mouse_y = (float)GAME_HEIGHT * 0.5f - tune.flight_mouse_range * 0.25f;
+    in.mouse_down[INPUT_MOUSE_LEFT] = true;
+    FlightInput f = world_controls(&w, &in);
+    CHECK(SDL_fabsf(f.attitude.x - 0.5f) < 0.001f && SDL_fabsf(f.attitude.y - 0.25f) < 0.001f && f.throttle == 1.0f);
+    in.mouse_down[INPUT_MOUSE_LEFT] = false;
+    in.mouse_down[INPUT_MOUSE_MIDDLE] = true;
+    in.mouse_moved = false;   /* still steering with the pointer, though it rests */
+    f = world_controls(&w, &in);
+    CHECK(f.throttle == tune.flight_half_thrust && f.attitude.x > 0.0f);
+    /* The stick (or keys) takes over when pushed: up = north. */
+    memset(&in, 0, sizeof in);
+    in.mouse_seen = true;
+    in.move_y = -1.0f;
+    in.down[ACTION_JUMP] = true;
+    f = world_controls(&w, &in);
+    CHECK(f.attitude.x == 0.0f && SDL_fabsf(f.attitude.y - tune.flight_stick_lean) < 0.001f && f.throttle == 1.0f);
+    in.move_y = 0.0f;
+    f = world_controls(&w, &in);
+    CHECK(f.attitude.x == 0.0f && f.attitude.y == 0.0f);   /* let go: level (the pointer does not steer until it moves) */
+}
+
+static void test_crash_and_lives(void)
+{
+    static World w;
+    Input in;
+    memset(&in, 0, sizeof in);
+    start_game(&w, 9, DIFFICULTY_NORMAL);
+    to_playing(&w, &in);
+    const int respawn = (int)(tune.craft_respawn_time * (float)GAME_TICK_RATE) + 2;
+    /* Dropped from high with the engine off: it hits the ground hard. */
+    w.craft.landed = false;
+    w.craft.pos.y += 1500.0f;
+    bool hit = false;
+    for (int t = 0; t < GAME_TICK_RATE * 10 && !hit; t++) {
+        run_ticks(&w, &in, 1);
+        hit = saw_event(&w, EVT_PLAYER_HIT, -1);
+    }
+    CHECK(hit && !w.alive && w.lives == NORMAL_LIVES - 1);
+    run_ticks(&w, &in, respawn);
+    CHECK(w.alive && w.craft.landed && w.craft.on_pad && w.phase == PHASE_PLAYING);
+
+    /* A gentle landing is an event: value 1 on the pad. */
+    w.craft.landed = false;
+    w.craft.pos.y += 0.5f;
+    w.craft.vel = vec3(0.0f, -10.0f, 0.0f);
+    bool landed = false;
+    for (int t = 0; t < 10 && !landed; t++) {
+        run_ticks(&w, &in, 1);
+        landed = saw_event(&w, EVT_LANDED, 1);
+    }
+    CHECK(landed && w.craft.landed);
+
+    /* The immortal cheat: no crash. */
+    world_cheat_set_immortal(&w, true);
+    w.craft.landed = false;
+    w.craft.pos.y += 1500.0f;
+    run_ticks(&w, &in, GAME_TICK_RATE * 5);
+    CHECK(w.alive && w.craft.landed && w.cheated);
+    world_cheat_set_immortal(&w, false);
+
+    /* The last life: game over after the wreck. */
+    w.lives = 1;
+    w.craft.landed = false;
+    w.craft.pos.y += 1500.0f;
+    run_ticks(&w, &in, GAME_TICK_RATE * 5 + respawn);
+    CHECK(w.phase == PHASE_GAME_OVER && w.lives == 0);
+}
+
+/* CLASSIC always makes the same land; ENDLESS and DAILY follow the seed. */
+static void test_modes(void)
+{
+    static World a, b;
+    for (int mode = MODE_CLASSIC; mode < MODE_COUNT; mode++) {
+        GameSetup sa = { .mode = (GameMode)mode, .difficulty = DIFFICULTY_NORMAL, .seed = 1 };
+        GameSetup sb = sa;
+        sb.seed = 2;
+        world_start(&a, &sa);
+        world_start(&b, &sb);
+        CHECK((SDL_memcmp(&a.land, &b.land, sizeof a.land) == 0) == (mode == MODE_CLASSIC));
+    }
+    CHECK(game_mode_daily_seed(20261128) != game_mode_daily_seed(20261129));
+    CHECK(game_mode_daily_seed(20261128) == game_mode_daily_seed(20261128));
 }
 
 /* The same seed and the same inputs play the same game. */
@@ -68,122 +401,22 @@ static void test_deterministic(void)
         world_update(&a, &ia, GAME_TICK_DT);
         world_update(&b, &ib, GAME_TICK_DT);
     }
-    CHECK(a.score == b.score && a.wave == b.wave && a.lives == b.lives);
-    CHECK(a.player.pos.x == b.player.pos.x && world_pods_alive(&a) == world_pods_alive(&b));
-    CHECK(a.score > 0);   /* the bot does shoot pods */
+    CHECK(a.craft.pos.x == b.craft.pos.x && a.craft.pos.y == b.craft.pos.y && a.craft.pos.z == b.craft.pos.z);
+    CHECK(a.craft.pos.z != world_start_position(&a).z);   /* the bot does fly */
+    CHECK(a.alive && a.lives == difficulty_profile(DIFFICULTY_HARD)->lives);   /* ...and flies well enough not to crash */
 }
 
-/* CLASSIC brings the same waves whatever the seed; ENDLESS follows the seed. */
-static void test_modes(void)
-{
-    static World a, b;
-    Input in;
-    memset(&in, 0, sizeof in);
-    for (int mode = MODE_CLASSIC; mode <= MODE_ENDLESS; mode++) {
-        GameSetup sa = { .mode = (GameMode)mode, .difficulty = DIFFICULTY_NORMAL, .seed = 1 };
-        GameSetup sb = sa;
-        sb.seed = 2;
-        world_start(&a, &sa);
-        world_start(&b, &sb);
-        to_playing(&a, &in);
-        to_playing(&b, &in);
-        CHECK(a.pods[0].active && b.pods[0].active);
-        CHECK((a.pods[0].home_x == b.pods[0].home_x) == (mode == MODE_CLASSIC));
-    }
-    CHECK(game_mode_daily_seed(20261128) != game_mode_daily_seed(20261129));
-    CHECK(game_mode_daily_seed(20261128) == game_mode_daily_seed(20261128));
-}
-
-static void test_shooting(void)
+/* The camera sits behind and above the craft, and the craft is on the screen. */
+static void test_view(void)
 {
     static World w;
-    Input in;
-    memset(&in, 0, sizeof in);
-    start_game(&w, 7, DIFFICULTY_NORMAL);
-    to_playing(&w, &in);
-    one_pod(&w, w.player.pos.x, w.player.pos.y - 300.0f);
-    bool shot = false, fired = false;
-    for (int t = 0; t < GAME_TICK_RATE && !shot; t++) {
-        fake_input(&in, true, 0.0f);
-        world_update(&w, &in, GAME_TICK_DT);
-        fired = fired || saw_event(&w, EVT_SHOT_FIRED, -1);
-        shot = saw_event(&w, EVT_POD_SHOT, 1);   /* value: the combo, 1 for a first hit */
-    }
-    CHECK(fired && shot && world_pods_alive(&w) == 0);
-    CHECK(w.score == tune.score_pod);            /* Normal: x1 */
-    /* A second pod straight after: the combo goes to 2 and it scores double. */
-    one_pod(&w, w.player.pos.x, w.player.pos.y - 300.0f);
-    shot = false;
-    for (int t = 0; t < GAME_TICK_RATE / 2 && !shot; t++) {
-        fake_input(&in, true, 0.0f);
-        world_update(&w, &in, GAME_TICK_DT);
-        shot = saw_event(&w, EVT_POD_SHOT, 2);
-    }
-    CHECK(shot && w.combo == 2 && w.score == tune.score_pod * 3);
-    /* A shot with nothing in its way is a miss, and the wave is no longer "perfect". */
-    for (int i = 0; i < SHOT_MAX; i++) w.shots[i].active = false;
-    w.pods_to_spawn = 5;                         /* (so the empty field doesn't end the wave) */
-    w.spawn_timer = 1000.0f;
-    bool missed = false;
-    for (int t = 0; t < GAME_TICK_RATE * 2 && !missed; t++) {
-        fake_input(&in, t == 0, 0.0f);
-        world_update(&w, &in, GAME_TICK_DT);
-        missed = saw_event(&w, EVT_SHOT_MISSED, -1);
-    }
-    CHECK(missed && w.wave_misses == 1);
-    /* Never more shots in flight than the craft allows. */
-    for (int t = 0; t < 30; t++) {
-        fake_input(&in, true, 0.0f);
-        world_update(&w, &in, GAME_TICK_DT);
-        int flying = 0;
-        for (int i = 0; i < SHOT_MAX; i++) flying += w.shots[i].active;
-        CHECK(flying <= world_shot_limit(&w));
-    }
-    tuning_reset(&tune);
-}
-
-static void test_lives(void)
-{
-    static World w;
-    Input in;
-    memset(&in, 0, sizeof in);
-    start_game(&w, 9, DIFFICULTY_NORMAL);
-    to_playing(&w, &in);
-    w.pods_to_spawn = 3;                          /* more to come, later: the wave stays open */
-    w.spawn_timer = 1000.0f;
-    const int dead_ticks = (int)(tune.player_dead_time * (float)GAME_TICK_RATE) + 2;
-
-    /* Immortal (a dev cheat): the pod does nothing, and the run is marked. */
-    world_cheat_set_immortal(&w, true);
-    w.pods[0] = (Pod){ .active = true, .pos = w.player.pos, .prev_pos = w.player.pos, .home_x = w.player.pos.x };
-    run_ticks(&w, &in, 1);
-    CHECK(w.player.alive && w.cheated && !world_hiscore_counts(&w));
-    world_cheat_set_immortal(&w, false);
-    CHECK(w.cheated);                             /* once cheated, always cheated */
-
-    /* A pod on the ship: a life is lost, the pod goes too, the ship comes back invulnerable. */
-    tune.pod_sway = 0.0f;
-    run_ticks(&w, &in, 1);
-    CHECK(!w.player.alive && w.lives == NORMAL_LIVES - 1 && saw_event(&w, EVT_PLAYER_HIT, -1));
-    CHECK(world_pods_alive(&w) == 0 && w.wave_life_lost);
-    run_ticks(&w, &in, dead_ticks);
-    CHECK(w.player.alive && w.player.invuln > 0.0f && w.phase == PHASE_PLAYING);
-
-    /* The last life: game over, then FIRE (after a moment) plays again. */
-    w.lives = 1;
-    w.player.invuln = 0.0f;
-    w.pods[0] = (Pod){ .active = true, .pos = w.player.pos, .prev_pos = w.player.pos, .home_x = w.player.pos.x };
-    run_ticks(&w, &in, dead_ticks + 1);
-    CHECK(w.phase == PHASE_GAME_OVER && w.lives == 0);
-    fake_input(&in, true, 0.0f);
-    world_update(&w, &in, GAME_TICK_DT);
-    CHECK(w.phase == PHASE_GAME_OVER);            /* too soon: a held FIRE can't skip the screen */
-    run_ticks(&w, &in, (int)(tune.game_over_input_delay * (float)GAME_TICK_RATE) + 2);
-    w.hi_score = 1234;
-    fake_input(&in, true, 0.0f);
-    world_update(&w, &in, GAME_TICK_DT);
-    CHECK(w.phase == PHASE_WAVE_INTRO && w.wave == 1 && w.lives == NORMAL_LIVES && w.hi_score == 1234);
-    tuning_reset(&tune);
+    start_game(&w, 8, DIFFICULTY_NORMAL);
+    View3 v;
+    world_view(&w, w.craft.pos, &v);
+    CHECK(v.eye.z < w.craft.pos.z && v.eye.y > w.craft.pos.y);
+    Vec2 s;
+    CHECK(view3_project(&v, w.craft.pos, &s, NULL));
+    CHECK(s.x > 0.0f && s.x < (float)GAME_WIDTH && s.y > 0.0f && s.y < (float)GAME_HEIGHT);
 }
 
 static void test_waves_and_cheats(void)
@@ -193,20 +426,34 @@ static void test_waves_and_cheats(void)
     memset(&in, 0, sizeof in);
     start_game(&w, 11, DIFFICULTY_NORMAL);
     to_playing(&w, &in);
-    run_ticks(&w, &in, GAME_TICK_RATE);
     world_cheat_clear_wave(&w);
-    CHECK(w.cheated && world_pods_alive(&w) == 0);
-    run_ticks(&w, &in, 1);
+    CHECK(w.cheated && !world_hiscore_counts(&w));
     CHECK(w.phase == PHASE_WAVE_CLEAR && saw_event(&w, EVT_WAVE_CLEARED, -1));
     CHECK(w.events.items[0].cheated);             /* a cheated run's events say so: nothing counts them */
-    CHECK(w.score == tune.wave_clear_bonus);      /* wave 1's bonus */
     run_ticks(&w, &in, (int)(tune.wave_clear_time * (float)GAME_TICK_RATE) + 2);
     CHECK(w.wave == 2 && w.phase == PHASE_WAVE_INTRO);
     world_cheat_skip_wave(&w);
     CHECK(w.wave == 3 && saw_event(&w, EVT_WAVE_STARTED, -1));
+    world_cheat_set_immortal(&w, true);
+    world_cheat_set_immortal(&w, false);
+    CHECK(w.cheated);                             /* once cheated, always cheated */
+
+    /* Game over (no rule ends a game yet, so it is set by hand): FIRE, after a moment, plays again. */
+    start_game(&w, 12, DIFFICULTY_NORMAL);
+    w.phase = PHASE_GAME_OVER;
+    w.phase_time = 0.0f;
+    fake_input(&in, true, 0.0f);
+    world_update(&w, &in, GAME_TICK_DT);
+    CHECK(w.phase == PHASE_GAME_OVER);            /* too soon: a held FIRE can't skip the screen */
+    memset(&in, 0, sizeof in);
+    run_ticks(&w, &in, (int)(tune.game_over_input_delay * (float)GAME_TICK_RATE) + 2);
+    w.hi_score = 1234;
+    fake_input(&in, true, 0.0f);
+    world_update(&w, &in, GAME_TICK_DT);
+    CHECK(w.phase == PHASE_WAVE_INTRO && w.wave == 1 && w.hi_score == 1234);
 
     /* The speed setting marks a run for good; auto-fire never presses FIRE on game over. */
-    start_game(&w, 12, DIFFICULTY_NORMAL);
+    start_game(&w, 13, DIFFICULTY_NORMAL);
     world_set_speed(&w, 85);
     world_set_speed(&w, 100);
     CHECK(w.speed_percent == 85 && !world_hiscore_counts(&w));
@@ -227,23 +474,13 @@ static void test_ship_unlocks(void)
     CHECK(ship_unlocked_by(SHIP_FAST, &e) && !ship_unlocked_by(SHIP_HEAVY, &e) && !ship_unlocked_by(SHIP_BALANCED, &e));
     e.wave--;
     CHECK(!ship_unlocked_by(SHIP_FAST, &e));
-    e = (GameEvent){ .type = EVT_COMBO_CHANGED, .value = tune.combo_max };
-    CHECK(ship_unlocked_by(SHIP_HEAVY, &e));
-    e.cheated = true;
-    CHECK(!ship_unlocked_by(SHIP_HEAVY, &e));
-    /* The Dart's unlock text names the wave: it must be the tuned one. */
-    char wave[16];
-    SDL_snprintf(wave, sizeof wave, "WAVE %d ", tune.ship_unlock_wave);
-    CHECK(SDL_strstr(ship_def(SHIP_FAST)->unlock_text, wave) != NULL);
-    static World w;
-    GameSetup setup = { .mode = MODE_CLASSIC, .difficulty = DIFFICULTY_NORMAL, .seed = 1, .ship = SHIP_HEAVY };
-    world_start(&w, &setup);
-    CHECK(world_shot_limit(&w) == tune.player_shots + tune.ship_extra_shots[SHIP_HEAVY]);
+    e = (GameEvent){ .type = EVT_WAVE_STARTED, .wave = tune.ship_unlock_wave, .cheated = true };
+    CHECK(!ship_unlocked_by(SHIP_FAST, &e));
 }
 
 /* A game played by the bot, with the shipped achievements and the stats
- * listening on a real bus: the starters unlock, every unlock is reported
- * once, and the stats agree with what happened. */
+ * listening on a real bus: the first one unlocks, every unlock is
+ * reported once, and nothing is dropped. */
 static void test_bot_session(void)
 {
     char path[1024];
@@ -265,21 +502,18 @@ static void test_bot_session(void)
     GameSetup setup = { .mode = MODE_ENDLESS, .difficulty = DIFFICULTY_NORMAL, .seed = 2027 };
     world_start(&w, &setup);
     event_bus_dispatch(&bus, &w.events);
-    int popped = 0, pods = 0;
-    for (int t = 0; t < GAME_TICK_RATE * 90; t++) {
+    int popped = 0;
+    for (int t = 0; t < GAME_TICK_RATE * 30; t++) {
         demo_bot_input(&w, &in, (Uint64)t);
         world_update(&w, &in, GAME_TICK_DT);
         event_bus_dispatch(&bus, &w.events);
-        for (int i = 0; i < w.events.count; i++) pods += w.events.items[i].type == EVT_POD_SHOT;
         while (achievements_pop_unlocked(&a) >= 0) popped++;
     }
     CHECK(achievements_find(&a, "first_flight") == 0 && a.unlocked[0]);
-    int first_pod = achievements_find(&a, "first_pod"), hard = achievements_find(&a, "the_hard_way");
-    CHECK(first_pod >= 0 && a.unlocked[first_pod]);
-    CHECK(hard >= 0 && !a.unlocked[hard]);        /* this was Normal */
+    const int hard = achievements_find(&a, "the_hard_way");
+    CHECK(hard >= 0 && !a.unlocked[hard]);
     CHECK(popped == achievements_unlocked_count(&a));
-    CHECK(pods > 0 && stats.value[STAT_PODS] == pods && stats.value[STAT_GAMES] >= 1);
-    CHECK(w.events.dropped == 0);
+    CHECK(stats.value[STAT_GAMES] >= 1 && w.events.dropped == 0);
 }
 
 /* The vector font only has A-Z 0-9 - + . : ! < > / % and space: every word
@@ -309,11 +543,18 @@ static void test_words(void)
 int main(void)
 {
     printf("test_neon_skimmer\n");
+    test_projection();
+    test_land();
     test_start();
-    test_deterministic();
+    test_flight_forces();
+    test_flight_fuel();
+    test_flight_landing();
+    test_flight_wrap();
+    test_controls();
+    test_crash_and_lives();
     test_modes();
-    test_shooting();
-    test_lives();
+    test_deterministic();
+    test_view();
     test_waves_and_cheats();
     test_ship_unlocks();
     test_bot_session();

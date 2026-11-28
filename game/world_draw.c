@@ -1,14 +1,11 @@
 /* =============================================================================
- * game/world_draw.c: drawing the game's field and its HUD
+ * game/world_draw.c: drawing the land, the craft and the HUD
  *
  * Drawing only READS the World ('const World *'): nothing here can change
  * the game, so a frame may be drawn any number of times between two ticks.
  * 'alpha' (0..1) says how far we are between the last tick and the next:
- * everything that moves is drawn at prev_pos + (pos - prev_pos) * alpha, so
- * motion is smooth at any frame rate.
- *
- * Every thing has a sprite OR a vector shape: art_get returns NULL when the
- * image is missing (this starter ships none) or GRAPHICS is set to VECTOR.
+ * the craft is drawn at prev_pos + (pos - prev_pos) * alpha, and the
+ * camera follows that place, so motion is smooth at any frame rate.
  * ============================================================================= */
 
 #include "game/world.h"
@@ -18,64 +15,104 @@
 #include "core/config.h"
 #include "core/tuning.h"
 #include "game/backdrop.h"
+#include "game/land_draw.h"
 #include "render/font.h"
 #include "render/neon.h"
 
-static const Color SHOT_COLOR  = { 0.3f, 0.95f, 1.0f, 1.0f };
-static const Color POD_COLOR   = { 1.0f, 0.3f, 0.85f, 1.0f };
-static const Color ZONE_COLOR  = { 0.3f, 0.6f, 0.8f, 0.25f };
-static const Color HUD_COLOR   = { 0.3f, 0.9f, 1.0f, 1.0f };
-static const Color HUD_DIM     = { 0.3f, 0.6f, 0.8f, 0.8f };
-static const Color TITLE_COLOR = { 1.0f, 0.3f, 0.85f, 1.0f };
+static const Color CRAFT_COLOR  = { 0.3f, 1.0f, 0.6f, 1.0f };
+static const Color CRAFT_FILL   = { 0.02f, 0.08f, 0.05f, 1.0f };
+static const Color FLAME_COLOR  = { 1.0f, 0.55f, 0.15f, 1.0f };
+static const Color SHADOW_COLOR = { 0.0f, 0.0f, 0.0f, 0.85f };
+static const Color HUD_COLOR    = { 0.3f, 0.9f, 1.0f, 1.0f };
+static const Color HUD_DIM      = { 0.3f, 0.6f, 0.8f, 0.8f };
+static const Color HUD_WARN     = { 1.0f, 0.3f, 0.25f, 1.0f };
+static const Color TITLE_COLOR  = { 1.0f, 0.3f, 0.85f, 1.0f };
+static const Color PAD_COLOR    = { 1.0f, 0.72f, 0.2f, 1.0f };
 
-static void draw_pods(const World *w, Renderer *r, const Art *art, float alpha)
+static Vec3 v3_add(Vec3 a, Vec3 b) { return vec3(a.x + b.x, a.y + b.y, a.z + b.z); }
+static Vec3 v3_scale(Vec3 a, float k) { return vec3(a.x * k, a.y * k, a.z * k); }
+
+static Vec3 v3_normalise(Vec3 a)
 {
-    const Texture *tex = art_get(art, ART_POD);
-    const float half = tune.pod_size * 0.5f;
-    /* The vector pod: a diamond. Points around (0, 0); neon_poly joins the last to the first. */
-    const Vec2 shape[4] = { { 0, -half }, { half * 0.8f, 0 }, { 0, half }, { -half * 0.8f, 0 } };
-    for (int i = 0; i < POD_MAX; i++) {
-        const Pod *pod = &w->pods[i];
-        if (!pod->active) continue;
-        Vec2 pos = vec2_lerp(pod->prev_pos, pod->pos, alpha);
-        if (tex != NULL) {
-            renderer_sprite(r, tex, pos, tune.pod_size, tune.pod_size, 0.0f, (Color){ 1.0f, 1.0f, 1.0f, 1.0f });
-            continue;
+    const float len = SDL_sqrtf(a.x * a.x + a.y * a.y + a.z * a.z);
+    return len > 0.0001f ? v3_scale(a, 1.0f / len) : vec3(0.0f, 0.0f, 1.0f);
+}
+
+/* The shadow: a dark square on the ground under the craft, following the
+ * land's slope. It is how a pilot judges height, so it is always drawn. */
+static void draw_shadow(const World *w, Renderer *r, const View3 *v, Vec3 craft)
+{
+    const float s = tune.craft_draw_size * 0.7f;
+    const float dx[4] = { -s, s, s, -s }, dz[4] = { -s, -s, s, s };
+    Vec2 q[4];
+    for (int k = 0; k < 4; k++) {
+        const float x = craft.x + dx[k], z = craft.z + dz[k];
+        if (!view3_project(v, vec3(x, land_height_at(&w->land, x, z) + 1.0f, z), &q[k], NULL)) return;
+    }
+    renderer_triangle(r, q[0], q[1], q[2], SHADOW_COLOR);
+    renderer_triangle(r, q[0], q[2], q[3], SHADOW_COLOR);
+    /* A faint rim in the craft's colour, so the shadow shows on dark ground too. */
+    neon_poly(r, q, 4, vec2(0.0f, 0.0f), tune.land_line_width, color_scale(CRAFT_COLOR, 0.45f));
+}
+
+/* The craft: a low arrowhead with a raised spine, turned to its lean, and
+ * its engine's flame along its "down" while it thrusts. Its corners are
+ * placed in 3D on the craft's own axes, then projected like the land. */
+static void draw_craft(const World *w, Renderer *r, const View3 *v, Vec3 at, Vec2 attitude)
+{
+    const float s = tune.craft_draw_size;
+    const Vec3 up = flight_axis(attitude);
+    /* Its nose points north, kept at right angles to its up axis. */
+    const float along = up.z;
+    const Vec3 fwd = v3_normalise(vec3(-up.x * along, -up.y * along, 1.0f - up.z * along));
+    const Vec3 right = vec3(up.y * fwd.z - up.z * fwd.y, up.z * fwd.x - up.x * fwd.z, up.x * fwd.y - up.y * fwd.x);
+    const Vec3 pts3[5] = {
+        v3_add(at, v3_scale(fwd, 1.2f * s)),                                       /* 0 nose */
+        v3_add(at, v3_add(v3_scale(fwd, -0.6f * s), v3_scale(right, -s))),       /* 1 left wing */
+        v3_add(at, v3_scale(fwd, -0.3f * s)),                                      /* 2 tail */
+        v3_add(at, v3_add(v3_scale(fwd, -0.6f * s), v3_scale(right, s))),        /* 3 right wing */
+        v3_add(at, v3_scale(up, 0.35f * s)),                                       /* 4 spine */
+    };
+    Vec2 p[5];
+    for (int k = 0; k < 5; k++) {
+        if (!view3_project(v, pts3[k], &p[k], NULL)) return;
+    }
+    if (w->craft.throttle > 0.0f && w->alive) {
+        /* The flame flickers: its length wobbles on two fast sines. */
+        const float flicker = 0.85f + 0.15f * SDL_sinf(w->time * 47.0f) * SDL_sinf(w->time * 31.0f);
+        const Vec3 tip = v3_add(at, v3_scale(up, -(0.3f + 1.6f * w->craft.throttle * flicker) * s));
+        Vec2 base, end;
+        if (view3_project(v, v3_add(at, v3_scale(up, -0.2f * s)), &base, NULL) && view3_project(v, tip, &end, NULL)) {
+            renderer_glow(r, end, vec2_length(vec2_sub(end, base)) * 0.6f, color_with_alpha(FLAME_COLOR, 0.35f));
+            neon_line(r, base, end, tune.vector_line_width * 2.0f, FLAME_COLOR);
         }
-        float pulse = 0.85f + 0.15f * SDL_sinf(w->time * 5.0f + pod->sway_phase);
-        renderer_glow(r, pos, half * 0.9f, color_with_alpha(POD_COLOR, 0.35f * pulse));
-        neon_poly(r, shape, 4, pos, tune.vector_line_width, color_scale(POD_COLOR, pulse));
     }
+    renderer_triangle(r, p[0], p[1], p[4], CRAFT_FILL);
+    renderer_triangle(r, p[0], p[4], p[3], CRAFT_FILL);
+    renderer_triangle(r, p[1], p[2], p[4], CRAFT_FILL);
+    renderer_triangle(r, p[2], p[3], p[4], CRAFT_FILL);
+    const Vec2 outline[4] = { p[0], p[1], p[2], p[3] };
+    neon_poly(r, outline, 4, vec2(0.0f, 0.0f), tune.vector_line_width, CRAFT_COLOR);
+    neon_line(r, p[0], p[4], tune.vector_line_width * 0.7f, CRAFT_COLOR);
+    neon_line(r, p[1], p[4], tune.vector_line_width * 0.5f, color_scale(CRAFT_COLOR, 0.6f));
+    neon_line(r, p[3], p[4], tune.vector_line_width * 0.5f, color_scale(CRAFT_COLOR, 0.6f));
 }
 
-static void draw_player(const World *w, Renderer *r, const Art *art, float alpha)
+/* After a crash: sparks flying out from the wreck, in 3D, fading. */
+static void draw_wreck(const World *w, Renderer *r, const View3 *v)
 {
-    /* Shots first (under the craft): short bright streaks trailing below each shot. */
-    for (int i = 0; i < SHOT_MAX; i++) {
-        const Shot *s = &w->shots[i];
-        if (!s->active) continue;
-        Vec2 pos = vec2_lerp(s->prev_pos, s->pos, alpha);
-        neon_line(r, pos, vec2(pos.x, pos.y + tune.shot_length), tune.shot_width, color_scale(SHOT_COLOR, tune.shot_brightness));
+    const float t = w->dead_time, fade = clampf(1.0f - t / SDL_max(0.1f, tune.craft_respawn_time), 0.0f, 1.0f);
+    if (fade <= 0.0f) return;
+    Vec2 from, to;
+    if (!view3_project(v, w->craft.pos, &from, NULL)) return;
+    enum { SPARKS = 14 };
+    for (int k = 0; k < SPARKS; k++) {
+        const float a = (float)k * (2.0f * SDL_PI_F / (float)SPARKS);
+        const float rise = 0.4f + 0.6f * (float)((k * 7) % 5) / 4.0f;   /* a fixed spread of heights */
+        const float reach = t * tune.craft_draw_size * 9.0f;
+        const Vec3 end = vec3(w->craft.pos.x + SDL_cosf(a) * reach, w->craft.pos.y + rise * reach - 200.0f * t * t, w->craft.pos.z + SDL_sinf(a) * reach);
+        if (view3_project(v, end, &to, NULL)) neon_line(r, from, to, tune.vector_line_width, color_scale(FLAME_COLOR, fade));
     }
-    const Player *p = &w->player;
-    if (!p->alive) return;
-    /* Invulnerable after a respawn: it blinks (a steady dim glow with
-     * Reduce Flashing on). */
-    float lit = 1.0f;
-    if (p->invuln > 0.0f) {
-        lit = r->style.reduce_flashing ? 0.5f : (SDL_fmodf(p->invuln, tune.player_blink_period) < tune.player_blink_period * 0.5f ? 0.25f : 1.0f);
-    }
-    /* The craft chosen on the launch screen: its sprite or its vector hull (game/ship.c). */
-    ship_draw(r, art, w->ship, vec2_lerp(p->prev_pos, p->pos, alpha), tune.player_size * tune.player_draw_scale, p->tilt, lit);
-}
-
-/* Screen shake: a small offset from the "trauma" level (squared, so small
- * knocks barely move the screen), scaled by the accessibility setting. */
-static Vec2 shake_offset(const World *w)
-{
-    float amount = w->trauma * w->trauma * tune.shake_max * w->shake_strength;
-    if (amount <= 0.0f) return vec2(0.0f, 0.0f);
-    return vec2(SDL_sinf(w->time * 91.0f) * amount, SDL_cosf(w->time * 73.0f) * amount);
 }
 
 /* The text size, bigger with Settings > Accessibility > HUD SIZE. */
@@ -96,10 +133,6 @@ static void draw_top_strip(const World *w, Renderer *r)
     char text[64];
     snprintf(text, sizeof text, "%07d", w->score);
     font_draw_text(r, text, vec2(m, y), size, FONT_ALIGN_LEFT, HUD_COLOR);
-    if (w->combo > 1) {   /* the combo, beside the score */
-        snprintf(text, sizeof text, "X%d", w->combo);
-        font_draw_text(r, text, vec2(m + font_text_width("0000000", size) + size * 1.5f, y), size, FONT_ALIGN_LEFT, TITLE_COLOR);
-    }
     snprintf(text, sizeof text, "HI %07d", SDL_max(w->hi_score, w->score));
     font_draw_text(r, text, vec2((float)GAME_WIDTH * 0.5f, y), size, FONT_ALIGN_CENTER, HUD_DIM);
     snprintf(text, sizeof text, "WAVE %d   LIVES %d", w->wave, w->lives);
@@ -113,10 +146,54 @@ static void draw_top_strip(const World *w, Renderer *r)
     }
 }
 
+/* Along the bottom: the craft's height and speeds on the left (a speed too
+ * fast to land at turns red), the fuel gauge in the middle, the piloting
+ * option on the right, and what the craft is doing above the gauge. */
+static void draw_flight_hud(const World *w, Renderer *r)
+{
+    const float size = hud_size(r, tune.hud_text_size) * 0.7f;
+    const float y = (float)GAME_HEIGHT - tune.hud_margin, m = tune.hud_margin;
+    const Craft *c = &w->craft;
+    const Piloting p = w->piloting;
+    const float above = c->pos.y - flight_rest_height(land_height_at(&w->land, c->pos.x, c->pos.z));
+    const float across = SDL_sqrtf(c->vel.x * c->vel.x + c->vel.z * c->vel.z);
+    char text[64];
+    const float gap = size * 2.0f;
+    float x = m;
+    snprintf(text, sizeof text, "ALT %04d", (int)SDL_max(0.0f, above));
+    font_draw_text(r, text, vec2(x, y), size, FONT_ALIGN_LEFT, HUD_DIM);
+    x += font_text_width(text, size) + gap;
+    snprintf(text, sizeof text, "SINK %03d", (int)SDL_max(0.0f, -c->vel.y));
+    font_draw_text(r, text, vec2(x, y), size, FONT_ALIGN_LEFT, -c->vel.y > tune.pilot_land_max_sink[p] ? HUD_WARN : HUD_DIM);
+    x += font_text_width(text, size) + gap;
+    snprintf(text, sizeof text, "DRIFT %03d", (int)across);
+    font_draw_text(r, text, vec2(x, y), size, FONT_ALIGN_LEFT, across > tune.pilot_land_max_slide[p] ? HUD_WARN : HUD_DIM);
+    font_draw_text(r, p == PILOTING_ASSISTED ? "ASSISTED" : "CLASSIC", vec2((float)GAME_WIDTH - m, y), size, FONT_ALIGN_RIGHT, HUD_DIM);
+
+    /* The fuel gauge: a frame, and a bar that turns red when nearly empty. */
+    const float share = clampf(c->fuel / tune.flight_fuel_max, 0.0f, 1.0f);
+    const float gw = 360.0f, gh = size * 0.8f, cx = (float)GAME_WIDTH * 0.5f, gy = y - gh * 0.5f;
+    const bool low = share < 0.2f;
+    const bool blink = low && !r->style.reduce_flashing && SDL_fmodf(w->time, 0.5f) < 0.25f;
+    const Color bar = low ? (blink ? color_scale(HUD_WARN, 0.4f) : HUD_WARN) : HUD_COLOR;
+    renderer_rect(r, vec2(cx - gw * 0.5f + gw * share * 0.5f, gy), gw * share, gh, color_with_alpha(bar, 0.8f));
+    const Vec2 frame[4] = { { -gw * 0.5f, -gh * 0.5f }, { gw * 0.5f, -gh * 0.5f }, { gw * 0.5f, gh * 0.5f }, { -gw * 0.5f, gh * 0.5f } };
+    neon_poly(r, frame, 4, vec2(cx, gy), 1.5f, HUD_DIM);
+    font_draw_text(r, "FUEL", vec2(cx - gw * 0.5f - size * 0.8f, y), size, FONT_ALIGN_RIGHT, low ? HUD_WARN : HUD_DIM);
+
+    const char *status = NULL;
+    Color status_color = HUD_COLOR;
+    if (!w->alive) { status = "CRASHED"; status_color = HUD_WARN; }
+    else if (c->landed && c->on_pad) { status = share < 1.0f ? "ON THE PAD: REFUELLING" : "ON THE PAD"; status_color = PAD_COLOR; }
+    else if (c->landed) status = "LANDED";
+    else if (c->fuel <= 0.0f) { status = "OUT OF FUEL"; status_color = HUD_WARN; }
+    if (status != NULL) font_draw_text(r, status, vec2(cx, y - size * 2.0f), size, FONT_ALIGN_CENTER, status_color);
+}
+
 /* The big words in the middle: WAVE n, WAVE CLEAR, GAME OVER. */
 static void draw_messages(const World *w, Renderer *r)
 {
-    const float cx = (float)GAME_WIDTH * 0.5f, cy = (float)GAME_HEIGHT * 0.5f, big = tune.hud_message_size;
+    const float cx = (float)GAME_WIDTH * 0.5f, cy = (float)GAME_HEIGHT * 0.3f, big = tune.hud_message_size;
     char text[64];
     if (w->phase == PHASE_WAVE_INTRO) {
         snprintf(text, sizeof text, "WAVE %d", w->wave);
@@ -134,16 +211,21 @@ static void draw_messages(const World *w, Renderer *r)
 
 void world_draw(const World *w, Renderer *r, const Art *art, Uint64 ui_tick, float alpha)
 {
-    backdrop_draw(r, art, ui_tick, alpha, tune.backdrop_field_strength, NULL);
+    backdrop_draw(r, art, ui_tick, alpha, tune.backdrop_field_strength, NULL);   /* lights in the sky */
 
-    renderer_set_offset(r, shake_offset(w));
-    /* A faint line: the ship can't fly higher than this. */
-    const float zone_y = (float)GAME_HEIGHT - tune.player_zone_height - tune.player_size * 0.5f;
-    renderer_line(r, vec2(0.0f, zone_y), vec2((float)GAME_WIDTH, zone_y), tune.vector_line_width * 0.5f, ZONE_COLOR);
-    draw_pods(w, r, art, alpha);
-    draw_player(w, r, art, alpha);
+    const Vec3 craft = vec3_lerp(w->craft.prev_pos, w->craft.pos, alpha);
+    View3 view;
+    world_view(w, craft, &view);
+    land_draw(r, &w->land, &view, w->time);
+    if (w->alive) {
+        draw_shadow(w, r, &view, craft);
+        draw_craft(w, r, &view, craft, vec2_lerp(w->craft.prev_attitude, w->craft.attitude, alpha));
+    } else {
+        draw_wreck(w, r, &view);
+    }
     particles_draw(&w->particles, r, alpha, art_dot(art));
-    renderer_set_offset(r, vec2(0.0f, 0.0f));   /* the HUD never shakes */
+
     draw_top_strip(w, r);
+    draw_flight_hud(w, r);
     draw_messages(w, r);
 }
