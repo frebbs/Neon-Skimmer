@@ -10,10 +10,20 @@
  * sight; on AUTO a shot fired while locked turns onto it by up to a few
  * degrees (the difficulty sets how many: none on Insane). This file gives
  * it the game's enemies and its shots' numbers.
+ *
+ * EVERY WEAPON has its own solution (decided 2026-11-28): the PULSE and the
+ * SCATTER's centre at tune.shot_speed, the MORTAR's slower shell at
+ * tune.mortar_speed, each falling for its own life; the LANCE (a beam that
+ * strikes at once) and the SEEKER (a missile that turns by itself) are
+ * pointed straight at the target. The lead sight shows the solution for the
+ * weapon in hand, and the turn a locked shot is given is the difficulty's
+ * (lock_assist_degrees) times the weapon's own share (lock_weapon_assist).
  * ============================================================================= */
 #pragma once
 
 #include <stdbool.h>
+#include "core/difficulty.h"
+#include "game/arsenal.h"
 #include "game/enemies.h"
 #include "physics/aim3d.h"
 
@@ -41,3 +51,28 @@ void lock_update(Lock *lock, const Enemies *e, Vec3 from, Vec3 carry, Vec3 gun, 
 
 /* The direction to fire: the solution if locked and within 'assist' radians of 'gun', else 'gun'. */
 Vec3 lock_fire_direction(const Lock *lock, Vec3 gun, float assist);
+
+/* ---- one solution per weapon ---------------------------------------------- */
+
+/* How a weapon's shots fly, as the solver needs them: PULSE and SCATTER at
+ * tune.shot_speed (a pellet lives tune.scatter_life), the MORTAR at
+ * tune.mortar_speed for tune.mortar_life, all falling at tune.shot_gravity.
+ * The LANCE and the SEEKER are not falling shots: lock_weapon_solution
+ * points them straight at the target (this gives the pulse's numbers). */
+Aim3Shot lock_shot_for(WeaponId weapon);
+
+/* The direction for 'weapon' from 'from' (its shots carry 'carry') to meet
+ * a target at 'target' moving at 'target_vel'; false if it cannot reach. */
+bool lock_weapon_solution(WeaponId weapon, Vec3 from, Vec3 carry, Vec3 target, Vec3 target_vel, Vec3 *dir);
+
+/* Solves the lock again for 'weapon' (after lock_update, which solves for
+ * the pulse): lock->aim and lock->solved then serve the lead sight. */
+void lock_solve_for(Lock *lock, const Enemies *e, WeaponId weapon, Vec3 from, Vec3 carry);
+
+/* How far a locked shot of 'weapon' may be turned onto its solution on
+ * difficulty 'd', radians: tune.lock_assist_degrees x tune.lock_weapon_assist. */
+float lock_assist_radians(Difficulty d, WeaponId weapon);
+
+/* The way to fire 'weapon' from 'from': its solution, solved now for the
+ * locked target, if that is within 'assist' radians of 'gun'; else 'gun'. */
+Vec3 lock_weapon_direction(const Lock *lock, const Enemies *e, WeaponId weapon, Vec3 from, Vec3 carry, Vec3 gun, float assist);

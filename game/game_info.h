@@ -30,5 +30,11 @@ const char *skimmer_ship_achievement(int ship);   /* game/ship.c */
 /* Each weapon's own firing sound (game/craft_shape.c). */
 bool skimmer_sound_for_event(const GameEvent *e, SfxId *id, float *volume);
 #define GAME_SOUND_FOR_EVENT skimmer_sound_for_event
+/* The high-score table's mark for a run flown with piloting help (engine 0.15; game/options.c). */
+struct World;
+int skimmer_score_mark(const struct World *w);
+const char *skimmer_score_mark_word(int mark);
+#define GAME_SCORE_MARK      skimmer_score_mark
+#define GAME_SCORE_MARK_WORD skimmer_score_mark_word
 #define GAME_MOUSE_LOOK   1                      /* the engine captures the pointer while playing: the mouse turns and aims (Input.mouse_dx/dy) */
 #define GAME_SAVE_APP     "neon_skimmer"         /* ... and the game: ~/.local/share/neonkit/neon_skimmer/ */

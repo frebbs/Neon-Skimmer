@@ -12,7 +12,7 @@
 
 /* ---- game/flight.h: the flight model ------------------------------------ */
 
-static const FlightInput NOTHING = { { 0.0f, 0.0f }, 0.0f };
+static const FlightInput NOTHING = { { 0.0f, 0.0f }, 0.0f, false };
 
 /* Steps the craft 'ticks' times with the same input; the last outcome. */
 static FlightOutcome fly(Craft *c, const Land *land, FlightInput in, Piloting p, int ticks)
@@ -47,7 +47,7 @@ static void test_flight_forces(void)
     flight_place(&c, &land, (float)land.pad_i * tune.land_tile_size, (float)land.pad_j * tune.land_tile_size);
     const float rest = c.pos.y;
     CHECK(fly(&c, &land, NOTHING, PILOTING_CLASSIC, 30) == FLIGHT_FLYING && c.landed && c.pos.y == rest);
-    const FlightInput full = { { 0.0f, 0.0f }, 1.0f };
+    const FlightInput full = { { 0.0f, 0.0f }, 1.0f, false };
     CHECK(flight_step(&c, &land, &full, PILOTING_CLASSIC, false, GAME_TICK_DT) == FLIGHT_TOOK_OFF && !c.landed);
     fly(&c, &land, full, PILOTING_CLASSIC, 30);
     CHECK(c.pos.y > rest && c.vel.y > 0.0f);
@@ -60,13 +60,13 @@ static void test_flight_forces(void)
     /* Thrust that just balances gravity holds the height. */
     in_the_air(&c, &land, 1500.0f);
     const float y0 = c.pos.y;
-    const FlightInput hover = { { 0.0f, 0.0f }, tune.flight_gravity / tune.flight_thrust };
+    const FlightInput hover = { { 0.0f, 0.0f }, tune.flight_gravity / tune.flight_thrust, false };
     fly(&c, &land, hover, PILOTING_CLASSIC, GAME_TICK_RATE * 2);
     CHECK(SDL_fabsf(c.pos.y - y0) < 1.0f && SDL_fabsf(c.vel.y) < 0.5f);
 
     /* Leaning north and thrusting gives speed northwards, not east. */
     in_the_air(&c, &land, 1500.0f);
-    const FlightInput north = { { 0.0f, 1.0f }, 1.0f };
+    const FlightInput north = { { 0.0f, 1.0f }, 1.0f, false };
     fly(&c, &land, north, PILOTING_CLASSIC, GAME_TICK_RATE);
     CHECK(c.vel.z > 100.0f && SDL_fabsf(c.vel.x) < 0.01f);
     /* Momentum: with the engine off it carries on (and drag slows it a little). */
@@ -82,7 +82,7 @@ static void test_flight_forces(void)
     /* The lean: at once in Classic, easing in with Assisted. */
     in_the_air(&c, &land, 1500.0f);
     in_the_air(&a, &land, 1500.0f);
-    const FlightInput lean = { { 0.5f, 0.0f }, 0.0f };
+    const FlightInput lean = { { 0.5f, 0.0f }, 0.0f, false };
     flight_step(&c, &land, &lean, PILOTING_CLASSIC, false, GAME_TICK_DT);
     flight_step(&a, &land, &lean, PILOTING_ASSISTED, false, GAME_TICK_DT);
     CHECK(c.attitude.x == 0.5f && a.attitude.x > 0.0f && a.attitude.x < 0.5f);
@@ -96,7 +96,7 @@ static void test_flight_fuel(void)
     land_generate(&land, 32, 0);
     Craft c;
     in_the_air(&c, &land, 2500.0f);
-    const FlightInput full = { { 0.0f, 0.0f }, 1.0f };
+    const FlightInput full = { { 0.0f, 0.0f }, 1.0f, false };
     fly(&c, &land, full, PILOTING_CLASSIC, GAME_TICK_RATE);
     CHECK(SDL_fabsf(c.fuel - (tune.flight_fuel_max - tune.flight_fuel_burn)) < 0.01f);
     /* The last drop: FUEL_OUT once, then no thrust at all. */
@@ -121,7 +121,7 @@ static FlightOutcome touch_down(const Land *land, float sink, float drift, Vec2 
     in_the_air(c, land, 0.5f);
     c->vel = vec3(drift, -sink, 0.0f);
     c->attitude = lean;
-    const FlightInput hold = { lean, tune.flight_gravity / tune.flight_thrust };   /* no extra fall in the tick */
+    const FlightInput hold = { lean, tune.flight_gravity / tune.flight_thrust, false };   /* no extra fall in the tick */
     return flight_step(c, land, &hold, p, false, GAME_TICK_DT);
 }
 

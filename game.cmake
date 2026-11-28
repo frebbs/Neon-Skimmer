@@ -47,7 +47,8 @@ set(NEON_GAME_SOURCES
         game/backdrop.c
         game/ship.c
         game/howto_pages.c
+        game/options.c
 )
 
 # The game's own tests (tests/test_<name>.c in this folder).
-set(NEON_GAME_TESTS neon_skimmer land flight controls blight enemies arsenal props demo_bot)
+set(NEON_GAME_TESTS neon_skimmer land flight controls blight enemies arsenal props demo_bot options)

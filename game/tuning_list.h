@@ -335,6 +335,7 @@ TF(lock_range, 0.0f, 20000.0f, "how far off an enemy can be targeted, units")
 TFA(lock_cone_degrees, 4, 0.0f, 90.0f, "an enemy within this many degrees of where the guns point becomes the target (0: no lock)", "easy normal hard insane")
 TFA(lock_time, 4, 0.0f, 10.0f, "seconds the target must stay in the cone to be locked", "easy normal hard insane")
 TFA(lock_assist_degrees, 4, 0.0f, 45.0f, "with TARGET LOCK on AUTO, a locked shot is turned onto the target by up to this many degrees (0: never)", "easy normal hard insane")
+TFA(lock_weapon_assist, 5, 0.0f, 3.0f, "x lock_assist_degrees for each weapon: how far its locked shot is turned onto its own solution (a seeker: its launch; 0: never)", "pulse scatter lance mortar seeker")
 TIA(realm_seeders, 5, 0, 16, "seeders this world adds to each sector's count", "verdant dunes reef crags frost")
 TIA(realm_hunters, 5, 0, 8, "the most hunters at once in this world (from hunter_first_sector)", "verdant dunes reef crags frost")
 
@@ -350,6 +351,7 @@ TF(scatter_life, 0.1f, 10.0f, "seconds a scatter pellet flies")
 TF(lance_range, 100.0f, 20000.0f, "how far the lance's beam reaches, units")
 TF(lance_show_time, 0.01f, 2.0f, "seconds the beam stays on the screen")
 TF(mortar_speed, 10.0f, 5000.0f, "a mortar shell's speed leaving the guns, units per second")
+TF(mortar_life, 0.1f, 20.0f, "seconds a mortar shell flies before it is spent (it bursts where it lands)")
 TI(mortar_radius, 0, 16, "tiles round the burst a mortar cleans at level 1 (one more each level)")
 TF(mortar_blast, 0.0f, 3000.0f, "enemies this near a mortar's burst are caught, units")
 TF(seeker_speed, 10.0f, 5000.0f, "a seeker's speed, units per second")
@@ -429,13 +431,21 @@ TF(shot_pitch_degrees, -45.0f, 89.0f,
    "the aim at the start of every flight, degrees below level")
 
 TSECTION("Piloting options: one column each (game/flight.h)")
-TFA(pilot_attitude_ease, 2, 0.0f, 100.0f,
-    "how quickly the lean follows the pilot, per second (0 = at once)", "classic assisted")
-TFA(pilot_drag, 2, 0.0f, 10.0f,
-    "share of its speed the craft loses per second to the air", "classic assisted")
-TFA(pilot_land_max_sink, 2, 0.0f, 10000.0f,
-    "fastest descent that is still a landing, units per second", "classic assisted")
-TFA(pilot_land_max_slide, 2, 0.0f, 10000.0f,
-    "fastest speed across the ground that is still a landing, units per second", "classic assisted")
-TFA(pilot_land_max_tilt, 2, 0.0f, 90.0f,
-    "most lean that is still a landing, degrees", "classic assisted")
+TFA(pilot_attitude_ease, 3, 0.0f, 100.0f,
+    "how quickly the lean follows the pilot, per second (0 = at once)", "classic assisted steady")
+TFA(pilot_drag, 3, 0.0f, 10.0f,
+    "share of its speed the craft loses per second to the air", "classic assisted steady")
+TFA(pilot_land_max_sink, 3, 0.0f, 10000.0f,
+    "fastest descent that is still a landing, units per second", "classic assisted steady")
+TFA(pilot_land_max_slide, 3, 0.0f, 10000.0f,
+    "fastest speed across the ground that is still a landing, units per second", "classic assisted steady")
+TFA(pilot_land_max_tilt, 3, 0.0f, 90.0f,
+    "most lean that is still a landing, degrees", "classic assisted steady")
+TFA(pilot_level_brake, 3, 0.0f, 1.0f,
+    "let go with the engine burning, the craft leans against its drift: share of the full lean per unit per second of drift (0: it does not)",
+    "classic assisted steady")
+TFA(pilot_level_max_lean, 3, 0.0f, 1.0f,
+    "the most it leans to stop its drift, as a share of the full lean", "classic assisted steady")
+TFA(pilot_hover, 3, 0.0f, 50.0f,
+    "with the gentle thrust held (the hold off), the engine holds the height: how quickly it cancels a climb or a sink, per second (0: the gentle thrust is a fixed share)",
+    "classic assisted steady")

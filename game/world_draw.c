@@ -211,7 +211,8 @@ static void ring(Renderer *r, Vec2 s, float radius, float width, Color c)
 
 /* The target lock (game/lock.h): corner brackets closing in on the target
  * as the lock builds, red and LOCK once locked; the lead sight (a ring
- * where to point the guns) and a small cross where they point now. */
+ * where to point the guns for the weapon in hand, in its colour) and a
+ * small cross where they point now. */
 static void draw_lock(const World *w, Renderer *r, const View3 *v)
 {
     const Lock *lock = &w->lock;
@@ -238,7 +239,7 @@ static void draw_lock(const World *w, Renderer *r, const View3 *v)
     const float dist = vec3_length(vec3_sub(at, from));
     Vec2 lead, now;
     const Vec3 gun = world_gun_direction(w->cam_yaw, w->aim_pitch);
-    if (view3_project(v, vec3_add(from, vec3_scale(lock->aim, dist)), &lead, NULL)) ring(r, lead, 14.0f, wl, color_scale(HUD_COLOR, 1.2f));
+    if (view3_project(v, vec3_add(from, vec3_scale(lock->aim, dist)), &lead, NULL)) ring(r, lead, 14.0f, wl, color_scale(weapon_color((WeaponId)w->arsenal.selected), 1.2f));
     if (view3_project(v, vec3_add(from, vec3_scale(gun, dist)), &now, NULL)) {
         neon_line(r, vec2(now.x - 9.0f, now.y), vec2(now.x + 9.0f, now.y), wl, HUD_COLOR);
         neon_line(r, vec2(now.x, now.y - 9.0f), vec2(now.x, now.y + 9.0f), wl, HUD_COLOR);
@@ -355,7 +356,7 @@ static void draw_flight_hud(const World *w, Renderer *r)
     if (w->hold_on) snprintf(text, sizeof text, "HOLD %04d", (int)w->hold_height);
     else snprintf(text, sizeof text, "HOLD OFF   E: ON");
     font_draw_text(r, text, vec2(m, y - size * 1.8f), size, FONT_ALIGN_LEFT, w->hold_on ? HUD_COLOR : HUD_DIM);
-    font_draw_text(r, p == PILOTING_ASSISTED ? "ASSISTED" : "CLASSIC", vec2((float)GAME_WIDTH - m, y), size, FONT_ALIGN_RIGHT, HUD_DIM);
+    font_draw_text(r, flight_piloting_name(p), vec2((float)GAME_WIDTH - m, y), size, FONT_ALIGN_RIGHT, HUD_DIM);
 
     /* The fuel gauge: a frame, and a bar that turns red when nearly empty. */
     const float share = clampf(c->fuel / SDL_max(c->fuel_max, 1.0f), 0.0f, 1.0f);
