@@ -59,7 +59,7 @@ responds to its pilot. Any piloting option can go with any difficulty.
   those rows.
 - Each option is a set of tuning values, not separate code paths, so all three run the same rules.
 - **One score table for all options** (decided 2026-11-28). A run flown on Assisted or Steady at any moment carries that
-  word beside its craft (the most helpful option flown; engine 0.17's `GAME_SCORE_MARK`, `game/options.c`).
+  word beside its craft (the most helpful option flown; engine 0.18's `GAME_SCORE_MARK`, `game/options.c`).
 - Chosen on the settings screen (PILOTING, engine 0.11's game settings), beside MOUSE SPEED and INVERT AIM.
 
 ### Controls (decided 2026-11-28: mouse-look)
@@ -260,7 +260,7 @@ down on the blight, or the blight spreading under a landed craft, destroys the c
 
 ## How it maps to the engine's fixed shape
 - **Modes:** Classic (the same lands every game), Endless (new lands every game), Daily (the lands of the day). Each
-  sector's land comes from the game's seed and the sector's number. The **campaign** is the fourth (engine 0.16's
+  sector's land comes from the game's seed and the sector's number. The **campaign** is the fourth (engine 0.17's
   `MODE_CAMPAIGN`; see "The campaign" below).
 - **Difficulties:** the engine's four scale gravity forgiveness, fuel, spread speed and enemy aggression.
 - **Three craft:** heavier, balanced and lighter handling (thrust, fuel, mass). This fits the engine as it is.
@@ -304,7 +304,7 @@ the hunters in the Crags, and finally go down into THE HEART, where it began.
 Ten missions, two a world (`game/missions.def`): FIRST LIGHT, THE ORCHARD, LONG HAUL, SANDSTORM, THE LIGHTHOUSE, TIDE
 POOLS, HUNTER PASS, THE HIGH ROAD, WHITE SILENCE, THE HEART. Six kinds of goal: CLEAN, AREA, BURN, HOLD, REACH, HUNT.
 Each mission has a fixed land and a briefing, opens when the one before it is won, and keeps its best score (records
-in the stats file, engine 0.16, so a cheated run never opens a mission). A failed mission is game over, and FIRE
+in the stats file, engine 0.17, so a cheated run never opens a mission). A failed mission is game over, and FIRE
 returns to the briefing; finishing all ten ends the game and puts the run in the campaign's score table. REACH
 missions give no refuelling on the way.
 - A mission's own goal decides when it ends; the usual "land clean, next sector" end is off in the campaign.
@@ -336,7 +336,7 @@ blight spreading. The things on the ground, the guardians and the missions have 
 4. **Enemies and objects:** seeders, hunters and the target lock built; growths, sites and flak built; a guardian at the
    end of each world built.
 5. **Sound and art direction.** The game's own music and effects built (`game/sfx.def`, `game/music.def`).
-6. **The engine work** the game has proved it needs (above), then story and missions: the campaign built on engine 0.16.
+6. **The engine work** the game has proved it needs (above), then story and missions: the campaign built on engine 0.17.
 
 ## Open questions
 - What does the blight look like and what is it? (The story will answer this.)

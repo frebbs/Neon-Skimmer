@@ -19,7 +19,7 @@ set(NEON_GAME_EXE neon_skimmer)
 # The oldest engine version this game builds with. The build stops with a
 # clear message on an older engine; the engine's CHANGELOG.md says what each
 # version changed for a game.
-set(NEON_GAME_NEEDS_KIT 0.18)   # 0.16: the campaign mode; 0.17: marked scores; 0.18: a spreading grid of 256 x 256 (the lands' size)
+set(NEON_GAME_NEEDS_KIT 0.19)   # 0.17: the campaign mode; 0.18: marked scores; 0.19: a spreading grid of 256 x 256 (the lands' size)
 
 # The game's own code, relative to this folder. New .c files go in this list.
 set(NEON_GAME_SOURCES

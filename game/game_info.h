@@ -40,7 +40,7 @@ bool skimmer_sound_for_event(const GameEvent *e, SfxId *id, float *volume);
  * declared in game/world.h, which knows the types it uses). */
 #define GAME_MUSIC_WANTED skimmer_music_wanted
 
-/* The high-score table's mark for a run flown with piloting help (engine 0.17; game/options.c). */
+/* The high-score table's mark for a run flown with piloting help (engine 0.18; game/options.c). */
 int skimmer_score_mark(const struct World *w);
 const char *skimmer_score_mark_word(int mark);
 #define GAME_SCORE_MARK      skimmer_score_mark

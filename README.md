@@ -36,9 +36,9 @@ folder, engine-style, with tests), then moved. What the game has given the engin
 | a piloting option and mouse settings; thrust on a trigger; exhaust and explosions; a spreading blight | game-defined settings, analog triggers, 3D particles, a spreading grid | 0.11 |
 | twelve actions on one controls screen | menus that fit any number of rows | 0.11.1 |
 | choosing weapons with the mouse wheel; a target lock for falling shots; a weapon rack | the wheel as bindings, `physics/aim3d.h`, `systems/rack.h` | 0.14 |
-| a campaign of missions with its own score tables and saved progress | a fourth mode, records, the `GAME_READ_STATS` hook | 0.16 |
-| one score table for every piloting option, with helped runs marked | a mark on a high-score entry | 0.17 |
-| lands of 256 x 256 tiles | a spreading grid of up to 256 x 256 | 0.18 |
+| a campaign of missions with its own score tables and saved progress | a fourth mode, records, the `GAME_READ_STATS` hook | 0.17 |
+| one score table for every piloting option, with helped runs marked | a mark on a high-score entry | 0.18 |
+| lands of 256 x 256 tiles | a spreading grid of up to 256 x 256 | 0.19 |
 
 It also uses what other work on the engine brought: craft opened by an achievement (the Hauler), 3D shapes turned
 any way round (the craft lean and bank), a test renderer. **Next in line** for the engine: the wrapping landscape and
@@ -167,7 +167,7 @@ mission, FIRE flies it. Winning one opens the next and keeps your best score.
 
 ## ▸ Fly it
 
-Needs [Neon Kit](https://github.com/frebbs/Neon-Kit) 0.18 or later beside this folder, CMake 3.25+, Ninja, a C17
+Needs [Neon Kit](https://github.com/frebbs/Neon-Kit) 0.19 or later beside this folder, CMake 3.25+, Ninja, a C17
 compiler, SDL3, Python 3 and the Vulkan shader tools.
 
 ```sh

@@ -24,7 +24,7 @@ example games still passing.
   `physics/aim3d.h` (the target lock and the falling shot's firing solution, from `game/lock.c`) and
   `systems/rack.h` (the weapon rack, from `game/arsenal.c`).
 
-- **Engine 0.16, 0.17, 0.18** (2026-11-28; on the engine's `feature/integration` branch with this game's): a campaign
+- **Engine 0.17, 0.18, 0.19** (2026-11-28; on the engine's `feature/integration` branch with this game's): a campaign
   mode (`MODE_CAMPAIGN`, offered by `game/modes.def`), records kept in the stats file but not shown, and the
   `GAME_READ_STATS` hook, for the ten missions; a mark on a high-score entry (`GAME_SCORE_MARK`,
   `GAME_SCORE_MARK_WORD`), for runs flown on ASSISTED or STEADY; a spreading grid of up to 256 x 256 cells
@@ -58,9 +58,9 @@ example games still passing.
 | A stage's own name and number in the engine's words (a world and its sector) | the worlds | the engine counts "waves" (`GAME_WORD_WAVE` "SECTOR"); the world is drawn by the game |
 | A renderer that only collects vertices, for headless drawing tests | testing `mesh3_draw` | done: engine 0.13 (`renderer_begin_collect`) |
 | 3D projection and depth-sorted drawing | the whole game | done: engine 0.8, `render3d/` |
-| A campaign: missions, story between them, progress across sessions | the campaign | done: engine 0.16 (`MODE_CAMPAIGN`, records, `GAME_READ_STATS`); the missions and their briefing are the game's |
-| A score table that tells apart runs played with help | the piloting options | done: engine 0.17 (`GAME_SCORE_MARK`) |
-| A spreading grid larger than 128 x 128 | the lands of 256 x 256 | done: engine 0.18 |
+| A campaign: missions, story between them, progress across sessions | the campaign | done: engine 0.17 (`MODE_CAMPAIGN`, records, `GAME_READ_STATS`); the missions and their briefing are the game's |
+| A score table that tells apart runs played with help | the piloting options | done: engine 0.18 (`GAME_SCORE_MARK`) |
+| A spreading grid larger than 128 x 128 | the lands of 256 x 256 | done: engine 0.19 |
 | `make_calm.py` crashes writing Vorbis on loops over about 42 s | the music's calm layers | `tools/make_calm_ffmpeg.py` does the same filtering and encodes through ffmpeg, as `make_loop.py` does |
 | `tests/test_achievements.c` requires `EVT_PLAYER_HIT` and `EVT_WAVE_STARTED` to keep the engine's sounds when a game hooks event sounds | the game's own crash sound | the engine's explosion stays and the game's rumble plays under it (`EVT_CRAFT_LOST`) |
 | A newly added `game/sfx.def` or `game/music.def` does not rebuild the engine library | adding the game's sounds | a clean build after adding one |
