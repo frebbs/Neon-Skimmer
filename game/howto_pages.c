@@ -48,6 +48,12 @@ static const HowtoPage PAGES[] = {
         { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.72f, 0.2f, 1.0f }, false, "AMBER PADS", "ALWAYS SAFE: THE BLIGHT NEVER REACHES THEM. THEY REFUEL YOU" },
         { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.2f, 0.35f, 1.0f }, false, "NEVER ON BLIGHT", "TOUCHING DOWN ON IT DESTROYS THE CRAFT" },
     } },
+    { "CAMPAIGN", "TEN MISSIONS ACROSS THE FIVE WORLDS", { 1.0f, 0.3f, 0.85f, 1.0f }, 4, {
+        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 0.3f, 0.9f, 1.0f, 1.0f }, false, "THE BRIEFING", "UP / DOWN CHOOSE AN OPEN MISSION. FIRE FLIES IT" },
+        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.72f, 0.2f, 1.0f }, false, "THE GOAL", "UNDER THE SCORE. AN ARROW POINTS TO ITS PAD" },
+        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 0.5f, 1.0f, 0.7f, 1.0f }, false, "WON", "THE NEXT MISSION OPENS. YOUR BEST SCORE IS KEPT" },
+        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.3f, 0.25f, 1.0f }, false, "FAILED", "TIME OR PLACE LOST. FIRE: TO THE BRIEFING" },
+    } },
 };
 
 const HowtoPage *game_howto_pages(int *count)

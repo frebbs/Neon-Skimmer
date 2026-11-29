@@ -1,5 +1,5 @@
 /* =============================================================================
- * game/modes.def: what this game calls the three ways to play
+ * game/modes.def: what this game calls its four ways to play
  *
  * The engine owns the modes (core/game_mode.h); the game owns the words.
  * One line per mode: its id, its name on the menus, and one line about it
@@ -9,3 +9,4 @@
 GAME_MODE(CLASSIC, "CLASSIC", "THE SAME LANDS EVERY GAME")
 GAME_MODE(ENDLESS, "ENDLESS", "NEW LANDS EVERY GAME")
 GAME_MODE(DAILY,   "DAILY",   "THE DAILY RUN: THE SAME LANDS FOR EVERYONE")
+GAME_MODE(CAMPAIGN, "CAMPAIGN", "TEN MISSIONS ACROSS THE FIVE WORLDS")   /* engine 0.16; game/campaign.h */

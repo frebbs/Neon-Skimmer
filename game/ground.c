@@ -16,7 +16,8 @@ void ground_sector_start(World *w)
 {
     /* Its own randomness, from the land's seed and the sector (CLASSIC's land seed is fixed, so are its sites). */
     structures_clear(&w->structures, w->land_seed * 2654435761u + (Uint64)w->wave);
-    structures_place_sites(&w->structures, &w->land, &w->trees, &w->blight, tune.site_count);
+    /* A campaign mission has its own goal (game/campaign.h): no sites to defend, so none can end it. */
+    structures_place_sites(&w->structures, &w->land, &w->trees, &w->blight, w->mode == MODE_CAMPAIGN ? 0 : tune.site_count);
 }
 
 /* A site lost: its points, an event, and with every site gone (if the

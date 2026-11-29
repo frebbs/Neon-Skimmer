@@ -185,3 +185,15 @@ name  = DAILY RUN
 desc  = FINISH A DAILY GAME
 event = game_over
 mode  = daily
+
+[first_mission]
+name  = FIRST MISSION
+desc  = WIN A CAMPAIGN MISSION
+event = mission_done
+
+[the_warden]
+name  = THE WARDEN
+desc  = COMPLETE THE CAMPAIGN
+event = game_over
+value = 3
+mode  = campaign

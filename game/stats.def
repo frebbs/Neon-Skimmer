@@ -16,3 +16,24 @@ GAME_STAT(CLEANSED, "cleansed", "TILES CLEANSED", STAT_ADD, BLIGHT_CLEARED, e->v
 GAME_STAT(BURNED,   "burned",   "BLIGHTED TREES BURNT", STAT_ADD, TREE_BURNED, 1)
 GAME_STAT(DOWNED,   "downed",   "ENEMIES BROUGHT DOWN", STAT_ADD, ENEMY_DOWN, 1)
 GAME_STAT(GUARDIANS, "guardians", "GUARDIANS BROUGHT DOWN", STAT_ADD, GUARDIAN_DOWN, 1)
+GAME_STAT(MISSIONS, "missions_won", "MISSIONS WON", STAT_ADD, MISSION_DONE, 1)
+
+/* The campaign's RECORDS (engine 0.16: the label "" keeps them off the stats
+ * screen): the best score each mission was won with, in the order of
+ * game/missions.def (game/campaign.c reads STAT_MISSION_BEST_0 + n). The
+ * event's value is score * 16 + the mission's number (CAMPAIGN_EVENT_STRIDE
+ * in game/campaign.h; a test checks they agree). A new mission needs a line
+ * here too. */
+#ifndef SKIMMER_MISSION_BEST
+#define SKIMMER_MISSION_BEST(e, n) (((e)->value % 16 == (n)) ? (e)->value / 16 : 0)
+#endif
+GAME_STAT(MISSION_BEST_0, "mission_1_best",  "", STAT_BEST, MISSION_DONE, SKIMMER_MISSION_BEST(e, 0))
+GAME_STAT(MISSION_BEST_1, "mission_2_best",  "", STAT_BEST, MISSION_DONE, SKIMMER_MISSION_BEST(e, 1))
+GAME_STAT(MISSION_BEST_2, "mission_3_best",  "", STAT_BEST, MISSION_DONE, SKIMMER_MISSION_BEST(e, 2))
+GAME_STAT(MISSION_BEST_3, "mission_4_best",  "", STAT_BEST, MISSION_DONE, SKIMMER_MISSION_BEST(e, 3))
+GAME_STAT(MISSION_BEST_4, "mission_5_best",  "", STAT_BEST, MISSION_DONE, SKIMMER_MISSION_BEST(e, 4))
+GAME_STAT(MISSION_BEST_5, "mission_6_best",  "", STAT_BEST, MISSION_DONE, SKIMMER_MISSION_BEST(e, 5))
+GAME_STAT(MISSION_BEST_6, "mission_7_best",  "", STAT_BEST, MISSION_DONE, SKIMMER_MISSION_BEST(e, 6))
+GAME_STAT(MISSION_BEST_7, "mission_8_best",  "", STAT_BEST, MISSION_DONE, SKIMMER_MISSION_BEST(e, 7))
+GAME_STAT(MISSION_BEST_8, "mission_9_best",  "", STAT_BEST, MISSION_DONE, SKIMMER_MISSION_BEST(e, 8))
+GAME_STAT(MISSION_BEST_9, "mission_10_best", "", STAT_BEST, MISSION_DONE, SKIMMER_MISSION_BEST(e, 9))

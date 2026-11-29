@@ -117,8 +117,14 @@ static void start_wave(World *w, int wave)
     enemies_spawn_seeders(&w->enemies, &w->land, &w->rng, world_seeders(wave));
     ground_sector_start(w);   /* the sites, off this blight (game/ground.h) */
     guardian_sector_start(&w->guardian, wave);   /* the last sector of a world: its guardian waits */
+    if (w->mode == MODE_CAMPAIGN) w->guardian.state = GUARDIAN_NONE;   /* a mission's own goal ends it: no guardian */
     set_phase(w, PHASE_WAVE_INTRO);
     world_emit(w, EVT_WAVE_STARTED, 0);
+}
+
+void world_start_sector(World *w, int sector)
+{
+    start_wave(w, sector);
 }
 
 Vec3 world_start_position(const World *w)
@@ -177,7 +183,8 @@ void world_start(World *w, const GameSetup *setup)
     arsenal_init(&w->arsenal, w->ship);
 
     world_emit(w, EVT_GAME_STARTED, 0);
-    start_wave(w, 1);
+    if (w->mode == MODE_CAMPAIGN) campaign_begin(w);   /* the briefing first (game/campaign.h) */
+    else start_wave(w, 1);
 }
 
 /* The highest ground under the craft now and where it will be in the next
@@ -458,6 +465,7 @@ static void update_blight(World *w, float dt)
     const float chance = tune.blight_spread_chance * tune.realm_blight_speed[realm_of_sector(w->wave)] * (1.0f + tune.blight_spread_gain * wave_pressure(w->wave, w->difficulty));
     const int trees = blight_update(&w->blight, &w->trees, &w->rng, chance, dt);
     if (trees > 0) world_emit(w, EVT_TREE_BLIGHTED, trees);
+    if (w->mode == MODE_CAMPAIGN) return;   /* a mission's own goal decides its end (campaign_update) */
     if (w->blight.grid.count == 0 && trees_blighted(&w->trees) == 0 && enemies_alive(&w->enemies, ENEMY_SEEDER) == 0
         && !ground_holds_sector(w) && guardian_allows_end(&w->guardian)) {
         enemies_end_attack(&w->enemies);
@@ -479,6 +487,7 @@ void world_update(World *w, const Input *in, float dt)
     w->phase_time += dt;
     particles_update(&w->particles, dt);
     particles3_update(&w->effects3, dt, fx_ground, &w->land);
+    if (w->mode == MODE_CAMPAIGN && campaign_update_briefing(w, in, dt)) return;   /* choosing a mission: nothing flies */
 
     switch (w->phase) {
     case PHASE_WAVE_INTRO:
@@ -510,7 +519,7 @@ void world_update(World *w, const Input *in, float dt)
         weapons_update_shots(w, dt);
         weapons_update_pickups(w, dt);
         update_camera(w, dt);
-        if (w->phase_time >= tune.wave_clear_time) start_wave(w, w->wave + 1);
+        if (w->mode != MODE_CAMPAIGN && w->phase_time >= tune.wave_clear_time) start_wave(w, w->wave + 1);
         break;
     case PHASE_GAME_OVER:
         /* FIRE plays again (after a moment, so a held FIRE can't skip the
@@ -519,15 +528,18 @@ void world_update(World *w, const Input *in, float dt)
             GameSetup again = w->setup;
             int hi = w->hi_score;
             float shake = w->shake_strength;
+            const CampaignProgress progress = w->campaign.progress;   /* what was won stays won */
             /* (The Daily run is the SAME run all day: its seed stays.) */
             if (w->mode != MODE_DAILY) again.seed = w->seed * 6364136223846793005ull + 1442695040888963407ull;
             world_start(w, &again);
             w->hi_score = hi;
             w->shake_strength = shake;
+            if (w->mode == MODE_CAMPAIGN) campaign_set_progress(w, &progress);
         }
         break;
     }
     sound_cues_step(w, dt);   /* the sound-only events: the hum, low fuel, the lock, the spread (game/sound_cues.h) */
+    if (w->mode == MODE_CAMPAIGN) campaign_update(w, dt);   /* the mission's goal, its end */
 }
 
 void world_view(const World *w, Vec3 craft, float yaw, View3 *view)
@@ -596,5 +608,6 @@ void world_cheat_skip_wave(World *w)
 {
     if (w->phase == PHASE_GAME_OVER) return;
     w->cheated = true;
-    start_wave(w, w->wave + 1);
+    if (w->mode == MODE_CAMPAIGN) campaign_launch(w, w->campaign.mission + 1);   /* the campaign: the next mission */
+    else start_wave(w, w->wave + 1);
 }

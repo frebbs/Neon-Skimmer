@@ -568,3 +568,37 @@ TF(flak_burst_radius, 1.0f, 2000.0f, "a burst this near the craft destroys it, u
 TI(score_flak, 0, 100000, "points for a turret destroyed")
 TF(mortar_structure_damage, 0.0f, 100.0f, "hits a mortar's burst takes off a growth or a turret in its blast")
 TF(scatter_structure_damage, 0.0f, 100.0f, "hits a scatter pellet takes off a growth or a turret")
+
+TSECTION("The campaign (game/campaign.h, game/missions.def)")
+TI(campaign_target_reach, 1, 128,
+   "a mission's far pad (pad -1 in game/missions.def) is the outpost farthest from home within this many tiles")
+TF(campaign_brief_delay, 0.0f, 5.0f,
+   "seconds the campaign briefing is up before FIRE may fly the mission (a key still held from the menu)")
+TF(campaign_brief_turn, -2.0f, 2.0f,
+   "how fast the land turns behind the briefing, radians per second")
+TF(campaign_clear_time, 0.0f, 20.0f,
+   "seconds of MISSION COMPLETE before the next briefing")
+TI(campaign_bonus, 0, 1000000,
+   "points for winning a mission")
+TI(campaign_bonus_step, 0, 1000000,
+   "more points for each mission further down the list")
+TI(campaign_time_bonus, 0, 100000,
+   "points for each second left on a timed mission")
+TI(campaign_hold_gap, 0, 40,
+   "HOLD: tiles outside the ring where its extra blight starts")
+TI(campaign_hold_spread, 1, 40,
+   "HOLD: how far beyond that gap the extra blight may start, tiles")
+TI(campaign_hold_tolerance, 0, 100,
+   "HOLD: the most blighted tiles the ring may hold before the mission is lost")
+TF(campaign_list_x, 0.0f, 1920.0f,
+   "the briefing: the left edge of the list of missions")
+TF(campaign_list_y, 0.0f, 1080.0f,
+   "the briefing: the first mission of the list, from the top")
+TF(campaign_list_step, 1.0f, 200.0f,
+   "the briefing: from one mission of the list to the next")
+TF(campaign_list_size, 4.0f, 100.0f,
+   "the briefing: the size of the list text")
+TF(campaign_story_x, 0.0f, 1920.0f,
+   "the briefing: the left edge of the chosen mission and its story")
+TF(campaign_story_size, 4.0f, 100.0f,
+   "the briefing: the size of the story text")
