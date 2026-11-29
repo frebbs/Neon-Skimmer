@@ -179,6 +179,10 @@ cmake --build build
 ./build/kit/neon_skimmer/neon_skimmer
 ```
 
+The build folder remembers where it found the engine, and each configure prints it (`Neon Kit 0.19.0 at ...`).
+After moving or re-cloning Neon Kit elsewhere, configure again with `-DNEON_KIT_DIR=/path/to/neon-kit`, or delete
+the build folder.
+
 ## ▸ Under the hood
 
 - **The rules are a pure function of the seed and the input** (`game/world.c` and its neighbours): no drawing, no

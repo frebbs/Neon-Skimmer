@@ -42,3 +42,10 @@ set(NEON_GAMES "${CMAKE_CURRENT_SOURCE_DIR}" CACHE STRING "The game folders the 
 
 enable_testing()                                    # so that ctest, run in this build folder, finds the engine's tests
 add_subdirectory("${NEON_KIT_DIR}" kit)             # the engine's CMakeLists.txt, built into <build>/kit/
+
+# NEON_KIT_DIR is a CACHE entry: once a build folder is configured it keeps the
+# first path it was given, even if the engine moves later. Printing the path
+# and the engine's version at every configure shows which copy is in use.
+# (PROJECT_VERSION is the engine's own variable, read from its folder's scope.)
+get_directory_property(neon_kit_version DIRECTORY "${NEON_KIT_DIR}" DEFINITION PROJECT_VERSION)
+message(STATUS "Neon Kit ${neon_kit_version} at ${NEON_KIT_DIR}")
