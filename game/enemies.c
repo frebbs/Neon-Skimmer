@@ -2,36 +2,25 @@
  * game/enemies.c: the blight's craft (see enemies.h)
  *
  * Every number is tuning (tune.seeder_*, hunter_*, bolt_*). Distances are
- * measured the short way round the wrapping world (wrapped_delta).
+ * measured the short way round the wrapping world (physics/wrap.h).
  * ============================================================================= */
 
 #include "game/enemies.h"
 
 #include <SDL3/SDL.h>
 #include "core/tuning.h"
+#include "physics/wrap.h"   /* wrap_floor, wrap_delta_round, wrap_near_round_xz */
 
-/* The signed distance from a to b along one axis, the short way round. */
-static float wrapped_delta(float a, float b)
-{
-    const float size = land_world_size();
-    const float d = b - a;
-    return d - SDL_roundf(d / size) * size;
-}
-
+/* The way from 'from' to 'to', the short way round on x and z. */
 static Vec3 wrapped_to(Vec3 from, Vec3 to)
 {
-    return vec3(wrapped_delta(from.x, to.x), to.y - from.y, wrapped_delta(from.z, to.z));
-}
-
-static float wrap(float v)
-{
     const float size = land_world_size();
-    return v - SDL_floorf(v / size) * size;
+    return vec3(wrap_delta_round(from.x, to.x, size), to.y - from.y, wrap_delta_round(from.z, to.z, size));
 }
 
 Vec3 enemies_near_copy(Vec3 p, Vec3 ref)
 {
-    return vec3_add(ref, wrapped_to(ref, p));
+    return wrap_near_round_xz(p, ref, land_world_size());
 }
 
 void enemies_clear(Enemies *e)
@@ -76,8 +65,8 @@ int enemies_spawn_seeders(Enemies *e, const Land *land, Rng *rng, int count)
 bool enemies_spawn_hunter(Enemies *e, const Land *land, Rng *rng, Vec3 craft)
 {
     const float a = rng_float01(rng) * 2.0f * SDL_PI_F;
-    const float x = wrap(craft.x + SDL_sinf(a) * tune.hunter_spawn_distance);
-    const float z = wrap(craft.z + SDL_cosf(a) * tune.hunter_spawn_distance);
+    const float x = wrap_floor(craft.x + SDL_sinf(a) * tune.hunter_spawn_distance, land_world_size());
+    const float z = wrap_floor(craft.z + SDL_cosf(a) * tune.hunter_spawn_distance, land_world_size());
     const float y = SDL_max(craft.y, land_height_at(land, x, z)) + tune.hunter_spawn_height;
     return enemies_spawn(e, ENEMY_HUNTER, vec3(x, y, z), a + SDL_PI_F);   /* facing back towards the craft */
 }
@@ -95,8 +84,8 @@ static void step_seeder(Enemy *n, const Land *land, Blight *blight, Rng *rng, fl
 {
     n->heading += rng_float_range(rng, -1.0f, 1.0f) * tune.seeder_wander * dt;
     n->vel = vec3(SDL_sinf(n->heading) * tune.seeder_speed, 0.0f, SDL_cosf(n->heading) * tune.seeder_speed);
-    n->pos.x = wrap(n->pos.x + n->vel.x * dt);
-    n->pos.z = wrap(n->pos.z + n->vel.z * dt);
+    n->pos.x = wrap_floor(n->pos.x + n->vel.x * dt, land_world_size());
+    n->pos.z = wrap_floor(n->pos.z + n->vel.z * dt, land_world_size());
     const float ground = land_height_at(land, n->pos.x, n->pos.z) + tune.seeder_height;
     n->pos.y += (ground - n->pos.y) * SDL_min(1.0f, 4.0f * dt);   /* eases over hills */
     n->timer -= dt;
@@ -142,8 +131,8 @@ static void step_hunter(Enemies *e, Enemy *n, const Land *land, Vec3 craft, bool
     if (len > tune.hunter_speed) want = vec3_scale(want, tune.hunter_speed / len);
     n->vel = vec3_add(n->vel, vec3_scale(vec3_sub(want, n->vel), SDL_min(1.0f, tune.hunter_agility * dt)));
     n->pos = vec3_add(n->pos, vec3_scale(n->vel, dt));
-    n->pos.x = wrap(n->pos.x);
-    n->pos.z = wrap(n->pos.z);
+    n->pos.x = wrap_floor(n->pos.x, land_world_size());
+    n->pos.z = wrap_floor(n->pos.z, land_world_size());
     n->pos.y = SDL_max(n->pos.y, land_height_at(land, n->pos.x, n->pos.z) + tune.seeder_height);   /* never into the ground */
     n->heading = SDL_atan2f(to.x, to.z);
     n->timer -= dt;
@@ -153,7 +142,11 @@ static void step_hunter(Enemies *e, Enemy *n, const Land *land, Vec3 craft, bool
     if (--n->burst <= 0) n->rest = tune.hunter_rest;   /* the run is over: away for a while */
 }
 
-/* The nearest point of segment a-b to point p, as a distance. */
+/* The nearest point of segment a-b to point p, as a distance. Not the
+ * engine's segment3_point_distance (physics/collide3d.h): that one returns
+ * the ends exactly and treats a segment shorter than TINY as a point, so
+ * its answers differ from this one's in the last bit; this keeps the
+ * game's hits as they were. */
 static float segment_distance(Vec3 a, Vec3 b, Vec3 p)
 {
     const Vec3 ab = vec3_sub(b, a);
@@ -177,7 +170,7 @@ static void step_bolts(Enemies *e, const Land *land, Vec3 craft, bool craft_aliv
                 continue;
             }
         }
-        bolt->pos = vec3(wrap(next.x), next.y, wrap(next.z));
+        bolt->pos = vec3(wrap_floor(next.x, land_world_size()), next.y, wrap_floor(next.z, land_world_size()));
         bolt->prev_pos = vec3_sub(bolt->pos, vec3_scale(bolt->vel, dt));   /* (kept beside it across the wrap) */
         bolt->life -= dt;
         if (bolt->life <= 0.0f || bolt->pos.y < land_height_at(land, bolt->pos.x, bolt->pos.z)) bolt->active = false;

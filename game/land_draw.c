@@ -20,6 +20,7 @@
 #include "core/tuning.h"
 #include "game/art_atlas.h"
 #include "game/realms.h"
+#include "render/color.h"   /* color_lerp */
 
 static const Color PAD_LINE  = { 1.00f, 0.72f, 0.20f, 1.0f };   /* amber */
 static const Color BLIGHT_LINE = { 1.00f, 0.10f, 0.25f, 1.0f };  /* crimson */
@@ -27,11 +28,6 @@ static const Color BLIGHT_FILL = { 0.16f, 0.00f, 0.04f, 1.0f };
 
 /* Light comes from the north-west, high up: its direction, normalised by hand. */
 static const float LIGHT_X = -0.45f, LIGHT_Y = 0.80f, LIGHT_Z = 0.40f;
-
-static Color color_lerp(Color a, Color b, float t)
-{
-    return (Color){ lerpf(a.r, b.r, t), lerpf(a.g, b.g, t), lerpf(a.b, b.b, t), lerpf(a.a, b.a, t) };
-}
 
 /* The outline's colour for a tile whose average height is 'h'. */
 static Color height_color(const Land *land, float h)

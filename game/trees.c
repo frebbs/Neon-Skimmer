@@ -6,6 +6,9 @@
 
 #include <SDL3/SDL.h>
 #include "core/tuning.h"
+#include "core/hash.h"    /* hash_lattice01 */
+#include "core/noise.h"   /* noise_wrap: the forests */
+#include "physics/wrap.h" /* wrap_delta_fmod */
 #include "game/realms.h"
 
 /* Each world's two kinds: [0] its main one, [1] the other (art direction,
@@ -57,18 +60,18 @@ void trees_plant(Trees *t, const Land *land, Uint64 seed)
         for (int i = 0; i < LAND_CELLS; i++) {
             if (t->count >= TREE_MAX) return;
             /* How wooded this place is: 0 outside the woods, rising to 1 in their hearts. */
-            const float forest = land_noise(seed, SALT_FOREST, tune.tree_forest_period, i, j);
+            const float forest = noise_wrap(seed, SALT_FOREST, tune.tree_forest_period, LAND_CELLS, i, j);
             const float woods = clampf((forest - tune.tree_forest_edge) / SDL_max(0.01f, 1.0f - tune.tree_forest_edge), 0.0f, 1.0f);
-            if (land_hash01(seed, SALT_CHANCE, i, j) >= woods * density) continue;
+            if (hash_lattice01(seed, SALT_CHANCE, i, j) >= woods * density) continue;
             if (!fertile(land, i, j)) continue;
-            const float x = ((float)i + 0.5f + (land_hash01(seed, SALT_JITTER_X, i, j) - 0.5f) * 0.6f) * tile;
-            const float z = ((float)j + 0.5f + (land_hash01(seed, SALT_JITTER_Z, i, j) - 0.5f) * 0.6f) * tile;
+            const float x = ((float)i + 0.5f + (hash_lattice01(seed, SALT_JITTER_X, i, j) - 0.5f) * 0.6f) * tile;
+            const float z = ((float)j + 0.5f + (hash_lattice01(seed, SALT_JITTER_Z, i, j) - 0.5f) * 0.6f) * tile;
             Tree *tree = &t->items[t->count++];
             *tree = (Tree){
                 .base   = vec3(x, land_height_at(land, x, z), z),
-                .scale  = 0.75f + 0.5f * land_hash01(seed, SALT_SIZE, i, j),
-                .yaw    = land_hash01(seed, SALT_TURN, i, j) * 2.0f * SDL_PI_F,
-                .kind   = trees_realm_kind(realm, land_hash01(seed, SALT_KIND, i, j) < other),
+                .scale  = 0.75f + 0.5f * hash_lattice01(seed, SALT_SIZE, i, j),
+                .yaw    = hash_lattice01(seed, SALT_TURN, i, j) * 2.0f * SDL_PI_F,
+                .kind   = trees_realm_kind(realm, hash_lattice01(seed, SALT_KIND, i, j) < other),
                 .active = true,
             };
         }
@@ -104,9 +107,11 @@ int trees_hit(const Trees *t, Vec3 p)
     for (int n = 0; n < t->count; n++) {
         const Tree *tree = &t->items[n];
         if (!tree->active || p.y < tree->base.y || p.y > tree_top(tree)) continue;
-        /* The shortest way round the wrapping world. */
-        const float dx = SDL_fmodf(p.x - tree->base.x + size * 1.5f, size) - size * 0.5f;
-        const float dz = SDL_fmodf(p.z - tree->base.z + size * 1.5f, size) - size * 0.5f;
+        /* The shortest way round the wrapping world (the fmod form: right
+         * while p is inside the world or less than half a width outside it,
+         * as every caller's point is: physics/wrap.h). */
+        const float dx = wrap_delta_fmod(tree->base.x, p.x, size);
+        const float dz = wrap_delta_fmod(tree->base.z, p.z, size);
         const float reach = tune.tree_hit_radius[kind_column(tree->kind)] * tree->scale;
         if (dx * dx + dz * dz <= reach * reach) return n;
     }

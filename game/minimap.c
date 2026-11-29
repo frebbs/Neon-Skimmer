@@ -14,6 +14,7 @@
 #include <SDL3/SDL.h>
 #include "core/tuning.h"
 #include "render/neon.h"
+#include "physics/wrap.h"   /* wrap_share: where on the map */
 
 enum { MAP_BLOCK = 4, MAP_CELLS = LAND_CELLS / MAP_BLOCK };
 
@@ -51,14 +52,14 @@ void minimap_draw(const World *w, Renderer *r, float right, float top)
     for (int i = 0; i < ENEMY_MAX; i++) {
         const Enemy *n = &w->enemies.items[i];
         if (!n->active) continue;
-        const Vec2 at = vec2(left + SDL_fmodf(n->pos.x / size_w, 1.0f) * size, top + size - SDL_fmodf(n->pos.z / size_w, 1.0f) * size);
+        const Vec2 at = vec2(left + wrap_share(n->pos.x, size_w) * size, top + size - wrap_share(n->pos.z, size_w) * size);
         const float s = n->kind == ENEMY_GUARDIAN ? 10.0f : n->kind == ENEMY_HUNTER ? 6.0f : 4.0f;
         renderer_rect(r, at, s, s, color_scale(enemy_map_color(n->kind), 1.6f));
     }
     structures_draw_map(w, r, left, top, size);   /* sites, growths, turrets */
     /* The craft, and a tick the way the camera faces. */
-    const float cx = left + SDL_fmodf(w->craft.pos.x / size_w, 1.0f) * size;
-    const float cy = top + size - SDL_fmodf(w->craft.pos.z / size_w, 1.0f) * size;
+    const float cx = left + wrap_share(w->craft.pos.x, size_w) * size;
+    const float cy = top + size - wrap_share(w->craft.pos.z, size_w) * size;
     const Vec2 c = vec2(cx, cy);
     const Vec2 tick = vec2(cx + SDL_sinf(w->cam_yaw) * 12.0f, cy - SDL_cosf(w->cam_yaw) * 12.0f);
     if (w->alive) {

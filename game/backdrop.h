@@ -2,7 +2,8 @@
  * game/backdrop.h: moving lights behind the menus and the field
  *
  * Drawn in code: rising motes, wandering and blinking fireflies and streams
- * of falling spores. Everything is a pure function of the clock, so it
+ * of falling spores (the engine's render/backdrop_lights.h in the game's
+ * tuning). Everything is a pure function of the clock, so it
  * needs no state, can't drift out of sync, draws the same at any frame
  * rate, and the rules never see it. The kit's menu screens call both
  * functions; what they draw is the game's choice.

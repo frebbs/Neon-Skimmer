@@ -16,6 +16,8 @@
 #include "game/structure_shapes.h"
 #include "render/font.h"
 #include "render/neon.h"
+#include "physics/wrap.h"   /* wrap_share: where on the map */
+#include "ui/hud.h"         /* hud_bar */
 
 /* Light from the north-west, high up (length 1), as for the trees. */
 static const Vec3 LIGHT = { -0.45f, 0.80f, 0.40f };
@@ -104,13 +106,14 @@ void structures_draw_shell(const World *w, Renderer *r, const View3 *v, int k, f
     neon_line(r, tail, s, SDL_max(1.5f, 10.0f * kf), color_scale(c, 1.8f * fog));
 }
 
-/* One bar: 'share' of it lit, over the screen point 's'. */
+/* One bar: 'share' of it lit, over the screen point 's', on a dark box a
+ * little bigger than the bar, in a colour for how much is left. */
 static void bar(Renderer *r, Vec2 s, float width, float share)
 {
     const float h = SDL_max(3.0f, width * 0.12f);
-    const Color c = share > 0.6f ? HEALTHY : share > 0.3f ? HURT : DYING;
-    renderer_rect(r, s, width + 4.0f, h + 4.0f, BAR_BACK);
-    renderer_rect(r, vec2(s.x - width * 0.5f + width * share * 0.5f, s.y), width * share, h, c);
+    const HudBarStyle style = { .centred = true, .fill = share > 0.6f ? HEALTHY : share > 0.3f ? HURT : DYING,
+                                .back = BAR_BACK, .back_grow = 4.0f };
+    hud_bar(r, s, width, h, share, 0.0f, &style);
 }
 
 void structures_draw_bars(const World *w, Renderer *r, const View3 *v)
@@ -137,7 +140,7 @@ void structures_draw_map(const World *w, Renderer *r, float left, float top, flo
     for (int n = 0; n < STRUCTURE_MAX; n++) {
         const Structure *st = &w->structures.items[n];
         if (!st->active) continue;
-        const Vec2 at = vec2(left + SDL_fmodf(st->base.x / world, 1.0f) * size, top + size - SDL_fmodf(st->base.z / world, 1.0f) * size);
+        const Vec2 at = vec2(left + wrap_share(st->base.x, world) * size, top + size - wrap_share(st->base.z, world) * size);
         const Color c = structure_map_color(st->kind);
         if (st->kind == STRUCTURE_SITE) {   /* a square, dimmer as it wears; a cross once lost */
             if (st->health <= 0.0f) {

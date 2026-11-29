@@ -6,6 +6,7 @@
 
 #include <SDL3/SDL.h>
 #include "core/tuning.h"
+#include "physics/wrap.h"   /* wrap_once: the world wraps */
 
 bool shots_fire_weapon(Shot shots[SHOT_MAX], Vec3 pos, Vec3 vel, WeaponId weapon, float life, int target)
 {
@@ -45,14 +46,6 @@ int shots_flying(const Shot shots[SHOT_MAX])
     return n;
 }
 
-/* Keeps one coordinate inside the world by whole widths, moving the
- * previous place with it. */
-static void wrap(float *pos, float *prev, float size)
-{
-    if (*pos >= size) { *pos -= size; *prev -= size; }
-    else if (*pos < 0.0f) { *pos += size; *prev += size; }
-}
-
 int shots_step(Shot shots[SHOT_MAX], const Land *land, const Trees *trees, float dt, ShotHit hits[SHOT_HITS_MAX])
 {
     int count = 0;
@@ -63,8 +56,8 @@ int shots_step(Shot shots[SHOT_MAX], const Land *land, const Trees *trees, float
         s->prev_pos = s->pos;
         if (s->weapon != WEAPON_SEEKER) s->vel.y -= tune.shot_gravity * dt;   /* a seeker flies under power */
         s->pos = vec3_add(s->pos, vec3_scale(s->vel, dt));
-        wrap(&s->pos.x, &s->prev_pos.x, size);
-        wrap(&s->pos.z, &s->prev_pos.z, size);
+        wrap_once(&s->pos.x, &s->prev_pos.x, size);
+        wrap_once(&s->pos.z, &s->prev_pos.z, size);
         s->life -= dt;
         const int tree = trees_hit(trees, s->pos);
         const float ground = land_height_at(land, s->pos.x, s->pos.z);

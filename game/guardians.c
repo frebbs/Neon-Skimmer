@@ -12,6 +12,7 @@
 
 #include <SDL3/SDL.h>
 #include "core/tuning.h"
+#include "physics/wrap.h"   /* the world wraps: wrap_floor */
 #include "game/world.h"
 
 /* 'static const' tables of string literals: built into the program, never
@@ -91,8 +92,8 @@ static void arrive(World *w)
     const float a = w->cam_yaw + rng_float_range(&w->rng, -0.4f, 0.4f);
     Vec3 at = vec3_add(w->craft.pos, vec3(SDL_sinf(a) * tune.guardian_spawn_distance, 0.0f, SDL_cosf(a) * tune.guardian_spawn_distance));
     const float size = land_world_size();
-    at.x -= SDL_floorf(at.x / size) * size;
-    at.z -= SDL_floorf(at.z / size) * size;
+    at.x = wrap_floor(at.x, size);
+    at.z = wrap_floor(at.z, size);
     const float ground = land_height_at(&w->land, at.x, at.z);
     at.y = w->guardian.realm == REALM_REEF ? ground - tune.serpent_depth : SDL_max(w->craft.pos.y, ground) + tune.guardian_spawn_height;
     if (guardian_spawn(&w->guardian, &w->enemies, w->wave, (int)w->difficulty, at)) world_emit(w, EVT_GUARDIAN_IN, (int)w->guardian.realm);

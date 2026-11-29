@@ -17,6 +17,7 @@
 
 #include <SDL3/SDL.h>
 #include "core/tuning.h"
+#include "physics/wrap.h"   /* wrap_once: the world wraps */
 
 static const float DEG = SDL_PI_F / 180.0f;
 
@@ -74,19 +75,6 @@ void flight_set_handling(Craft *c, CraftHandling h)
     c->lean_k = h.lean;
     c->landing_k = h.landing;
     c->fuel = c->fuel_max;
-}
-
-/* Keeps one coordinate inside 0 .. size by whole widths of the world,
- * moving the previous place by the same amount. */
-static void wrap_axis(float *pos, float *prev, float size)
-{
-    if (*pos >= size) {
-        *pos -= size;
-        *prev -= size;
-    } else if (*pos < 0.0f) {
-        *pos += size;
-        *prev += size;
-    }
 }
 
 /* True if a landing pad is under (x, z). */
@@ -181,8 +169,8 @@ FlightOutcome flight_step(Craft *c, const Land *land, const FlightInput *in, Pil
         c->vel.y = SDL_min(c->vel.y, 0.0f);
     }
     const float size = land_world_size();
-    wrap_axis(&c->pos.x, &c->prev_pos.x, size);
-    wrap_axis(&c->pos.z, &c->prev_pos.z, size);
+    wrap_once(&c->pos.x, &c->prev_pos.x, size);
+    wrap_once(&c->pos.z, &c->prev_pos.z, size);
 
     /* 5. The ground. */
     const float ground = land_height_at(land, c->pos.x, c->pos.z);

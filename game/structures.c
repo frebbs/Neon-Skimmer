@@ -10,17 +10,12 @@
 
 #include <SDL3/SDL.h>
 #include "core/tuning.h"
+#include "physics/wrap.h"   /* the world wraps: wrap_floor */
 
 /* The world point 'p' moved to its copy nearest 'ref' (the world wraps). */
 static Vec3 near_copy(Vec3 p, Vec3 ref)
 {
     return enemies_near_copy(p, ref);
-}
-
-static float wrap(float v)
-{
-    const float size = land_world_size();
-    return v - SDL_floorf(v / size) * size;
 }
 
 /* The larger of the two tile distances (a square's "radius") from (ai, aj) to (bi, bj), round the wrap. */
@@ -272,7 +267,7 @@ static void step_shells(Structures *s, const StructureContext *ctx, float dt, St
         if (!sh->active) continue;
         sh->pos = vec3_add(sh->pos, vec3_scale(sh->vel, dt));
         sh->fuse -= dt;
-        const Vec3 at = vec3(wrap(sh->pos.x), sh->pos.y, wrap(sh->pos.z));
+        const Vec3 at = vec3(wrap_floor(sh->pos.x, land_world_size()), sh->pos.y, wrap_floor(sh->pos.z, land_world_size()));
         sh->prev_pos = vec3_sub(at, vec3_scale(sh->vel, dt));   /* (kept beside it across the wrap) */
         sh->pos = at;
         if (sh->fuse > 0.0f && sh->pos.y > land_height_at(ctx->land, sh->pos.x, sh->pos.z)) continue;

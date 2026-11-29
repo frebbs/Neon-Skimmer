@@ -20,21 +20,17 @@
 
 #include <SDL3/SDL.h>
 #include "core/tuning.h"
+#include "physics/wrap.h"   /* the world wraps: wrap_floor */
 
 static const float DEG = SDL_PI_F / 180.0f;
 
 /* ---- small helpers ------------------------------------------------------- */
 
-static float wrap(float v)
-{
-    const float size = land_world_size();
-    return v - SDL_floorf(v / size) * size;
-}
-
 static void wrap_xz(Vec3 *p)
 {
-    p->x = wrap(p->x);
-    p->z = wrap(p->z);
+    const float size = land_world_size();
+    p->x = wrap_floor(p->x, size);
+    p->z = wrap_floor(p->z, size);
 }
 
 /* From 'a' to 'b', the short way round the world. */

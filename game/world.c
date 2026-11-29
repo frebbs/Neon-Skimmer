@@ -24,6 +24,7 @@
 #include <SDL3/SDL.h>
 #include "core/config.h"
 #include "core/tuning.h"
+#include "core/hash.h"   /* hash_lattice01: the wind */
 
 /* CLASSIC always flies over the same land: the land made from this seed. */
 enum { CLASSIC_LAND_SEED = 1987 };
@@ -93,7 +94,7 @@ static void enter_sector(World *w, int sector)
     weapons_sector_start(w);
     particles3_clear(&w->effects3);
     enum { SALT_WIND = 77 };
-    const float a = land_hash01(seed, SALT_WIND, sector, 0) * 2.0f * SDL_PI_F;
+    const float a = hash_lattice01(seed, SALT_WIND, sector, 0) * 2.0f * SDL_PI_F;
     w->wind = vec2_scale(vec2(SDL_cosf(a), SDL_sinf(a)), tune.realm_wind[realm]);
     spawn_craft(w);
 }
