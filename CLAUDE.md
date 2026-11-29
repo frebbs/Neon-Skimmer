@@ -86,7 +86,8 @@ approved work as untried or waiting for a look. Work not yet shown is described 
 - **Never work on `main` directly** (after the first commit). Each feature gets its own branch.
 - Commit when the maintainer approves; merging to `main` needs a go-ahead. After a merge, delete the branch.
 - Commit messages end with the Co-Authored-By attribution line.
-- No remote yet. Don't push anywhere unless asked.
+- Remote: `origin`, a private GitLab. The public GitHub copy is made from a filtered clone by a publish script outside
+  this repository: never add a GitHub remote here. Don't push anywhere unless asked.
 
 ## Documentation
 Keep current as part of each change: `HANDOVER.md` (end of every session: state, branch, next steps, open questions),
