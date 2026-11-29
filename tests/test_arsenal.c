@@ -140,7 +140,7 @@ static void test_heavy(void)
     enemies_clear(&w.enemies);
     /* A mortar shell dropped onto a patch of blight. */
     const float tile = tune.land_tile_size;
-    const int ci = w.land.pad_i + 20, cj = w.land.pad_j + 20;
+    const int ci = w.land.map.pads_i[0] + 20, cj = w.land.map.pads_j[0] + 20;
     int planted = 0;
     for (int dj = -1; dj <= 1; dj++) {
         for (int di = -1; di <= 1; di++) planted += spread_take(&w.blight.grid, land_wrap(ci + di), land_wrap(cj + dj));
@@ -180,7 +180,7 @@ static void test_collect(void)
     start_game(&w, 47, DIFFICULTY_NORMAL);
     int supply = 0;
     for (int i = 0; i < PICKUP_MAX; i++) supply += w.pickups.items[i].active;
-    CHECK(supply == (w.land.pad_count - 1) * tune.supply_per_outpost);
+    CHECK(supply == (w.land.map.pad_count - 1) * tune.supply_per_outpost);
     run_ticks(&w, &in, (int)(world_intro_time(&w) * (float)GAME_TICK_RATE) + 2);
     pickups_clear(&w.pickups);
     pickups_drop(&w.pickups, PICKUP_AMMO, WEAPON_SEEKER, w.craft.pos, false);

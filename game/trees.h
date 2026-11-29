@@ -20,10 +20,12 @@
 #include <stdbool.h>
 #include <SDL3/SDL_stdinc.h>
 #include "game/land.h"
+#include "physics/scatter.h"
 #include "render3d/math3d.h"
 
 /* Enough for the most wooded world (REEF) on a 256 x 256 land: about 4500
- * trees there; 28 bytes each, so about 170 KB, in the World. */
+ * trees there; 28 bytes a tree and 20 a spot, so about 300 KB with the
+ * hit test's buckets (about 50 KB), in the World. */
 enum { TREE_MAX = 6144 };
 
 typedef enum TreeKind {
@@ -45,9 +47,14 @@ typedef struct Tree {
     bool     active;     /* false once burnt */
 } Tree;
 
+/* The hit test's buckets, in tiles across (physics/scatter.h's ScatterGrid). */
+enum { TREES_BUCKET_TILES = 8 };
+
 typedef struct Trees {
-    Tree items[TREE_MAX];
-    int  count;        /* items[0 .. count-1] were planted */
+    Tree        items[TREE_MAX];
+    int         count;             /* items[0 .. count-1] were planted */
+    ScatterSpot spots[TREE_MAX];   /* where each grew (spots[n] is items[n]'s place and tile) */
+    ScatterGrid grid;              /* the spots sorted into buckets, for trees_hit */
 } Trees;
 
 /* Plants the trees of the land made from 'seed' (tune.tree_*), of the

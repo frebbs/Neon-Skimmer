@@ -22,7 +22,7 @@
  * pad to tile (i, j), the short way round: the "each way" of the tuning. */
 static int tiles_from_home(const Land *land, int i, int j)
 {
-    return SDL_max(SDL_abs(land_delta(land->pad_i, i)), SDL_abs(land_delta(land->pad_j, j)));
+    return SDL_max(SDL_abs(land_delta(land->map.pads_i[0], i)), SDL_abs(land_delta(land->map.pads_j[0], j)));
 }
 
 /* The grid's arithmetic: wrapping and the short way round, at 256. */
@@ -68,9 +68,9 @@ static void test_pools(void)
             land_generate(&land, seed * 7919u, r);
             trees_plant(&trees, &land, seed * 7919u);
             const int wanted = SDL_min(tune.land_outposts[r], (int)LAND_PADS_MAX - 1);
-            CHECK(land.pad_count == wanted + 1);
+            CHECK(land.map.pad_count == wanted + 1);
             CHECK(trees.count > 0 && trees.count < TREE_MAX);   /* below the cap: none were left out */
-            CHECK((land.pad_count - 1) * tune.supply_per_outpost < PICKUP_MAX);   /* room for the drops too */
+            CHECK((land.map.pad_count - 1) * tune.supply_per_outpost < PICKUP_MAX);   /* room for the drops too */
         }
     }
 }

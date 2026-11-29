@@ -32,6 +32,8 @@
 #include "render/neon.h"
 #include "physics/wrap.h"   /* wrap_shift_round_xz: the world wraps */
 #include "ui/hud.h"         /* hud_size, hud_bar */
+#include "ui/reticle.h"     /* the lock's brackets and lead ring */
+#include "render3d/landdraw.h"   /* the shadow and the aim marker on the ground */
 
 static const Color SHADOW_COLOR = { 0.0f, 0.0f, 0.0f, 0.85f };
 static const Color HUD_COLOR    = { 0.3f, 0.9f, 1.0f, 1.0f };
@@ -66,16 +68,14 @@ static void draw_shadow(const World *w, Renderer *r, const View3 *v, Vec3 craft)
     const float s = tune.craft_draw_size * ship_def(w->ship)->draw_scale * 1.25f;
     const Vec3 f = view3_forward_flat(v), side = vec3(f.z, 0.0f, -f.x);
     const float fwd[4] = { 1.4f, -0.7f, -0.9f, -0.7f }, across[4] = { 0.0f, -1.2f, 0.0f, 1.2f };
-    Vec2 q[4];
+    Vec2 xz[4];   /* world x and z of each corner */
     for (int n = 0; n < 4; n++) {
-        const float x = craft.x + (f.x * fwd[n] + side.x * across[n]) * s, z = craft.z + (f.z * fwd[n] + side.z * across[n]) * s;
-        if (!view3_project(v, vec3(x, land_height_at(&w->land, x, z) + 1.0f, z), &q[n], NULL)) return;
+        xz[n] = vec2(craft.x + (f.x * fwd[n] + side.x * across[n]) * s, craft.z + (f.z * fwd[n] + side.z * across[n]) * s);
     }
     const Color dark = { SHADOW_COLOR.r, SHADOW_COLOR.g, SHADOW_COLOR.b, SHADOW_COLOR.a * k };
-    renderer_triangle(r, q[0], q[1], q[2], dark);
-    renderer_triangle(r, q[0], q[2], q[3], dark);
-    /* A faint rim in the craft's colour, so the shadow shows on dark ground too. */
-    neon_poly(r, q, 4, vec2(0.0f, 0.0f), tune.land_line_width, color_scale(ship_def(w->ship)->color, 0.45f * k));
+    /* Laid on the land a unit above it, with a faint rim in the craft's
+     * colour, so the shadow shows on dark ground too. */
+    landdraw_ground_quad(r, &w->land.map, v, xz, 1.0f, dark, tune.land_line_width, color_scale(ship_def(w->ship)->color, 0.45f * k));
 }
 
 
@@ -209,25 +209,23 @@ static void draw_lock(const World *w, Renderer *r, const View3 *v)
     Vec2 s;
     float depth = 1.0f;
     if (!view3_project(v, at, &s, &depth)) return;
-    const float need = SDL_max(tune.lock_time[w->difficulty], 0.01f);
-    const float p = clampf(lock->held / need, 0.0f, 1.0f);
-    const Color c = lock->locked ? LOCK_COLOR : PAD_COLOR;
+    const float p = reticle_progress(lock, tune.lock_time[w->difficulty]);
     const float half = SDL_max(22.0f, tune.hunter_size * 1.2f * v->focal / SDL_max(depth, 1.0f)) * (2.2f - 1.2f * p);
-    const float arm = half * 0.4f, wl = tune.vector_line_width;
-    for (int k = 0; k < 4; k++) {
-        const float sx = (k & 1) ? 1.0f : -1.0f, sy = (k & 2) ? 1.0f : -1.0f;
-        const Vec2 corner = vec2(s.x + sx * half, s.y + sy * half);
-        neon_line(r, corner, vec2(corner.x - sx * arm, corner.y), wl, c);
-        neon_line(r, corner, vec2(corner.x, corner.y - sy * arm), wl, c);
-    }
-    if (lock->locked) font_draw_text(r, "LOCK", vec2(s.x, s.y + half + 8.0f), hud_size(r, tune.hud_text_size, tune.hud_large_scale) * 0.6f, FONT_ALIGN_CENTER, c);
+    const float wl = tune.vector_line_width;
+    const ReticleStyle style = {
+        .seeking = PAD_COLOR, .locked = LOCK_COLOR, .width = wl, .arm = 0.4f, .neon = true,
+        .word = "LOCK", .word_size = hud_size(r, tune.hud_text_size, tune.hud_large_scale) * 0.6f, .word_gap = 8.0f,
+        .lead = color_scale(weapon_color((WeaponId)w->arsenal.selected), 1.2f), .lead_radius = 14.0f, .lead_width = wl,
+        .lead_segments = 16, .lead_neon = true,
+    };
+    reticle_brackets(r, s, half, lock->locked, &style);
     if (!lock->solved) return;
     /* The lead sight and the guns' cross, both at the target's distance. */
     const Vec3 from = w->craft.pos;
     const float dist = vec3_length(vec3_sub(at, from));
     Vec2 lead, now;
     const Vec3 gun = world_gun_direction(w->cam_yaw, w->aim_pitch);
-    if (view3_project(v, vec3_add(from, vec3_scale(lock->aim, dist)), &lead, NULL)) neon_ring(r, lead, 14.0f, 16, wl, color_scale(weapon_color((WeaponId)w->arsenal.selected), 1.2f));
+    if (view3_project(v, reticle_lead_point(from, at, lock->aim), &lead, NULL)) reticle_lead(r, lead, &style);
     if (view3_project(v, vec3_add(from, vec3_scale(gun, dist)), &now, NULL)) {
         neon_line(r, vec2(now.x - 9.0f, now.y), vec2(now.x + 9.0f, now.y), wl, HUD_COLOR);
         neon_line(r, vec2(now.x, now.y - 9.0f), vec2(now.x, now.y + 9.0f), wl, HUD_COLOR);
@@ -265,25 +263,7 @@ static void draw_aim(const World *w, Renderer *r, const View3 *v, Vec3 at)
     const float half = ((float)tune.shot_clean_radius + 0.5f) * tune.land_tile_size;
     const float lift = 4.0f;   /* just above the ground, so it is drawn on it */
     const float pulse = 0.75f + 0.25f * SDL_sinf(w->time * 6.0f);
-    const float dx[5] = { -half, half, half, -half, -half }, dz[5] = { -half, -half, half, half, -half };
-    Vec2 q[5];
-    for (int k = 0; k < 5; k++) {
-        const float x = at.x + dx[k], z = at.z + dz[k];
-        if (!view3_project(v, vec3(x, land_height_at(&w->land, x, z) + lift, z), &q[k], NULL)) return;
-    }
-    const Color c = color_scale(SHOT_COLOR, pulse);
-    for (int k = 0; k < 4; k++) neon_line(r, q[k], q[k + 1], tune.vector_line_width, c);
-    /* The cross: two arms, each from one side of the middle to the other. */
-    const float arm = half * 0.4f;
-    const float ax[2][2] = { { -arm, arm }, { 0.0f, 0.0f } }, az[2][2] = { { 0.0f, 0.0f }, { -arm, arm } };
-    for (int k = 0; k < 2; k++) {
-        Vec2 a, b;
-        const float x0 = at.x + ax[k][0], z0 = at.z + az[k][0], x1 = at.x + ax[k][1], z1 = at.z + az[k][1];
-        if (view3_project(v, vec3(x0, land_height_at(&w->land, x0, z0) + lift, z0), &a, NULL)
-            && view3_project(v, vec3(x1, land_height_at(&w->land, x1, z1) + lift, z1), &b, NULL)) {
-            neon_line(r, a, b, tune.vector_line_width, c);
-        }
-    }
+    landdraw_ground_marker(r, &w->land.map, v, at, half, half * 0.4f, lift, tune.vector_line_width, color_scale(SHOT_COLOR, pulse));
 }
 
 /* A thin translucent strip along the top: score, hi-score, wave and lives. */

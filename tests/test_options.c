@@ -24,7 +24,7 @@ static FlightOutcome fly(Craft *c, const Land *land, FlightInput in, Piloting p,
 /* A craft high over the home pad, level, fuelled, drifting at 'drift' (x east, z north). */
 static void drifting(Craft *c, const Land *land, Vec3 drift)
 {
-    flight_place(c, land, (float)land->pad_i * tune.land_tile_size, (float)land->pad_j * tune.land_tile_size);
+    flight_place(c, land, (float)land->map.pads_i[0] * tune.land_tile_size, (float)land->map.pads_j[0] * tune.land_tile_size);
     c->landed = false;
     c->pos.y = c->prev_pos.y = c->pos.y + 2500.0f;
     c->vel = drift;
@@ -95,7 +95,7 @@ static void test_steady_hovers(void)
     flight_step(&c, &land, &gentle, PILOTING_CLASSIC, false, GAME_TICK_DT);
     CHECK(SDL_fabsf(c.throttle - tune.flight_half_thrust) < 0.0001f);
     /* Landed, the hover keeps it down: CLIMB lifts it off. */
-    flight_place(&c, &land, (float)land.pad_i * tune.land_tile_size, (float)land.pad_j * tune.land_tile_size);
+    flight_place(&c, &land, (float)land.map.pads_i[0] * tune.land_tile_size, (float)land.map.pads_j[0] * tune.land_tile_size);
     fly(&c, &land, gentle, PILOTING_STEADY, GAME_TICK_RATE);
     CHECK(c.landed);
     const FlightInput full = { { 0.0f, 0.0f }, 1.0f, false };

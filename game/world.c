@@ -131,7 +131,7 @@ void world_start_sector(World *w, int sector)
 Vec3 world_start_position(const World *w)
 {
     const float tile = tune.land_tile_size;
-    const float x = (float)w->land.pad_i * tile, z = (float)w->land.pad_j * tile;
+    const float x = (float)w->land.map.pads_i[0] * tile, z = (float)w->land.map.pads_j[0] * tile;
     return vec3(x, flight_rest_height(land_height_at(&w->land, x, z)), z);
 }
 

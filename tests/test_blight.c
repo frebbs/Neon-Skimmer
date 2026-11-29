@@ -27,7 +27,7 @@ static void test_blight(void)
         for (int i = 0; i < LAND_CELLS; i++) {
             if (!spread_taken(&b->grid, i, j)) continue;
             ok = ok && !land_tile_is_sea(&w.land, i, j) && !land_near_pad(&w.land, i, j, tune.blight_pad_margin);
-            ok = ok && SDL_max(SDL_abs(land_delta(w.land.pad_i, i)), SDL_abs(land_delta(w.land.pad_j, j))) >= tune.blight_source_distance;
+            ok = ok && SDL_max(SDL_abs(land_delta(w.land.map.pads_i[0], i)), SDL_abs(land_delta(w.land.map.pads_j[0], j))) >= tune.blight_source_distance;
         }
     }
     CHECK(ok);

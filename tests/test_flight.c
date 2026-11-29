@@ -25,7 +25,7 @@ static FlightOutcome fly(Craft *c, const Land *land, FlightInput in, Piloting p,
 /* A craft in the air above the pad, still, level and fuelled. */
 static void in_the_air(Craft *c, const Land *land, float height)
 {
-    flight_place(c, land, (float)land->pad_i * tune.land_tile_size, (float)land->pad_j * tune.land_tile_size);
+    flight_place(c, land, (float)land->map.pads_i[0] * tune.land_tile_size, (float)land->map.pads_j[0] * tune.land_tile_size);
     c->landed = false;
     c->pos.y = c->prev_pos.y = c->pos.y + height;
 }
@@ -44,7 +44,7 @@ static void test_flight_forces(void)
     CHECK(SDL_fabsf(east.x * east.x + east.y * east.y - 1.0f) < 0.001f);
 
     /* Resting with no thrust: nothing moves. Full thrust: it takes off and climbs. */
-    flight_place(&c, &land, (float)land.pad_i * tune.land_tile_size, (float)land.pad_j * tune.land_tile_size);
+    flight_place(&c, &land, (float)land.map.pads_i[0] * tune.land_tile_size, (float)land.map.pads_j[0] * tune.land_tile_size);
     const float rest = c.pos.y;
     CHECK(fly(&c, &land, NOTHING, PILOTING_CLASSIC, 30) == FLIGHT_FLYING && c.landed && c.pos.y == rest);
     const FlightInput full = { { 0.0f, 0.0f }, 1.0f, false };
@@ -104,7 +104,7 @@ static void test_flight_fuel(void)
     CHECK(flight_step(&c, &land, &full, PILOTING_CLASSIC, false, GAME_TICK_DT) == FLIGHT_FUEL_OUT && c.fuel == 0.0f);
     CHECK(flight_step(&c, &land, &full, PILOTING_CLASSIC, false, GAME_TICK_DT) == FLIGHT_FLYING && c.throttle == 0.0f);
     /* Resting on the pad refills the tank; resting elsewhere does not. */
-    flight_place(&c, &land, (float)land.pad_i * tune.land_tile_size, (float)land.pad_j * tune.land_tile_size);
+    flight_place(&c, &land, (float)land.map.pads_i[0] * tune.land_tile_size, (float)land.map.pads_j[0] * tune.land_tile_size);
     c.on_pad = true;
     c.fuel = 0.0f;
     fly(&c, &land, NOTHING, PILOTING_CLASSIC, GAME_TICK_RATE);

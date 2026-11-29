@@ -7,8 +7,7 @@
 #include <SDL3/SDL.h>
 #include "core/tuning.h"
 #include "core/hash.h"    /* hash_lattice01 */
-#include "core/noise.h"   /* noise_wrap: the forests */
-#include "physics/wrap.h" /* wrap_delta_fmod */
+#include "physics/scatter.h"   /* scatter_plant, ScatterGrid: where trees grow, and hitting them */
 #include "game/realms.h"
 
 /* Each world's two kinds: [0] its main one, [1] the other (art direction,
@@ -34,48 +33,43 @@ TreeKind trees_realm_kind(int realm, int which)
 /* Noise layers of their own, so trees never line up with the land's hills. */
 enum { SALT_FOREST = 20, SALT_CHANCE = 21, SALT_JITTER_X = 22, SALT_JITTER_Z = 23, SALT_SIZE = 24, SALT_KIND = 25, SALT_TURN = 26 };
 
-/* True if tile (i, j) may hold a tree: land, off the pad (and its ramp),
- * and not too steep (the height change across the tile, per unit). */
-static bool fertile(const Land *land, int i, int j)
+/* The engine's rules for where trees grow (physics/scatter.h): in the
+ * woods of a slow noise, thinned by a hash, a little off each tile's middle,
+ * never in the sea, on steep ground (the height change across a tile, per
+ * unit) or on a pad and its ramp. */
+static ScatterRules plant_rules(int realm)
 {
-    if (land_tile_is_sea(land, i, j)) return false;
-    if (land_near_pad(land, i, j, tune.land_pad_ramp + 1)) return false;
-    const float h[4] = { land_corner(land, i, j), land_corner(land, i + 1, j), land_corner(land, i, j + 1), land_corner(land, i + 1, j + 1) };
-    float lo = h[0], hi = h[0];
-    for (int k = 1; k < 4; k++) {
-        lo = SDL_min(lo, h[k]);
-        hi = SDL_max(hi, h[k]);
-    }
-    return (hi - lo) / tune.land_tile_size <= tune.tree_max_slope;
+    return (ScatterRules){
+        .salt_density = SALT_FOREST, .salt_chance = SALT_CHANCE, .salt_jitter_x = SALT_JITTER_X, .salt_jitter_z = SALT_JITTER_Z,
+        .period = tune.tree_forest_period, .edge = tune.tree_forest_edge, .density = tune.tree_density[realm],
+        .jitter = 0.6f, .max_slope = tune.tree_max_slope, .pad_margin = tune.land_pad_ramp + 1,
+    };
 }
 
 void trees_plant(Trees *t, const Land *land, Uint64 seed)
 {
     SDL_memset(t, 0, sizeof *t);
-    const float tile = tune.land_tile_size;
     /* The world's tuning columns (a world out of range counts as VERDANT). */
     const int realm = (land->realm >= 0 && land->realm < REALM_COUNT) ? land->realm : REALM_VERDANT;
-    const float density = tune.tree_density[realm], other = tune.tree_other_share[realm];
-    for (int j = 0; j < LAND_CELLS; j++) {
-        for (int i = 0; i < LAND_CELLS; i++) {
-            if (t->count >= TREE_MAX) return;
-            /* How wooded this place is: 0 outside the woods, rising to 1 in their hearts. */
-            const float forest = noise_wrap(seed, SALT_FOREST, tune.tree_forest_period, LAND_CELLS, i, j);
-            const float woods = clampf((forest - tune.tree_forest_edge) / SDL_max(0.01f, 1.0f - tune.tree_forest_edge), 0.0f, 1.0f);
-            if (hash_lattice01(seed, SALT_CHANCE, i, j) >= woods * density) continue;
-            if (!fertile(land, i, j)) continue;
-            const float x = ((float)i + 0.5f + (hash_lattice01(seed, SALT_JITTER_X, i, j) - 0.5f) * 0.6f) * tile;
-            const float z = ((float)j + 0.5f + (hash_lattice01(seed, SALT_JITTER_Z, i, j) - 0.5f) * 0.6f) * tile;
-            Tree *tree = &t->items[t->count++];
-            *tree = (Tree){
-                .base   = vec3(x, land_height_at(land, x, z), z),
-                .scale  = 0.75f + 0.5f * hash_lattice01(seed, SALT_SIZE, i, j),
-                .yaw    = hash_lattice01(seed, SALT_TURN, i, j) * 2.0f * SDL_PI_F,
-                .kind   = trees_realm_kind(realm, hash_lattice01(seed, SALT_KIND, i, j) < other),
-                .active = true,
-            };
-        }
+    const ScatterRules rules = plant_rules(realm);
+    t->count = scatter_plant(t->spots, TREE_MAX, &land->map, seed, &rules);
+    /* Each spot's tile, hashed, gives its tree's size, turn and kind. */
+    const float other = tune.tree_other_share[realm];
+    for (int n = 0; n < t->count; n++) {
+        const ScatterSpot *s = &t->spots[n];
+        t->items[n] = (Tree){
+            .base   = s->pos,
+            .scale  = 0.75f + 0.5f * hash_lattice01(seed, SALT_SIZE, s->i, s->j),
+            .yaw    = hash_lattice01(seed, SALT_TURN, s->i, s->j) * 2.0f * SDL_PI_F,
+            .kind   = trees_realm_kind(realm, hash_lattice01(seed, SALT_KIND, s->i, s->j) < other),
+            .active = true,
+        };
     }
+    /* The hit test's buckets: wide enough round a point for the widest tree
+     * (its kind's radius at the largest scale, 1.25). */
+    float reach = 0.0f;
+    for (int k = 0; k < TREE_KIND_COUNT; k++) reach = SDL_max(reach, tune.tree_hit_radius[k] * 1.25f);
+    scatter_grid_build(&t->grid, t->spots, t->count, &land->map, TREES_BUCKET_TILES, reach);
 }
 
 int trees_blighted(const Trees *t)
@@ -101,19 +95,22 @@ float tree_top(const Tree *tree)
     return tree->base.y + tree_size(tree);
 }
 
+/* What the hit test asks of tree 'n': it counts while it stands, as an
+ * upright cylinder of its kind's radius times its scale, up to its top.
+ * 'ctx' is the Trees, handed back by scatter_grid_hit. */
+static bool tree_solid(const void *ctx, int n, float *radius, float *top)
+{
+    const Tree *tree = &((const Trees *)ctx)->items[n];
+    if (!tree->active) return false;
+    *radius = tune.tree_hit_radius[kind_column(tree->kind)] * tree->scale;
+    *top = tree_top(tree);
+    return true;
+}
+
 int trees_hit(const Trees *t, Vec3 p)
 {
-    const float size = land_world_size();
-    for (int n = 0; n < t->count; n++) {
-        const Tree *tree = &t->items[n];
-        if (!tree->active || p.y < tree->base.y || p.y > tree_top(tree)) continue;
-        /* The shortest way round the wrapping world (the fmod form: right
-         * while p is inside the world or less than half a width outside it,
-         * as every caller's point is: physics/wrap.h). */
-        const float dx = wrap_delta_fmod(tree->base.x, p.x, size);
-        const float dz = wrap_delta_fmod(tree->base.z, p.z, size);
-        const float reach = tune.tree_hit_radius[kind_column(tree->kind)] * tree->scale;
-        if (dx * dx + dz * dz <= reach * reach) return n;
-    }
-    return -1;
+    /* The nearest copy of each tree round the wrapping world (the fmod
+     * form: right while p is inside the world or less than half a width
+     * outside it, as every caller's point is: physics/wrap.h). */
+    return scatter_grid_hit(&t->grid, t->spots, p, tree_solid, t);
 }

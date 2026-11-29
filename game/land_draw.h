@@ -10,7 +10,8 @@
  * (tune.view_tiles_ahead tiles each way), less those outside the view.
  * Because the land wraps, that square can sit anywhere: it reads heights
  * with wrapped indices but places tiles at their unwrapped places near the
- * camera.
+ * camera. The queueing, projecting and drawing are the engine's
+ * (render3d/landdraw.h); land_draw.c gives each tile its look.
  * ============================================================================= */
 #pragma once
 

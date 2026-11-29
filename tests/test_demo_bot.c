@@ -208,9 +208,9 @@ static float pad_distance(const World *w)
 {
     const float tile = tune.land_tile_size, size = (float)LAND_CELLS * tile;
     float best = 1.0e9f;
-    for (int p = 0; p < w->land.pad_count; p++) {
-        const float dx = SDL_fabsf((float)w->land.pads_i[p] * tile - w->craft.pos.x);
-        const float dz = SDL_fabsf((float)w->land.pads_j[p] * tile - w->craft.pos.z);
+    for (int p = 0; p < w->land.map.pad_count; p++) {
+        const float dx = SDL_fabsf((float)w->land.map.pads_i[p] * tile - w->craft.pos.x);
+        const float dz = SDL_fabsf((float)w->land.map.pads_j[p] * tile - w->craft.pos.z);
         const float wx = SDL_min(dx, size - dx), wz = SDL_min(dz, size - dz);   /* the world wraps */
         best = SDL_min(best, SDL_sqrtf(wx * wx + wz * wz));
     }

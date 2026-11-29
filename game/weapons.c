@@ -273,9 +273,9 @@ void weapons_sector_start(World *w)
 {
     pickups_clear(&w->pickups);
     const float tile = tune.land_tile_size;
-    for (int p = 1; p < w->land.pad_count; p++) {   /* every outpost (pad 0 is home) */
+    for (int p = 1; p < w->land.map.pad_count; p++) {   /* every outpost (pad 0 is home) */
         for (int k = 0; k < tune.supply_per_outpost; k++) {
-            const float x = (float)w->land.pads_i[p] * tile + (float)k * tile, z = (float)w->land.pads_j[p] * tile;
+            const float x = (float)w->land.map.pads_i[p] * tile + (float)k * tile, z = (float)w->land.map.pads_j[p] * tile;
             pickups_drop(&w->pickups, PICKUP_AMMO, random_ammo_weapon(w), vec3(x, land_height_at(&w->land, x, z) + tune.pickup_height, z), true);
         }
     }
