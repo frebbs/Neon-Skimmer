@@ -19,12 +19,15 @@
 #include <SDL3/SDL_stdinc.h>
 
 /* The grid's size: a power of two, so that wrapping is a cheap bit mask
- * and every power-of-two noise period divides it evenly. 128 x 128 floats
- * is 64 KB, which is why a World is never put on the stack. */
-enum { LAND_CELLS = 128 };
+ * and every power-of-two noise period divides it evenly. 256 x 256 floats
+ * is 256 KB, which is why a World is never put on the stack. (Decided
+ * 2026-11-28: 256, up from 128, for more to explore; the hills keep their
+ * size, so there are four times as many.) The blight's grid is the
+ * engine's physics/spread.h, which holds up to 256 x 256 since 0.14.1. */
+enum { LAND_CELLS = 256 };
 
 /* The most landing pads a land has: the home pad and its outposts. */
-enum { LAND_PADS_MAX = 8 };
+enum { LAND_PADS_MAX = 16 };
 
 typedef struct Land {
     float height[LAND_CELLS][LAND_CELLS];   /* [j][i]: row j (north), column i (east), in game units */
@@ -39,7 +42,7 @@ typedef struct Land {
 /* Wraps any whole number into 0 .. LAND_CELLS - 1 (negative ones too). */
 static inline int land_wrap(int i)
 {
-    return i & (LAND_CELLS - 1);   /* two's complement: -1 & 127 == 127 */
+    return i & (LAND_CELLS - 1);   /* two's complement: -1 & 255 == 255 */
 }
 
 /* Fills the land from 'seed' and the tuning values of world 'realm' (its
@@ -67,7 +70,7 @@ int land_pad_at(const Land *land, int i, int j);
 /* True if tile (i, j) is within 'margin' tiles of any pad's tiles. */
 bool land_near_pad(const Land *land, int i, int j, int margin);
 
-/* The signed distance from 'a' to 'b' round the wrapping grid (-64 .. 63). */
+/* The signed distance from 'a' to 'b' round the wrapping grid (-128 .. 127). */
 static inline int land_delta(int a, int b)
 {
     return land_wrap(b - a + LAND_CELLS / 2) - LAND_CELLS / 2;

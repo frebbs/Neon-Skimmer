@@ -23,9 +23,11 @@
 #include "render3d/painter3d.h"
 #include "game/tree_shapes.h"
 #include "game/enemy_shapes.h"
+#include "game/guardian_draw.h"
 #include "game/craft_shape.h"
 #include "game/weapons.h"
 #include "game/arsenal_draw.h"
+#include "game/structures_draw.h"
 #include "render/font.h"
 #include "render/neon.h"
 
@@ -40,7 +42,8 @@ static const Color BLIGHT_COLOR = { 1.0f, 0.2f, 0.35f, 1.0f };
 static const Color LOCK_COLOR   = { 1.0f, 0.25f, 0.2f, 1.0f };
 
 /* What each item of the far-to-near list is (render3d/painter3d.h, in the engine). */
-enum { DRAW_TILE, DRAW_TREE, DRAW_SHADOW, DRAW_CRAFT, DRAW_SHOT, DRAW_AIM, DRAW_FX, DRAW_ENEMY, DRAW_BOLT, DRAW_PICKUP };
+enum { DRAW_TILE, DRAW_TREE, DRAW_SHADOW, DRAW_CRAFT, DRAW_SHOT, DRAW_AIM, DRAW_FX, DRAW_ENEMY, DRAW_BOLT, DRAW_PICKUP, DRAW_BEAM,
+       DRAW_STRUCTURE, DRAW_SHELL };
 
 /* The list of this frame's things to draw: big, so in static memory. Only
  * drawing touches it, and only inside world_draw. */
@@ -161,6 +164,10 @@ static void queue_enemies(const World *w, const View3 *v, float alpha)
 static void draw_enemy(const World *w, Renderer *r, const View3 *v, int i, float alpha)
 {
     const Enemy *n = &w->enemies.items[i];
+    if (n->kind == ENEMY_GUARDIAN) {   /* a world's guardian draws itself (game/guardian_draw.c) */
+        guardian_draw(w, r, v, alpha);
+        return;
+    }
     const Vec3 at = enemies_near_copy(vec3_lerp(n->prev_pos, n->pos, alpha), v->eye);
     const bool seeder = n->kind == ENEMY_SEEDER;
     /* A seeder turns slowly and throbs; a hunter faces the way it looks. */
@@ -211,7 +218,8 @@ static void ring(Renderer *r, Vec2 s, float radius, float width, Color c)
 
 /* The target lock (game/lock.h): corner brackets closing in on the target
  * as the lock builds, red and LOCK once locked; the lead sight (a ring
- * where to point the guns) and a small cross where they point now. */
+ * where to point the guns for the weapon in hand, in its colour) and a
+ * small cross where they point now. */
 static void draw_lock(const World *w, Renderer *r, const View3 *v)
 {
     const Lock *lock = &w->lock;
@@ -238,7 +246,7 @@ static void draw_lock(const World *w, Renderer *r, const View3 *v)
     const float dist = vec3_length(vec3_sub(at, from));
     Vec2 lead, now;
     const Vec3 gun = world_gun_direction(w->cam_yaw, w->aim_pitch);
-    if (view3_project(v, vec3_add(from, vec3_scale(lock->aim, dist)), &lead, NULL)) ring(r, lead, 14.0f, wl, color_scale(HUD_COLOR, 1.2f));
+    if (view3_project(v, vec3_add(from, vec3_scale(lock->aim, dist)), &lead, NULL)) ring(r, lead, 14.0f, wl, color_scale(weapon_color((WeaponId)w->arsenal.selected), 1.2f));
     if (view3_project(v, vec3_add(from, vec3_scale(gun, dist)), &now, NULL)) {
         neon_line(r, vec2(now.x - 9.0f, now.y), vec2(now.x + 9.0f, now.y), wl, HUD_COLOR);
         neon_line(r, vec2(now.x, now.y - 9.0f), vec2(now.x, now.y + 9.0f), wl, HUD_COLOR);
@@ -355,7 +363,7 @@ static void draw_flight_hud(const World *w, Renderer *r)
     if (w->hold_on) snprintf(text, sizeof text, "HOLD %04d", (int)w->hold_height);
     else snprintf(text, sizeof text, "HOLD OFF   E: ON");
     font_draw_text(r, text, vec2(m, y - size * 1.8f), size, FONT_ALIGN_LEFT, w->hold_on ? HUD_COLOR : HUD_DIM);
-    font_draw_text(r, p == PILOTING_ASSISTED ? "ASSISTED" : "CLASSIC", vec2((float)GAME_WIDTH - m, y), size, FONT_ALIGN_RIGHT, HUD_DIM);
+    font_draw_text(r, flight_piloting_name(p), vec2((float)GAME_WIDTH - m, y), size, FONT_ALIGN_RIGHT, HUD_DIM);
 
     /* The fuel gauge: a frame, and a bar that turns red when nearly empty. */
     const float share = clampf(c->fuel / SDL_max(c->fuel_max, 1.0f), 0.0f, 1.0f);
@@ -393,6 +401,7 @@ static void draw_map(const World *w, Renderer *r)
         snprintf(text, sizeof text, "SEEDERS %d", seeders);
         font_draw_text(r, text, vec2(right, top + tune.hud_map_size + size * 3.4f), size, FONT_ALIGN_RIGHT, enemy_map_color(ENEMY_SEEDER));
     }
+    structures_draw_hud(w, r, right, top + tune.hud_map_size + size * 5.2f, size);   /* SITES, GROWTHS */
 }
 
 /* The big words in the middle: the world and sector, SECTOR CLEAR, GAME OVER. */
@@ -421,6 +430,8 @@ static void draw_messages(const World *w, Renderer *r)
         font_draw_text(r, "GAME OVER", vec2(cx, cy - big * 0.5f), big, FONT_ALIGN_CENTER, TITLE_COLOR);
         if (blight_share(&w->blight) >= tune.blight_lose_share) {
             font_draw_text(r, "THE BLIGHT HAS TAKEN THE LAND", vec2(cx, cy + big * 0.35f), big * 0.35f, FONT_ALIGN_CENTER, BLIGHT_COLOR);
+        } else if (w->structures.sites_placed > 0 && structures_alive(&w->structures, STRUCTURE_SITE) == 0 && tune.site_all_lost_ends != 0) {
+            font_draw_text(r, "EVERY SITE IS LOST", vec2(cx, cy + big * 0.35f), big * 0.35f, FONT_ALIGN_CENTER, BLIGHT_COLOR);
         }
         if (w->phase_time >= tune.game_over_input_delay) {
             font_draw_text(r, "FIRE: PLAY AGAIN   ESC: TITLE", vec2(cx, cy + big * 0.9f), big * 0.35f, FONT_ALIGN_CENTER, HUD_DIM);
@@ -448,7 +459,9 @@ void world_draw(const World *w, Renderer *r, const Art *art, Uint64 ui_tick, flo
     queue_trees(w, &view);
     queue_shots(w, &view);
     queue_enemies(w, &view, alpha);
+    structures_queue(w, &painter, &view, DRAW_STRUCTURE, DRAW_SHELL);
     arsenal_queue_pickups(w, &painter, &view, DRAW_PICKUP, alpha);
+    arsenal_queue_beam(w, &painter, &view, DRAW_BEAM);
     if (w->alive) {
         /* The shadow stands on its tile (a little nearer than it, as a tree
          * does). The craft is always above its shadow, so it is drawn after
@@ -482,18 +495,27 @@ void world_draw(const World *w, Renderer *r, const Art *art, Uint64 ui_tick, flo
         case DRAW_PICKUP: arsenal_draw_pickup(w, r, &view, (int)item->index, alpha, land_fog); break;
         case DRAW_ENEMY:  draw_enemy(w, r, &view, (int)item->index, alpha); break;
         case DRAW_BOLT:   draw_bolt(w, r, &view, (int)item->index, alpha); break;
+        case DRAW_BEAM:   arsenal_draw_beam_piece(w, r, &view, (int)item->index); break;
+        case DRAW_STRUCTURE: structures_draw_one(w, r, &view, (int)item->index); break;
+        case DRAW_SHELL:  structures_draw_shell(w, r, &view, (int)item->index, alpha); break;
         case DRAW_FX:     particle3_draw(&w->effects3, (int)item->index, r, &view, alpha, land_fog); break;
         default: break;
         }
     }
-    arsenal_draw_beam(w, r, &view);
     draw_lock(w, r, &view);
+    structures_draw_bars(w, r, &view);
     renderer_set_atlas(r, NULL, 0.0f, 0.0f);   /* the HUD and the effects as usual */
     particles_draw(&w->particles, r, alpha, art_dot(art));
 
+    if (w->mode == MODE_CAMPAIGN && w->campaign.briefing) {   /* the briefing over the land, no HUD (game/campaign_draw.c) */
+        campaign_draw(w, r);
+        return;
+    }
     draw_top_strip(w, r);
     draw_flight_hud(w, r);
     arsenal_draw_rack(w, r, hud_size(r, tune.hud_text_size));
     draw_map(w, r);
-    draw_messages(w, r);
+    if (w->mode == MODE_CAMPAIGN) campaign_draw(w, r);   /* the mission's own words in place of the sector's */
+    else draw_messages(w, r);
+    guardian_draw_hud(w, r, hud_size(r, tune.hud_text_size));
 }

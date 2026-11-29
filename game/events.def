@@ -26,3 +26,23 @@ GAME_EVENT(WEAPON_UPGRADE, "weapon_upgrade")   /* an upgrade collected; value = 
 GAME_EVENT(WEAPON_EMPTY,   "weapon_empty")     /* the weapon in hand ran out (the pulse took over); value = the WeaponId */
 GAME_EVENT(WEAPON_SWITCH,  "weapon_switch")    /* another weapon taken in hand; value = the WeaponId */
 GAME_EVENT(MORTAR_BURST,   "mortar_burst")     /* a mortar shell burst */
+GAME_EVENT(THRUST_HUM,     "thrust_hum")       /* sound only (game/sound_cues.h): one throb of the engines; value = the thrust, 0..100 */
+GAME_EVENT(FUEL_LOW,       "fuel_low")         /* sound only: the tank fell under the low mark; value = what is left, % */
+GAME_EVENT(LOCK_ON,        "lock_on")          /* sound only: the lock closed on a target; value = its index */
+GAME_EVENT(BLIGHT_SPREAD,  "blight_spread")    /* sound only: the blight grew; value = by how many tiles */
+GAME_EVENT(CRAFT_LOST,     "craft_lost")       /* sound only: the craft is gone (after EVT_PLAYER_HIT, the same tick) */
+GAME_EVENT(GROWTH_UP,      "growth_up")        /* growths rose out of thick blight; value = how many */
+GAME_EVENT(FLAK_UP,        "flak_up")          /* flak turrets rose out of thick blight; value = how many */
+GAME_EVENT(GROWTH_LAUNCH,  "growth_launch")    /* a growth launched a new seeder */
+GAME_EVENT(STRUCTURE_HIT,  "structure_hit")    /* a shot wore a structure down; value = its StructureKind (0 growth, 2 flak) */
+GAME_EVENT(STRUCTURE_DOWN, "structure_down")   /* a structure burnt down or destroyed; value = its StructureKind */
+GAME_EVENT(SITE_HIT,       "site_hit")         /* a site was struck by a bolt or worn a quarter down by the blight */
+GAME_EVENT(SITE_LOST,      "site_lost")        /* a site was lost; value = how many still stand */
+GAME_EVENT(FLAK_FIRED,     "flak_fired")       /* turrets fired shells; value = how many */
+GAME_EVENT(FLAK_BURST,     "flak_burst")       /* shells burst; value = how many */
+GAME_EVENT(GUARDIAN_IN,    "guardian_in")      /* a world's guardian came in (game/guardians.h); value = its RealmId */
+GAME_EVENT(GUARDIAN_HIT,   "guardian_hit")     /* a strike on the guardian; value = its hit points left */
+GAME_EVENT(GUARDIAN_DOWN,  "guardian_down")    /* the guardian brought down; value = its RealmId (0 VERDANT .. 4 FROST) */
+GAME_EVENT(MISSION_CHOSEN, "mission_chosen")   /* the briefing: another mission chosen; value = its number */
+GAME_EVENT(MISSION_DONE,   "mission_done")     /* a campaign mission won; value = its score * CAMPAIGN_EVENT_STRIDE + its number (game/campaign.h) */
+GAME_EVENT(MISSION_FAILED, "mission_failed")   /* a campaign mission lost; value = why (a CampaignResult) */

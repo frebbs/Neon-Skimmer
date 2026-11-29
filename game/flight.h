@@ -13,8 +13,10 @@
  * tune.flight_max_tilt_degrees. (0, 0) is level.
  *
  * PILOTING OPTIONS change how the craft answers its pilot, never the world:
- * each is a column of the tune.pilot_* rows (data/tuning.cfg), so Classic
- * and Assisted run the same code with different numbers.
+ * each is a column of the tune.pilot_* rows (data/tuning.cfg), so Classic,
+ * Assisted and Steady run the same code with different numbers. A row at
+ * 0 switches its help off: Steady's levelling (pilot_level_brake) and its
+ * hover (pilot_hover) are 0 in the other two columns.
  *
  * Everything here is pure: the same craft, land and input always give the
  * same result, so the tests fly it headless.
@@ -31,6 +33,8 @@
 typedef enum Piloting {
     PILOTING_CLASSIC,    /* the faithful feel: the craft leans exactly where it is told, strict landings */
     PILOTING_ASSISTED,   /* the lean eases in, more drag, wider landing limits */
+    PILOTING_STEADY,     /* as Assisted, and it levels itself: let go, it leans against its drift to stop;
+                            the gentle thrust holds its height */
     PILOTING_COUNT
 } Piloting;
 
@@ -38,6 +42,8 @@ typedef enum Piloting {
 typedef struct FlightInput {
     Vec2  attitude;   /* the wanted lean: direction and share of the most (length 0..1) */
     float throttle;   /* 0 (engine off) .. 1 (full thrust) */
+    bool  gentle;     /* the gentle thrust is held (DESCEND with the hold off): with tune.pilot_hover
+                         above 0 the engine then holds the height instead of giving 'throttle' */
 } FlightInput;
 
 typedef struct Craft {
@@ -88,6 +94,10 @@ Vec3 flight_axis(Vec2 attitude);
  * 0 = north), tipped with the craft's lean, at right angles to its axis.
  * Leaning forward points it down ahead. A unit vector. */
 Vec3 flight_nose(Vec2 attitude, float yaw);
+
+/* The option's word for the screens ("CLASSIC", "ASSISTED", "STEADY"):
+ * a string in the program's static memory, never freed. */
+const char *flight_piloting_name(Piloting piloting);
 
 /* How far the craft leans for an attitude, in degrees. */
 float flight_tilt_degrees(Vec2 attitude);

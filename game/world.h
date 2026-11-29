@@ -25,7 +25,8 @@
  * Ownership: the World holds no pointers it owns. Everything is embedded
  * (fixed-size arrays instead of malloc), so a World can be copied, reset
  * with world_start, or thrown away without any clean-up. It is big (the
- * land alone is 64 KB), so it lives in static memory, never on the stack.
+ * land alone is 256 KB, the whole World over 700 KB), so it lives in static
+ * memory, never on the stack.
  * ============================================================================= */
 #pragma once
 
@@ -42,7 +43,10 @@
 #include "core/game_mode.h"
 #include "game/blight.h"
 #include "game/enemies.h"
+#include "game/guardians.h"
 #include "game/lock.h"
+#include "game/sound_cues.h"
+#include "audio/music_stream.h"   /* MusicId: the music hook below */
 #include "game/arsenal.h"
 #include "game/pickups.h"
 #include "game/flight.h"
@@ -51,7 +55,9 @@
 #include "render3d/particle3d.h"
 #include "game/ship.h"
 #include "game/shots.h"
+#include "game/structures.h"
 #include "game/trees.h"
+#include "game/campaign.h"
 
 /* kit: the screens ask for PHASE_PLAYING (play time counts) and
  * PHASE_GAME_OVER (the score tables, "play again"). */
@@ -103,6 +109,7 @@ typedef struct World {
     float      shake_strength;       /* kit: 0..1 from the settings (accessibility) */
 
     Piloting   piloting;        /* how the craft answers (game/flight.h) */
+    Piloting   piloting_flown;  /* the most helpful option flown this run (Classic < Assisted < Steady): its score's mark */
     Craft      craft;
     bool       alive;           /* false from a crash until the next craft waits on the pad */
     float      dead_time;       /* seconds since the crash (while !alive) */
@@ -120,13 +127,17 @@ typedef struct World {
     Trees      trees;
     Blight     blight;
     Enemies    enemies;
+    Structures structures;      /* growths, sites and flak on the ground (game/structures.h, game/ground.h) */
+    Guardian   guardian;        /* the last sector of a world: its guardian (game/guardians.h) */
     Lock       lock;            /* the target, its lock and the lead sight (game/lock.h) */
     LockMode   lock_mode;       /* the TARGET LOCK setting (the demo: AUTO) */
     Arsenal    arsenal;         /* the five weapons, their ammo and levels (game/arsenal.h) */
     Pickups    pickups;         /* the crates of ammo and upgrades (game/pickups.h) */
+    Campaign   campaign;        /* MODE_CAMPAIGN: the missions, the one flown, what is won (game/campaign.h) */
     Vec3       beam_from, beam_to;   /* the LANCE's last beam, shown for beam_time seconds */
     float      beam_time;
     float      muzzle_flash;    /* seconds left of the guns' flash after a shot */
+    SoundCues  cues;            /* what the sound-only events last saw (game/sound_cues.h): never read by the rules */
 
     ParticleSystem particles;   /* effects only: never read by the rules */
     Particles3     effects3;    /* 3D effects (exhaust, explosions, spores): never read by the rules */
@@ -158,6 +169,10 @@ void world_set_speed(World *w, int percent);
 /* How intense the adaptive music should be, 0 (calm) .. 1 (full). */
 float world_music_intensity(const World *w);
 
+/* The engine's GAME_MUSIC_WANTED hook (game/soundtrack.c): this world's
+ * loop first, then the ones to have ready; returns how many (up to 5). */
+int skimmer_music_wanted(const World *w, MusicId want[5]);
+
 /* Auto-fire (accessibility): holds FIRE in the given input copy. */
 void world_apply_autofire(const World *w, Input *in);
 
@@ -185,6 +200,10 @@ void skimmer_apply_settings(World *w, const int *values);
  * stats and achievements), and points (times the difficulty's multiplier). */
 void world_emit(World *w, EventType type, int value);
 void world_add_score(World *w, int points);
+
+/* Starts sector 'sector' now: its land, trees, blight, seeders and a craft
+ * on the home pad, at its intro (the campaign starts its missions so). */
+void world_start_sector(World *w, int sector);
 
 /* Seconds the current sector's intro lasts (a new world's is longer). */
 float world_intro_time(const World *w);

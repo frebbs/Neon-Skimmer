@@ -13,8 +13,9 @@ A 3D thrust-craft shooter in neon vectors, and the proving ground of the <a href
 
 A heavy craft hangs on one engine over a landscape that wraps at its edges. Something crimson is spreading across
 the ground, tile by tile, into the trees, and the blight's own craft are planting more of it. Lean, thrust, aim,
-land on the amber pads to refuel, and clean the land before it is lost. Five worlds, three craft, five weapons, a sky that fights
-back, all drawn in glowing vector lines.
+land on the amber pads to refuel, and clean the land before it is lost. Five worlds, each ending with a guardian; three
+craft, five weapons, a sky and a ground that fight back; a campaign of ten missions; all drawn in glowing vector lines,
+under dark ambient music of its own.
 
 ## ▸ The first game on Neon Kit, and its test
 
@@ -35,6 +36,9 @@ folder, engine-style, with tests), then moved. What the game has given the engin
 | a piloting option and mouse settings; thrust on a trigger; exhaust and explosions; a spreading blight | game-defined settings, analog triggers, 3D particles, a spreading grid | 0.11 |
 | twelve actions on one controls screen | menus that fit any number of rows | 0.11.1 |
 | choosing weapons with the mouse wheel; a target lock for falling shots; a weapon rack | the wheel as bindings, `physics/aim3d.h`, `systems/rack.h` | 0.14 |
+| a campaign of missions with its own score tables and saved progress | a fourth mode, records, the `GAME_READ_STATS` hook | 0.17 |
+| one score table for every piloting option, with helped runs marked | a mark on a high-score entry | 0.18 |
+| lands of 256 x 256 tiles | a spreading grid of up to 256 x 256 | 0.19 |
 
 It also uses what other work on the engine brought: craft opened by an achievement (the Hauler), 3D shapes turned
 any way round (the craft lean and bank), a test renderer. **Next in line** for the engine: the wrapping landscape and
@@ -43,8 +47,9 @@ list, and the gaps still found.
 
 ## ▸ Five worlds
 
-Every sector is a new land made from the seed; every three sectors, a new world with its own ground, sea, colours,
-trees, wind and blight. After FROST the first world comes round again, harder.
+Every sector is a new land of 256 x 256 tiles that wraps, made from the seed; every three sectors, a new world with its
+own ground, sea, colours, trees, wind, blight and music. Each world ends with a guardian: bring it down to finish the
+world. After FROST the first world comes round again, harder.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/frebbs/Neon-Skimmer/media/worlds.webp" alt="VERDANT, DUNES, REEF, CRAGS and FROST in turn" width="720">
@@ -95,6 +100,10 @@ holds a supply crate each sector. Fly over one to draw it in.
 **Seeders** drift low over the land planting new blight, and every one must fall before a sector can end. **Hunters**
 make attack runs from the second sector on: in, a burst of slow glowing bolts, away, and back again. Keep moving.
 
+**On the ground:** blight growths launch seeders until burnt down; sites must be defended (lose them all and the game
+ends); from DUNES on, flak turrets fire at a craft flying low near them. **Guardians:** the BROODHIVE, the DUNE RAM, the
+TIDE SERPENT, the CRAG BASTION and the SHARD MOTHER, one at the end of each world, each with its own way of fighting.
+
 Shots fall, so the guns help: hold an enemy in the brackets until they read **LOCK**, and a ring shows where to aim for
 a shot to meet it. On AUTO a locked shot bends onto the target by a few degrees; the difficulty decides how many (none
 on Insane), and the TARGET LOCK setting can make it a sight only, or switch it off.
@@ -131,7 +140,8 @@ on top, and one setting switches between them, frame for frame:
 One engine pushes along the craft's own "up": lean to move, thrust to climb, and gravity does the rest. The **height
 hold** (on at the start) keeps the craft over the ground and lands it at 0; switch it off for the 1987 feel, with
 Space as full thrust and Shift gentle. Land gently on the amber pads to refuel; the sea is never a landing. **Classic**
-piloting is the faithful one; **Assisted** eases the lean and widens the landing limits.
+piloting is the faithful one; **Assisted** eases the lean and widens the landing limits; **Steady** also levels itself
+when you let go, and the gentle thrust holds its height. Helped runs are marked on the high-score table.
 
 | | |
 |---|---|
@@ -149,9 +159,15 @@ piloting is the faithful one; **Assisted** eases the lean and widens the landing
 | Choose a weapon | 1 to 5, the mouse wheel, Tab / R (next), ` (previous) | RB (next) |
 | Pause | Esc | Start |
 
+## ▸ The campaign
+
+CAMPAIGN on the launch screen: ten hand-made missions across the five worlds, each with a briefing (clean a valley,
+burn an orchard, reach a far pad on half a tank, hold a lighthouse, hunt the hunters...). Up / Down choose an open
+mission, FIRE flies it. Winning one opens the next and keeps your best score.
+
 ## ▸ Fly it
 
-Needs [Neon Kit](https://github.com/frebbs/Neon-Kit) 0.14 or later beside this folder, CMake 3.25+, Ninja, a C17
+Needs [Neon Kit](https://github.com/frebbs/Neon-Kit) 0.19 or later beside this folder, CMake 3.25+, Ninja, a C17
 compiler, SDL3, Python 3 and the Vulkan shader tools.
 
 ```sh
@@ -167,8 +183,11 @@ cmake --build build
 
 - **The rules are a pure function of the seed and the input** (`game/world.c` and its neighbours): no drawing, no
   sound, no clock. The tests play whole games headless in milliseconds: the land, the flight, the blight, the shots,
-  the five weapons, the crates, the enemies, the lock's firing solution, the worlds, and the demo bot flying a minute
-  in each world (`ctest --test-dir build`).
+  the five weapons, the crates, the enemies, the lock's firing solution, the worlds, the things on the ground, the
+  guardians, the missions, the sounds' designs and routing, and the demo bot flying a minute in each world, clearing
+  sectors and beating each guardian (`ctest --test-dir build`).
+- **Music** is in `assets/music/` (ACE-Step 1.5, see `assets/SOURCES.md`). **Sounds** are designed as data in
+  `game/sfx.def`; `neon_sfx_dump` writes them as WAVs to listen to.
 - **Every number a designer tunes** is in `data/tuning.cfg`, one column per world, weapon or difficulty where they
   differ, and reloads with F7 in a Debug build.
 - **Zero warnings, clang-tidy clean, runs under ASan and UBSan**, every file under 800 lines and every function under

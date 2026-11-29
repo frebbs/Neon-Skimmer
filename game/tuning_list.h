@@ -146,7 +146,7 @@ TFA(land_height_max, 5, 0.0f, 20000.0f,
     "height of the highest peak above 0, units", "verdant dunes reef crags frost")
 TFA(land_sea_level, 5, 0.0f, 1.0f,
     "the sea: land below this share of land_height_max is flat sea, 0..1", "verdant dunes reef crags frost")
-TIA(land_base_period, 5, 1, 128,
+TIA(land_base_period, 5, 1, 256,
     "tiles between the coarsest noise points (the size of the hills); rounded down to a power of two", "verdant dunes reef crags frost")
 TI(land_octaves, 1, 8,
    "how many layers of noise, from hills down to roughness")
@@ -161,9 +161,9 @@ TI(land_pad_ramp, 0, 16,
 TF(land_pad_height, 0.0f, 5000.0f,
    "how high the pad sits above the sea, units")
 
-TIA(land_outposts, 5, 0, 7,
+TIA(land_outposts, 5, 0, 15,
     "how many outpost pads besides the home pad (safe places to land and refuel)", "verdant dunes reef crags frost")
-TI(land_outpost_spacing, 4, 64,
+TI(land_outpost_spacing, 4, 128,
    "tiles (each way) at least between two pads")
 
 TSECTION("The view: camera and landscape drawing")
@@ -215,7 +215,7 @@ TI(blight_sources_per_wave, 0, 16,
    "more sources each wave after the first")
 TI(blight_sources_max, 1, 64,
    "the most sources a wave starts with")
-TI(blight_source_distance, 0, 64,
+TI(blight_source_distance, 0, 128,
    "tiles (each way) at least between the home pad and a source")
 TI(blight_pad_margin, 0, 8,
    "tiles round every pad that the blight never takes")
@@ -259,7 +259,7 @@ TFA(tree_hit_radius, 6, 0.0f, 1000.0f,
     "how wide a tree is solid (to each side of its trunk) at scale 1, units", "spire orb cactus palm needle crystal")
 TFA(tree_density, 5, 0.0f, 1.0f,
     "in the heart of a forest, the chance that a tile holds a tree", "verdant dunes reef crags frost")
-TI(tree_forest_period, 1, 128,
+TI(tree_forest_period, 1, 256,
    "tiles between the noise points that place the forests (their size)")
 TF(tree_forest_edge, 0.0f, 1.0f,
    "forest noise below this is open ground, 0..1 (higher: fewer, smaller forests)")
@@ -310,6 +310,7 @@ TF(seeder_speed, 0.0f, 2000.0f, "how fast a seeder drifts, units per second")
 TF(seeder_height, 0.0f, 2000.0f, "how high a seeder floats over the ground, units")
 TF(seeder_wander, 0.0f, 20.0f, "how much a seeder's heading wanders, radians per second at most")
 TF(seeder_seed_time, 0.1f, 60.0f, "seconds between a seeder's plantings of new blight")
+TI(seeder_spawn_reach, 1, 128, "tiles (each way) at most between the home pad and where a seeder starts")
 TF(seeder_hit_radius, 1.0f, 1000.0f, "how near a shot must pass a seeder to bring it down, units")
 TF(seeder_size, 1.0f, 1000.0f, "drawn size of a seeder, units")
 TI(hunter_first_sector, 1, 99, "the first sector hunters come in")
@@ -335,8 +336,54 @@ TF(lock_range, 0.0f, 20000.0f, "how far off an enemy can be targeted, units")
 TFA(lock_cone_degrees, 4, 0.0f, 90.0f, "an enemy within this many degrees of where the guns point becomes the target (0: no lock)", "easy normal hard insane")
 TFA(lock_time, 4, 0.0f, 10.0f, "seconds the target must stay in the cone to be locked", "easy normal hard insane")
 TFA(lock_assist_degrees, 4, 0.0f, 45.0f, "with TARGET LOCK on AUTO, a locked shot is turned onto the target by up to this many degrees (0: never)", "easy normal hard insane")
+TFA(lock_weapon_assist, 5, 0.0f, 3.0f, "x lock_assist_degrees for each weapon: how far its locked shot is turned onto its own solution (a seeker: its launch; 0: never)", "pulse scatter lance mortar seeker")
 TIA(realm_seeders, 5, 0, 16, "seeders this world adds to each sector's count", "verdant dunes reef crags frost")
 TIA(realm_hunters, 5, 0, 8, "the most hunters at once in this world (from hunter_first_sector)", "verdant dunes reef crags frost")
+
+TSECTION("Guardians (game/guardians.h): one column per world unless named")
+TIA(guardian_hp, 5, 1, 9999, "a guardian's hit points on Normal", "verdant dunes reef crags frost")
+TFA(guardian_hp_scale, 4, 0.1f, 10.0f, "x its hit points on each difficulty", "easy normal hard insane")
+TF(guardian_round_gain, 0.0f, 10.0f, "x more hit points (as a share) each time round the five worlds")
+TIA(guardian_damage, 5, 0, 999, "hit points one strike of each weapon takes (each scatter pellet, each seeker)", "pulse scatter lance mortar seeker")
+TFA(guardian_size, 5, 1.0f, 3000.0f, "a guardian's drawn size, units", "verdant dunes reef crags frost")
+TFA(guardian_hit_radius, 5, 1.0f, 3000.0f, "how near a shot must pass a guardian to strike it, units", "verdant dunes reef crags frost")
+TFA(guardian_speed, 5, 0.0f, 5000.0f, "its top speed, units per second", "verdant dunes reef crags frost")
+TFA(guardian_height, 5, -1000.0f, 5000.0f, "how high it keeps over the ground, units (the serpent: unused)", "verdant dunes reef crags frost")
+TFA(guardian_range, 5, 0.0f, 10000.0f, "how far from the craft it keeps (the serpent: how far off it leaps from; the bastion: its nearest perch)", "verdant dunes reef crags frost")
+TFA(guardian_fire_time, 5, 0.1f, 60.0f, "seconds between its attacks (the ram: unused, it fires after each charge)", "verdant dunes reef crags frost")
+TIA(guardian_bolts, 5, 1, 32, "bolts in one of its attacks", "verdant dunes reef crags frost")
+TFA(guardian_bolt_speed, 5, 1.0f, 10000.0f, "its bolts' speed, units per second", "verdant dunes reef crags frost")
+TIA(guardian_score, 5, 0, 1000000, "points for bringing it down", "verdant dunes reef crags frost")
+TF(guardian_arrive_time, 0.0f, 600.0f, "seconds into its sector it comes in, if the land is not clean before")
+TF(guardian_intro_time, 0.0f, 20.0f, "seconds its name shows when it comes in")
+TF(guardian_spawn_distance, 0.0f, 10000.0f, "how far from the craft it comes in, units")
+TF(guardian_spawn_height, 0.0f, 5000.0f, "how far above the craft it comes in, units")
+TF(guardian_contact, 0.0f, 2.0f, "the craft this near (x its hit radius) touches it: a crash")
+TF(guardian_fan_degrees, 0.0f, 90.0f, "degrees between the bolts of a fan")
+TF(guardian_fire_range, 0.0f, 20000.0f, "it attacks only with the craft this near, units")
+TF(guardian_flash_time, 0.0f, 2.0f, "seconds it flashes white when struck")
+TI(guardian_drops, 0, 8, "upgrade crates it leaves when it goes down")
+TF(guardian_blast_size, 0.1f, 20.0f, "its explosion's size, x fx_explosion_size")
+TF(guardian_orbit_rate, 0.0f, 10.0f, "how fast the hive, the ram and the mother go round the craft, radians per second")
+TF(hive_grove_time, 0.1f, 120.0f, "seconds between the hive's groves (blight planted under it)")
+TI(hive_grove_radius, 0, 8, "tiles round the hive a grove takes")
+TF(hive_brood_time, 0.1f, 120.0f, "seconds between the hive's seeders")
+TI(hive_brood_max, 0, 8, "the hive sends no more seeders while this many are alive")
+TF(ram_circle_time, 0.0f, 60.0f, "seconds the ram wheels round the craft between charges")
+TF(ram_rear_time, 0.0f, 10.0f, "seconds it rears (slows and turns: the warning) before a charge")
+TF(ram_charge_speed, 0.0f, 10000.0f, "its charge's speed, units per second")
+TF(ram_charge_time, 0.1f, 20.0f, "the longest a charge lasts, seconds")
+TF(serpent_leap_time, 0.1f, 20.0f, "seconds the serpent's leap over the waves lasts")
+TF(serpent_under_time, 0.1f, 20.0f, "seconds it stays under between leaps")
+TF(serpent_peak, -1000.0f, 5000.0f, "how far above the craft the top of its leap is, units")
+TF(serpent_offset, 0.0f, 5000.0f, "how far to the side of the craft its leap passes, units")
+TF(serpent_depth, 0.0f, 3000.0f, "how deep under the ground or the sea it swims, units")
+TF(serpent_segment_time, 0.01f, 2.0f, "seconds between its body's segments")
+TF(serpent_body_radius, 0.0f, 1000.0f, "a body segment's reach to the craft (a crash) and its drawn size, units")
+TF(bastion_perch_time, 0.1f, 60.0f, "seconds the bastion stays on a peak")
+TF(bastion_far, 0.0f, 10000.0f, "its farthest perch from the craft, units")
+TF(mother_brood_time, 0.1f, 120.0f, "seconds between the mother's shards (hunters)")
+TI(mother_brood_max, 0, 8, "she sends no more shards while this many hunters are alive")
 
 TSECTION("Weapons (game/arsenal.h): one column each")
 TFA(weapon_cooldown, 5, 0.01f, 10.0f, "seconds between trigger pulls at level 1", "pulse scatter lance mortar seeker")
@@ -350,6 +397,7 @@ TF(scatter_life, 0.1f, 10.0f, "seconds a scatter pellet flies")
 TF(lance_range, 100.0f, 20000.0f, "how far the lance's beam reaches, units")
 TF(lance_show_time, 0.01f, 2.0f, "seconds the beam stays on the screen")
 TF(mortar_speed, 10.0f, 5000.0f, "a mortar shell's speed leaving the guns, units per second")
+TF(mortar_life, 0.1f, 20.0f, "seconds a mortar shell flies before it is spent (it bursts where it lands)")
 TI(mortar_radius, 0, 16, "tiles round the burst a mortar cleans at level 1 (one more each level)")
 TF(mortar_blast, 0.0f, 3000.0f, "enemies this near a mortar's burst are caught, units")
 TF(seeker_speed, 10.0f, 5000.0f, "a seeker's speed, units per second")
@@ -429,13 +477,128 @@ TF(shot_pitch_degrees, -45.0f, 89.0f,
    "the aim at the start of every flight, degrees below level")
 
 TSECTION("Piloting options: one column each (game/flight.h)")
-TFA(pilot_attitude_ease, 2, 0.0f, 100.0f,
-    "how quickly the lean follows the pilot, per second (0 = at once)", "classic assisted")
-TFA(pilot_drag, 2, 0.0f, 10.0f,
-    "share of its speed the craft loses per second to the air", "classic assisted")
-TFA(pilot_land_max_sink, 2, 0.0f, 10000.0f,
-    "fastest descent that is still a landing, units per second", "classic assisted")
-TFA(pilot_land_max_slide, 2, 0.0f, 10000.0f,
-    "fastest speed across the ground that is still a landing, units per second", "classic assisted")
-TFA(pilot_land_max_tilt, 2, 0.0f, 90.0f,
-    "most lean that is still a landing, degrees", "classic assisted")
+TFA(pilot_attitude_ease, 3, 0.0f, 100.0f,
+    "how quickly the lean follows the pilot, per second (0 = at once)", "classic assisted steady")
+TFA(pilot_drag, 3, 0.0f, 10.0f,
+    "share of its speed the craft loses per second to the air", "classic assisted steady")
+TFA(pilot_land_max_sink, 3, 0.0f, 10000.0f,
+    "fastest descent that is still a landing, units per second", "classic assisted steady")
+TFA(pilot_land_max_slide, 3, 0.0f, 10000.0f,
+    "fastest speed across the ground that is still a landing, units per second", "classic assisted steady")
+TFA(pilot_land_max_tilt, 3, 0.0f, 90.0f,
+    "most lean that is still a landing, degrees", "classic assisted steady")
+TFA(pilot_level_brake, 3, 0.0f, 1.0f,
+    "let go with the engine burning, the craft leans against its drift: share of the full lean per unit per second of drift (0: it does not)",
+    "classic assisted steady")
+TFA(pilot_level_max_lean, 3, 0.0f, 1.0f,
+    "the most it leans to stop its drift, as a share of the full lean", "classic assisted steady")
+TFA(pilot_hover, 3, 0.0f, 50.0f,
+    "with the gentle thrust held (the hold off), the engine holds the height: how quickly it cancels a climb or a sink, per second (0: the gentle thrust is a fixed share)",
+    "classic assisted steady")
+
+TSECTION("Sound cues and the music's intensity (game/sound_cues.h)")
+TF(cue_hum_period, 0.05f, 2.0f,
+   "seconds between two throbs of the engines' hum (each throb lasts longer, so they run together)")
+TF(cue_hum_min_thrust, 0.0f, 1.0f,
+   "least thrust (0..1) heard as the engines' hum")
+TF(cue_fuel_low, 0.0f, 1.0f,
+   "share of the tank under which the low-fuel warning sounds")
+TF(cue_fuel_rearm, 0.0f, 1.0f,
+   "share the tank must refill past that mark before it warns again")
+TF(cue_fuel_low_repeat, 1.0f, 60.0f,
+   "seconds between two low-fuel warnings in flight")
+TF(cue_spread_gap, 0.0f, 30.0f,
+   "least seconds between two sounds of the blight spreading")
+TF(music_calm, 0.0f, 1.0f,
+   "the music's intensity between sectors and after the end (0 = the calm layer, 1 = the full loop)")
+TF(music_base, 0.0f, 1.0f,
+   "the music's intensity while playing, with no blight and no hunter")
+TF(music_blight, 0.0f, 2.0f,
+   "added as the blight nears the share that loses the land (in proportion)")
+TF(music_per_hunter, 0.0f, 1.0f,
+   "added for each hunter in the air")
+TF(music_per_bolt, 0.0f, 1.0f,
+   "added for each bolt in flight")
+TF(music_last_craft, 0.0f, 1.0f,
+   "added on the last craft")
+TF(music_threat_max, 0.0f, 1.0f,
+   "the most that hunters, bolts and the last craft add together")
+
+TSECTION("On the ground: growths, sites, flak (game/structures.h)")
+TI(structure_patch_radius, 0, 8, "tiles each way round a tile that count for how thick the blight is there")
+TI(structure_spacing, 1, 64, "the fewest tiles between two structures on the ground")
+TF(structure_check_time, 0.1f, 120.0f, "seconds between looks for thick blight (a new growth or turret)")
+TI(structure_check_tries, 1, 1000, "tiles of the land looked at in each look for thick blight")
+TI(growth_first_sector, 1, 99, "the first sector growths rise in")
+TIA(growth_max, 4, 0, 16, "the most growths standing at once", "easy normal hard insane")
+TI(growth_patch_tiles, 1, 81, "blighted tiles in the square round a tile (of 25 with a radius of 2) for a growth to rise there")
+TF(growth_grow_time, 0.1f, 120.0f, "seconds a growth takes to rise to its full height")
+TF(growth_launch_time, 0.5f, 300.0f, "seconds between a grown growth's seeders")
+TI(growth_seeders_cap, 0, 16, "growths launch no seeder while this many seeders are about")
+TF(growth_hits, 0.1f, 100.0f, "hits that burn a growth down")
+TF(growth_height, 1.0f, 3000.0f, "a grown growth's height, units")
+TF(growth_radius, 1.0f, 1000.0f, "how wide a growth is solid and can be hit, units")
+TI(growth_burn_radius, 0, 8, "tiles round its root a burnt growth cleans")
+TI(score_growth, 0, 100000, "points for a growth burnt down")
+TI(site_count, 0, 16, "sites to defend placed each sector")
+TI(site_spacing, 1, 64, "the fewest tiles between two sites")
+TI(site_clear_radius, 0, 32, "no site is placed this near the blight at a sector's start, tiles")
+TI(site_wear_radius, 0, 8, "the blight this many tiles round a site wears it down")
+TF(site_blight_damage, 0.0f, 10.0f, "share of a site's health lost per second with every tile round it blighted")
+TF(site_bolt_damage, 0.0f, 1.0f, "share of a site's health a hunter's bolt takes")
+TF(site_height, 1.0f, 3000.0f, "a site's height, units")
+TF(site_radius, 1.0f, 1000.0f, "how wide a site is solid (and struck by bolts), units")
+TI(score_site_lost, 0, 100000, "points a lost site costs")
+TF(site_bonus_share, 0.0f, 1.0f, "share of the sector's clear bonus each lost site takes away")
+TI(score_site_saved, 0, 100000, "points for each site still standing when a sector is clear")
+TI(site_all_lost_ends, 0, 1, "1: the game is over when every site of a sector is lost; 0: only the points")
+TI(flak_first_sector, 1, 99, "the first sector flak turrets rise in")
+TIA(flak_max, 4, 0, 16, "the most flak turrets standing at once", "easy normal hard insane")
+TI(flak_patch_tiles, 1, 81, "blighted tiles in the square round a tile for a turret to rise there")
+TF(flak_hits, 0.1f, 100.0f, "hits that destroy a turret")
+TF(flak_height, 1.0f, 3000.0f, "a turret's height (where its shells leave), units")
+TF(flak_radius, 1.0f, 1000.0f, "how wide a turret is solid and can be hit, units")
+TF(flak_range, 0.0f, 20000.0f, "a turret fires at a craft this near it over the ground, units")
+TF(flak_ceiling, 0.0f, 10000.0f, "...and lower than this over it, units: above it the craft is safe")
+TF(flak_fire_time, 0.1f, 60.0f, "seconds between a turret's shells")
+TF(flak_shell_speed, 1.0f, 10000.0f, "a shell's speed, units per second (slow enough to slip)")
+TF(flak_lead, 0.0f, 2.0f, "share of the craft's travel in the shell's flight it aims ahead (0: at where it is)")
+TF(flak_shell_life, 0.1f, 30.0f, "the longest fuse of a shell, seconds")
+TF(flak_burst_radius, 1.0f, 2000.0f, "a burst this near the craft destroys it, units")
+TI(score_flak, 0, 100000, "points for a turret destroyed")
+TF(mortar_structure_damage, 0.0f, 100.0f, "hits a mortar's burst takes off a growth or a turret in its blast")
+TF(scatter_structure_damage, 0.0f, 100.0f, "hits a scatter pellet takes off a growth or a turret")
+
+TSECTION("The campaign (game/campaign.h, game/missions.def)")
+TI(campaign_target_reach, 1, 128,
+   "a mission's far pad (pad -1 in game/missions.def) is the outpost farthest from home within this many tiles")
+TF(campaign_brief_delay, 0.0f, 5.0f,
+   "seconds the campaign briefing is up before FIRE may fly the mission (a key still held from the menu)")
+TF(campaign_brief_turn, -2.0f, 2.0f,
+   "how fast the land turns behind the briefing, radians per second")
+TF(campaign_clear_time, 0.0f, 20.0f,
+   "seconds of MISSION COMPLETE before the next briefing")
+TI(campaign_bonus, 0, 1000000,
+   "points for winning a mission")
+TI(campaign_bonus_step, 0, 1000000,
+   "more points for each mission further down the list")
+TI(campaign_time_bonus, 0, 100000,
+   "points for each second left on a timed mission")
+TI(campaign_hold_gap, 0, 40,
+   "HOLD: tiles outside the ring where its extra blight starts")
+TI(campaign_hold_spread, 1, 40,
+   "HOLD: how far beyond that gap the extra blight may start, tiles")
+TI(campaign_hold_tolerance, 0, 100,
+   "HOLD: the most blighted tiles the ring may hold before the mission is lost")
+TF(campaign_list_x, 0.0f, 1920.0f,
+   "the briefing: the left edge of the list of missions")
+TF(campaign_list_y, 0.0f, 1080.0f,
+   "the briefing: the first mission of the list, from the top")
+TF(campaign_list_step, 1.0f, 200.0f,
+   "the briefing: from one mission of the list to the next")
+TF(campaign_list_size, 4.0f, 100.0f,
+   "the briefing: the size of the list text")
+TF(campaign_story_x, 0.0f, 1920.0f,
+   "the briefing: the left edge of the chosen mission and its story")
+TF(campaign_story_size, 4.0f, 100.0f,
+   "the briefing: the size of the story text")

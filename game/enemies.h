@@ -30,6 +30,7 @@
 typedef enum EnemyKind {
     ENEMY_SEEDER,
     ENEMY_HUNTER,
+    ENEMY_GUARDIAN,   /* a world's guardian (game/guardians.h): it moves itself, enemies_step leaves it be */
     ENEMY_KIND_COUNT
 } EnemyKind;
 
@@ -44,6 +45,8 @@ typedef struct Enemy {
     float     rest;            /* HUNTER: seconds left pulling away (0: attacking) */
     int       burst;           /* HUNTER: bolts left in this attack run */
     EnemyKind kind;
+    float     radius;          /* how near a shot must pass to strike it, units (0: its kind's tune.*_hit_radius) */
+    bool      hidden;          /* under the ground or the sea: no shot strikes it and the lock cannot take it */
     bool      active;
 } Enemy;
 
@@ -74,7 +77,9 @@ void enemies_clear(Enemies *e);
 bool enemies_spawn(Enemies *e, EnemyKind kind, Vec3 pos, float heading);
 
 /* Places 'count' seeders over random dry land tiles at least
- * tune.blight_source_distance tiles from the home pad. How many it placed. */
+ * tune.blight_source_distance and at most tune.seeder_spawn_reach tiles
+ * (each way) from the home pad: on a big land they start near enough to be
+ * found early. How many it placed. */
 int enemies_spawn_seeders(Enemies *e, const Land *land, Rng *rng, int count);
 
 /* A hunter some way off from 'craft' in a random direction; false if the pool is full. */
@@ -91,6 +96,11 @@ void enemies_step(Enemies *e, const Land *land, Blight *blight, Rng *rng, Vec3 c
 /* The enemy a shot travelling from 'from' to 'to' this tick passes within
  * reach of (the nearest such), or -1. */
 int enemies_hit_by(const Enemies *e, Vec3 from, Vec3 to);
+
+/* Fires one bolt from 'from' along 'dir' (made length 1 here) at 'speed'
+ * units per second, flying tune.bolt_life seconds; false if the pool is
+ * full. For a guardian's own attacks (game/guardians.h). */
+bool enemies_fire(Enemies *e, Vec3 from, Vec3 dir, float speed);
 
 /* Removes every hunter and bolt (a sector is over); the seeders stay. */
 void enemies_end_attack(Enemies *e);

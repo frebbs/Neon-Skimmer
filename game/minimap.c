@@ -1,14 +1,15 @@
 /* =============================================================================
  * game/minimap.c: the map (see minimap.h)
  *
- * The 128 x 128 tiles are shown in blocks of MAP_BLOCK x MAP_BLOCK: a block
+ * The 256 x 256 tiles are shown in blocks of MAP_BLOCK x MAP_BLOCK: a block
  * is drawn crimson if any tile in it is blighted (brighter the more). That
- * keeps the map to at most 32 x 32 little squares, whatever the blight
- * does.
+ * keeps the map to at most 64 x 64 little squares, whatever the blight
+ * does: fine enough to show a source's first patch.
  * ============================================================================= */
 
 #include "game/minimap.h"
 #include "game/enemy_shapes.h"
+#include "game/structures_draw.h"
 
 #include <SDL3/SDL.h>
 #include "core/tuning.h"
@@ -46,14 +47,15 @@ void minimap_draw(const World *w, Renderer *r, float right, float top)
         renderer_rect(r, at, s, s, PAD);
     }
     const float size_w = land_world_size();
-    /* The enemies: a dot each, hunters bigger. */
+    /* The enemies: a dot each, hunters bigger, a guardian biggest. */
     for (int i = 0; i < ENEMY_MAX; i++) {
         const Enemy *n = &w->enemies.items[i];
         if (!n->active) continue;
         const Vec2 at = vec2(left + SDL_fmodf(n->pos.x / size_w, 1.0f) * size, top + size - SDL_fmodf(n->pos.z / size_w, 1.0f) * size);
-        const float s = n->kind == ENEMY_HUNTER ? 6.0f : 4.0f;
+        const float s = n->kind == ENEMY_GUARDIAN ? 10.0f : n->kind == ENEMY_HUNTER ? 6.0f : 4.0f;
         renderer_rect(r, at, s, s, color_scale(enemy_map_color(n->kind), 1.6f));
     }
+    structures_draw_map(w, r, left, top, size);   /* sites, growths, turrets */
     /* The craft, and a tick the way the camera faces. */
     const float cx = left + SDL_fmodf(w->craft.pos.x / size_w, 1.0f) * size;
     const float cy = top + size - SDL_fmodf(w->craft.pos.z / size_w, 1.0f) * size;

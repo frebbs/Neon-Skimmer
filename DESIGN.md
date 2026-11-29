@@ -53,10 +53,13 @@ responds to its pilot. Any piloting option can go with any difficulty.
 - **Classic:** the faithful feel. Direct attitude control, no assistance, strict landing limits.
 - **Assisted:** the attitude eases towards where the pilot points instead of snapping there. There is a little more drag,
   so the craft drifts less, and the landing limits are wider.
-- **Steady (possible third):** auto-levelling when there is no input, and a hover assist that holds the height while
-  half thrust is held.
-- Each option is a set of tuning values, not separate code paths, so all three run the same rules. Which option a run
-  used is recorded with its score.
+- **Steady** (decided 2026-11-28): as Assisted, and it levels itself. Let go with the engine burning, it leans against
+  its drift (`pilot_level_brake`, at most `pilot_level_max_lean` of the full lean, inside the landing tilt) and comes
+  to a stop. With the hold off, the gentle thrust holds the height (`pilot_hover`). Classic and Assisted have 0 in
+  those rows.
+- Each option is a set of tuning values, not separate code paths, so all three run the same rules.
+- **One score table for all options** (decided 2026-11-28). A run flown on Assisted or Steady at any moment carries that
+  word beside its craft (the most helpful option flown; engine 0.18's `GAME_SCORE_MARK`, `game/options.c`).
 - Chosen on the settings screen (PILOTING, engine 0.11's game settings), beside MOUSE SPEED and INVERT AIM.
 
 ### Controls (decided 2026-11-28: mouse-look)
@@ -125,6 +128,47 @@ The blight has craft of its own (`game/enemies.h`), vector shapes like everythin
   seconds. A bolt that reaches the craft destroys it; a craft that keeps moving slips them. A world allows a number at
   once (`realm_hunters`: two in CRAGS and FROST).
 - One shot brings either down (`seeder_hit_radius`, `hunter_hit_radius`), for points and an explosion.
+- Seeders start within `seeder_spawn_reach` tiles of the home pad (and at least `blight_source_distance` away), so the
+  first fight is near home; the blight's sources fall anywhere on the land.
+
+## On the ground (decided 2026-11-28)
+Three kinds of thing stand on the land (`game/structures.h`, `game/ground.h`), each a vector shape, solid (flying into
+one is a crash), with a health bar and a mark on the map:
+- **Growths:** a thorn spire rises where the blight is thick, from sector 2 on: 17 of the 25 tiles round a tile, looked
+  for every 4 s. At most 1/2/3/4 stand at once, by difficulty. It takes 12 s to grow and keeps its own tile blighted;
+  after that it launches a seeder every 35 s, but not while 6 or more seeders are about. It takes 4 hits and scores
+  600; burning it cleans the tiles round its root. **A sector cannot end while a growth stands.**
+- **Sites:** 3 a sector, on clean dry land, away from pads, trees and the blight, at least 16 tiles apart. With every
+  tile round a site blighted it loses 3% of its health a second; a hunter's bolt that reaches it takes 20% and stops
+  there. A lost site costs 1,500 points (times the difficulty) and 25% of the sector's clear bonus, and stays as a grey
+  ruin. Each site still standing at a sector's end is worth 300. **Losing every site ends the game** ("EVERY SITE IS
+  LOST"; `site_all_lost_ends = 0` turns that off).
+- **Flak:** turrets rise on thick blight from sector 4 (DUNES) on, at most 1/2/3/4 at once. A turret fires a slow shell
+  every 3.5 s at a craft within 1,500 units that is less than 650 above it, aimed half the craft's travel ahead; a
+  burst within 110 units destroys the craft. Above the ceiling the craft is safe, and turrets hold fire at a craft on a
+  pad. One takes 3 hits and scores 450. Flak does not block a sector's end; its shells are cleared when the sector ends.
+- What hurts them: every shot is 1 hit, a scatter pellet 0.4; the lance strikes one on its line; a mortar burst does
+  2 hits to anything in its blast (the shell passes through and bursts beside it).
+- The look for thick blight tries `structure_check_tries` random tiles of the land (192 on 256 x 256 tiles, the same
+  share of the land as 48 on 128 x 128).
+
+## Guardians (decided 2026-11-28)
+The last sector of each world (3, 6, 9, 12, 15, then round again) ends with that world's guardian
+(`game/guardians.h`). It comes in when the land is first clean, or 45 s into the sector, and the sector cannot end
+until it is down.
+
+| World | Guardian | How it fights | Its line |
+|---|---|---|---|
+| VERDANT | THE BROODHIVE | drifts round the craft, plants groves of blight under itself, drops seeders, fires fans of bolts | IT SOWS THE BLIGHT WHERE IT FLIES |
+| DUNES | THE DUNE RAM | circles low over the sand, rears as a warning, then charges; touching it is a crash | WHEN IT REARS IT CHARGES. GET OUT OF ITS WAY |
+| REEF | THE TIDE SERPENT | leaps out of the sea past the craft and spits bolts at the top; under the waves no shot or lock reaches it | UNDER THE WAVES NO SHOT CAN REACH IT |
+| CRAGS | THE CRAG BASTION | hops from peak to peak; while perched it fires bursts that lead the craft | IT LEADS ITS SHOTS. NEVER FLY STRAIGHT |
+| FROST | THE SHARD MOTHER | hovers round the craft, sends out shards (hunters) and fires rings of bolts | HER SHARDS HUNT YOU. BRING HER DOWN |
+
+Hit points on Normal are 40/45/32/45/50, times 0.7/1/1.3/1.6 by difficulty, and +50% each time round the five worlds.
+Damage per strike: pulse 1, scatter 1 a pellet, lance 4, mortar 6, seeker 3. Points 3,000 to 7,000; it leaves 3
+upgrade crates and an explosion three times the normal size; each has an achievement (HIVE BREAKER, RAM TAMER,
+SERPENT SLAYER, PEAK CLEARED, SHATTERED). It lives in the enemy pool, so every weapon and the lock find it.
 
 ## The craft and its arsenal (decided 2026-11-28)
 **Three craft**, each of the game's own design (`game/craft_shape.c`) with its own handling and loadout (the craft_* and
@@ -170,6 +214,13 @@ by as much as the difficulty and the **TARGET LOCK** setting allow (`game/lock.h
   The player still has to point near the target and keep it there.
 - The difficulty sets the cone, the lock's time and the turn: generous on Easy, none on Insane (the sight only).
   The setting has three values: AUTO, SIGHT ONLY, OFF. The demo flies with AUTO.
+- **Every weapon** (decided 2026-11-28) has its own solution: the PULSE and the SCATTER's centre at the shot's speed
+  (pellets for `scatter_life`), the MORTAR's slower shell at `mortar_speed` for `mortar_life`, and the LANCE and
+  SEEKER straight at the target. The lead sight shows the solution for the weapon in hand, in that weapon's colour.
+  The turn is `lock_assist_degrees` (per difficulty) x `lock_weapon_assist` (per weapon: the mortar 1.5). A seeker
+  salvo launches towards a locked target.
+- A **guardian** is a target like any enemy, except the TIDE SERPENT under the waves. Growths and flak turrets on the
+  ground are not: they stand still, so the aim box already shows where a shot lands (TECH_DEBT TD-013).
 - The guns can now point a little above level (`aim_min_degrees` -12), so a hunter can be hit without the lock.
 
 ## Each world's pictures (sprite mode, 2026-11-28)
@@ -187,7 +238,7 @@ warm over DUNES, cold over FROST.
 
 ## Safe landing spots
 Decided 2026-11-28: the land has **safe pads**. The home pad is in the middle of the world, and `land_outposts` outpost
-pads (4 by default) sit on dry ground, at least `land_outpost_spacing` tiles from each other. Every pad is flat, refuels a
+pads (8 in VERDANT, 4 DUNES, 12 REEF, 6 CRAGS, 8 FROST) sit on dry ground, at least `land_outpost_spacing` tiles from each other. Every pad is flat, refuels a
 craft resting on it, and is **never taken by the blight** (nor is the ground just round it). Anywhere else, touching
 down on the blight, or the blight spreading under a landed craft, destroys the craft.
 
@@ -200,7 +251,8 @@ down on the blight, or the blight spreading under a landed craft, destroys the c
 - **Shooting:** FIRE sends shots from the guns, below the nose, with the craft's own speed, falling under gravity. The
   aim marker shows where they land. A shot on the ground cleans the tiles round where it lands; a shot into a blighted
   tree burns it; a healthy tree only stops it.
-- **A sector ends** when no tile and no tree is blighted (a bonus by sector number). **The game is lost** when the blight
+- **A sector ends** when no tile and no tree is blighted, no seeder is left, no growth stands and the world's guardian
+  (in its last sector) is down (a bonus by sector number). **The game is lost** when the blight
   covers `blight_lose_share` of the land, or with the last craft.
 - **The map** in the top right corner shows the blight, the pads and the craft (north up); under it, the share of the
   land the blight holds.
@@ -208,8 +260,8 @@ down on the blight, or the blight spreading under a landed craft, destroys the c
 
 ## How it maps to the engine's fixed shape
 - **Modes:** Classic (the same lands every game), Endless (new lands every game), Daily (the lands of the day). Each
-  sector's land comes from the game's seed and the sector's number.
-  A story/mission campaign is a fourth way to play, which the engine does not yet offer (see below).
+  sector's land comes from the game's seed and the sector's number. The **campaign** is the fourth (engine 0.17's
+  `MODE_CAMPAIGN`; see "The campaign" below).
 - **Difficulties:** the engine's four scale gravity forgiveness, fuel, spread speed and enemy aggression.
 - **Three craft:** heavier, balanced and lighter handling (thrust, fuel, mass). This fits the engine as it is.
 - **Events, stats, achievements:** blight cleared, landing made, pads reached, waves cleared and so on, through the lists in
@@ -243,10 +295,33 @@ is the neon wireframe it was. The craft, shots, aim marker and HUD stay neon vec
      unlocked. The engine's three modes and one score table per mode do not cover it yet.
   6. **Story screens or dialogue** beyond the engine's speech bubbles, if missions need them.
 
-## Later: story, missions, places
-Not designed yet. The worlds and sectors are built first, because missions are made from its parts: a mission is a place on
-the map, a starting state of the blight, a goal (clean this valley, protect that site, reach that pad on the fuel given)
-and a piece of story. Places to visit are named sites on the height map.
+## The campaign (decided 2026-11-28)
+Control's relay links the five worlds. A crimson blight has woken under the ice of Frost and is spreading out through
+the valleys. The player flies for the WARDEN RELAY: clean the first valley, save the orchard, reach the silent
+outposts on what fuel the craft carries, hold the lighthouse and the last relay station while they call for help, hunt
+the hunters in the Crags, and finally go down into THE HEART, where it began.
+
+Ten missions, two a world (`game/missions.def`): FIRST LIGHT, THE ORCHARD, LONG HAUL, SANDSTORM, THE LIGHTHOUSE, TIDE
+POOLS, HUNTER PASS, THE HIGH ROAD, WHITE SILENCE, THE HEART. Six kinds of goal: CLEAN, AREA, BURN, HOLD, REACH, HUNT.
+Each mission has a fixed land and a briefing, opens when the one before it is won, and keeps its best score (records
+in the stats file, engine 0.17, so a cheated run never opens a mission). A failed mission is game over, and FIRE
+returns to the briefing; finishing all ten ends the game and puts the run in the campaign's score table. REACH
+missions give no refuelling on the way.
+- A mission's own goal decides when it ends; the usual "land clean, next sector" end is off in the campaign.
+- Decided 2026-11-29: a mission has **no guardian and no sites to defend** (its goal is the only way it ends, and
+  losing every site cannot end it). Growths and flak rise in it as anywhere.
+- Decided 2026-11-29: on the lands of 256 x 256 a mission's far pad (pad -1) is the outpost farthest from home within
+  `campaign_target_reach` tiles (64: as far as a pad could be on the lands the missions were made on), or the nearest
+  one if none is that near. THE ORCHARD (seed 4208) and LONG HAUL (seed 4313) have new lands: on the bigger land their
+  old seeds had no tree by the far pad and no outpost within reach.
+
+## Sound (decided 2026-11-28)
+Dark ambient and tense. One loop per world plus the title (`assets/music/`, `game/music.def`), each with a muffled
+calm layer; the intensity rises with the blight's share of the land, every hunter and bolt, and the last craft, and
+falls to calm between sectors (the `music_*` rows). Effects are synthesised from `game/sfx.def`: low sines, muffled
+saws, minor and diminished intervals. Sound-only cues (`game/sound_cues.c`): the engine hum, low fuel, lock on, the
+blight spreading. The things on the ground, the guardians and the missions have sounds of their own in the same mood
+(2026-11-29).
 
 ## Build order
 1. **The landscape prototype:** a seeded height map, projected and drawn in neon, with the camera following a point.
@@ -258,17 +333,16 @@ and a piece of story. Places to visit are named sites on the height map.
 2b. **The chase camera and trees.** Built: `game/render3d/` (engine candidates: see ENGINE_CANDIDATES.md),
    `game/trees.c`, `game/tree_shapes.c`.
 3. **The blight:** spreading, drawing, clearing by shooting. Sectors, five worlds and the end of a game. Built.
-4. **Enemies and objects:** seeders, hunters and the target lock built; growths on the ground and structures to come.
-5. **Sound and art direction.** The engine's events give the first sounds, then the game's own (`game/sfx.def`,
-   `game/music.def`).
-6. **The engine work** the game has proved it needs (above), then story and missions.
+4. **Enemies and objects:** seeders, hunters and the target lock built; growths, sites and flak built; a guardian at the
+   end of each world built.
+5. **Sound and art direction.** The game's own music and effects built (`game/sfx.def`, `game/music.def`).
+6. **The engine work** the game has proved it needs (above), then story and missions: the campaign built on engine 0.17.
 
 ## Open questions
 - What does the blight look like and what is it? (The story will answer this.)
 - What do the three craft look like?
 - What is the art direction of the land: wire contours, filled tiles, or both?
 - What is the half-thrust control on the mouse: the middle button, the mouse wheel, or a key?
-- Is a third piloting option (Steady) worth having, or are two enough?
-- Does a run on Assisted piloting go in its own score table, or the same one with a mark?
-- How large is the world, and how far ahead can the player see? (Now 128 x 128 tiles, 28 rows drawn ahead.)
+- How large is the world, and how far ahead can the player see? Decided 2026-11-28: 256 x 256 tiles (the hills keep
+  their size), 28 rows drawn ahead.
 - Can the craft land anywhere gentle enough (as now), or only on flat ground or on pads?

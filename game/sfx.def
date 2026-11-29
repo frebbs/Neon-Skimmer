@@ -1,0 +1,364 @@
+/* =============================================================================
+ * game/sfx.def: Neon Skimmer's own sounds, designed as data (game manifest)
+ *
+ * GAME_SFX(ID, "name", { design }): SFX_ID in the code, "name" for the tools
+ * (the engine's tools/sfx_dump.c writes <name>.wav to listen to), and the
+ * design: one or two LAYERS of a wave whose pitch slides (or steps through
+ * notes), with an envelope and a low-pass filter. What each number of a
+ * layer is: the engine's audio/sfx_internal.h. A filter of 1 is open; 0.05
+ * is very muffled. step_ratio is the step between notes: 1.189 a minor
+ * third, 1.26 a major third, 1.335 a fourth, 1.498 a fifth, 0.944 a
+ * semitone down.
+ * GAME_SFX_IMPORTANT(ID): never dropped when many sounds play at once.
+ *
+ * The mood (decided): DARK AMBIENT and TENSE. Low sines and muffled saws,
+ * noise that closes down, minor and diminished intervals; bright sounds are
+ * kept short. Which event plays which: game/sounds.def and the hook
+ * skimmer_sound_for_event (game/soundtrack.c).
+ * An X-macro list, like game/events.def: no #pragma once on purpose.
+ * ============================================================================= */
+
+
+/* The PULSE gun: a dull low "thup", a sine falling two octaves over a breath of muffled noise. */
+GAME_SFX(PULSE, "pulse", { .layer_count = 2, .layers = {
+        { .wave = WAVE_SINE, .freq_start = 240, .freq_end = 70, .duration = 0.11f,
+          .attack = 0.002f, .decay_power = 1.6f, .volume = 0.38f, .filter_start = 1.0f,
+          .filter_end = 1.0f },
+        { .wave = WAVE_NOISE, .freq_start = 3000, .freq_end = 900, .duration = 0.05f,
+          .attack = 0.001f, .decay_power = 2.0f, .volume = 0.1f, .filter_start = 0.3f,
+          .filter_end = 0.15f } } })
+
+/* The SCATTER: a short gritty burst, noise closing down with a buzzing square under it. */
+GAME_SFX(SCATTER, "scatter", { .layer_count = 2, .layers = {
+        { .wave = WAVE_NOISE, .freq_start = 5000, .freq_end = 700, .duration = 0.2f,
+          .attack = 0.001f, .decay_power = 1.4f, .volume = 0.3f, .filter_start = 0.55f,
+          .filter_end = 0.08f },
+        { .wave = WAVE_SQUARE, .freq_start = 170, .freq_end = 65, .duration = 0.16f,
+          .attack = 0.001f, .decay_power = 1.3f, .volume = 0.13f, .duty = 0.3f,
+          .filter_start = 0.25f, .filter_end = 0.1f } } })
+
+/* The LANCE: a beam that tears, a bright saw sweeping down into a sub-bass throb. */
+GAME_SFX(LANCE, "lance", { .layer_count = 2, .layers = {
+        { .wave = WAVE_SAW, .freq_start = 880, .freq_end = 180, .duration = 0.42f,
+          .attack = 0.002f, .decay_power = 1.1f, .volume = 0.24f, .filter_start = 0.6f,
+          .filter_end = 0.08f },
+        { .wave = WAVE_SINE, .freq_start = 58, .freq_end = 52, .duration = 0.5f,
+          .attack = 0.004f, .decay_power = 1.0f, .volume = 0.4f, .filter_start = 1.0f,
+          .filter_end = 1.0f } } })
+
+/* The MORTAR leaving: a deep hollow thunk. */
+GAME_SFX(MORTAR_FIRE, "mortar_fire", { .layer_count = 2, .layers = {
+        { .wave = WAVE_SINE, .freq_start = 130, .freq_end = 42, .duration = 0.32f,
+          .attack = 0.002f, .decay_power = 1.4f, .volume = 0.5f, .filter_start = 1.0f,
+          .filter_end = 1.0f },
+        { .wave = WAVE_NOISE, .freq_start = 900, .freq_end = 250, .duration = 0.12f,
+          .attack = 0.001f, .decay_power = 1.6f, .volume = 0.2f, .filter_start = 0.15f,
+          .filter_end = 0.06f } } })
+
+/* A mortar shell bursting: a long low boom whose rumble closes and fades. */
+GAME_SFX(MORTAR_BURST, "mortar_burst", { .layer_count = 2, .layers = {
+        { .wave = WAVE_SINE, .freq_start = 75, .freq_end = 24, .duration = 1.1f,
+          .attack = 0.002f, .decay_power = 1.3f, .volume = 0.5f, .filter_start = 1.0f,
+          .filter_end = 1.0f },
+        { .wave = WAVE_NOISE, .freq_start = 1600, .freq_end = 90, .duration = 1.0f,
+          .attack = 0.002f, .decay_power = 1.2f, .volume = 0.38f, .filter_start = 0.45f,
+          .filter_end = 0.03f } } })
+
+/* A SEEKER launched: a rising whoosh with three climbing minor-third blips (it is hunting). */
+GAME_SFX(SEEKER_LAUNCH, "seeker_launch", { .layer_count = 2, .layers = {
+        { .wave = WAVE_NOISE, .freq_start = 1200, .freq_end = 5000, .duration = 0.4f,
+          .attack = 0.05f, .decay_power = 1.0f, .volume = 0.2f, .filter_start = 0.08f,
+          .filter_end = 0.35f },
+        { .wave = WAVE_TRIANGLE, .freq_start = 440, .freq_end = 440, .duration = 0.33f,
+          .attack = 0.003f, .decay_power = 0.8f, .volume = 0.16f, .filter_start = 1.0f,
+          .filter_end = 0.8f, .steps = 3, .step_ratio = 1.189f } } })
+
+/* A seeder planting blight: a wet sinking drop, a sine falling over a smothered hiss. */
+GAME_SFX(SEEDER_PLANT, "seeder_plant", { .layer_count = 2, .layers = {
+        { .wave = WAVE_SINE, .freq_start = 320, .freq_end = 105, .duration = 0.4f,
+          .attack = 0.01f, .decay_power = 1.2f, .volume = 0.26f, .filter_start = 1.0f,
+          .filter_end = 1.0f },
+        { .wave = WAVE_NOISE, .freq_start = 420, .freq_end = 120, .duration = 0.35f,
+          .attack = 0.02f, .decay_power = 1.0f, .volume = 0.16f, .filter_start = 0.1f,
+          .filter_end = 0.04f } } })
+
+/* A hunter coming in: a low growl that swells, over a bell falling by semitones (a warning). */
+GAME_SFX(HUNTER_ARRIVE, "hunter_arrive", { .layer_count = 2, .layers = {
+        { .wave = WAVE_SAW, .freq_start = 98, .freq_end = 110, .duration = 1.3f,
+          .attack = 0.3f, .decay_power = 0.9f, .volume = 0.3f, .filter_start = 0.06f,
+          .filter_end = 0.3f },
+        { .wave = WAVE_TRIANGLE, .freq_start = 932, .freq_end = 932, .duration = 0.9f,
+          .attack = 0.004f, .decay_power = 0.7f, .volume = 0.13f, .filter_start = 0.8f,
+          .filter_end = 0.5f, .steps = 3, .step_ratio = 0.944f } } })
+
+/* A hunter's bolt: a short hissing zap that drops. */
+GAME_SFX(BOLT, "bolt", { .layer_count = 2, .layers = {
+        { .wave = WAVE_SQUARE, .freq_start = 720, .freq_end = 170, .duration = 0.16f,
+          .attack = 0.001f, .decay_power = 1.4f, .volume = 0.16f, .duty = 0.2f,
+          .filter_start = 0.4f, .filter_end = 0.12f },
+        { .wave = WAVE_NOISE, .freq_start = 6000, .freq_end = 2000, .duration = 0.09f,
+          .attack = 0.001f, .decay_power = 1.8f, .volume = 0.08f, .filter_start = 0.4f,
+          .filter_end = 0.2f } } })
+
+/* A seeder brought down: a pop that sinks into a soft crumbling burst. */
+GAME_SFX(SEEDER_DOWN, "seeder_down", { .layer_count = 2, .layers = {
+        { .wave = WAVE_SINE, .freq_start = 420, .freq_end = 60, .duration = 0.5f,
+          .attack = 0.002f, .decay_power = 1.3f, .volume = 0.4f, .filter_start = 1.0f,
+          .filter_end = 1.0f },
+        { .wave = WAVE_NOISE, .freq_start = 2600, .freq_end = 200, .duration = 0.45f,
+          .attack = 0.001f, .decay_power = 1.3f, .volume = 0.26f, .filter_start = 0.5f,
+          .filter_end = 0.05f } } })
+
+/* A hunter brought down: a heavier, longer explosion, deep and rolling. */
+GAME_SFX(HUNTER_DOWN, "hunter_down", { .layer_count = 2, .layers = {
+        { .wave = WAVE_SINE, .freq_start = 190, .freq_end = 28, .duration = 0.95f,
+          .attack = 0.002f, .decay_power = 1.2f, .volume = 0.5f, .filter_start = 1.0f,
+          .filter_end = 1.0f },
+        { .wave = WAVE_NOISE, .freq_start = 2200, .freq_end = 80, .duration = 0.85f,
+          .attack = 0.001f, .decay_power = 1.1f, .volume = 0.36f, .filter_start = 0.6f,
+          .filter_end = 0.03f } } })
+
+/* A crate of ammo collected: a cold two-note chime, up a fifth. */
+GAME_SFX(CRATE_PICKUP, "crate_pickup", { .layer_count = 2, .layers = {
+        { .wave = WAVE_TRIANGLE, .freq_start = 523, .freq_end = 523, .duration = 0.26f,
+          .attack = 0.003f, .decay_power = 0.9f, .volume = 0.24f, .filter_start = 1.0f,
+          .filter_end = 0.8f, .steps = 2, .step_ratio = 1.498f },
+        { .wave = WAVE_SINE, .freq_start = 1046, .freq_end = 1046, .duration = 0.26f,
+          .attack = 0.003f, .decay_power = 1.2f, .volume = 0.08f, .filter_start = 1.0f,
+          .filter_end = 1.0f, .steps = 2, .step_ratio = 1.498f } } })
+
+/* An upgrade collected: four notes climbing by minor thirds, a diminished chord, bright but uneasy. */
+GAME_SFX(CRATE_UPGRADE, "crate_upgrade", { .layer_count = 2, .layers = {
+        { .wave = WAVE_TRIANGLE, .freq_start = 440, .freq_end = 440, .duration = 0.64f,
+          .attack = 0.003f, .decay_power = 0.6f, .volume = 0.22f, .filter_start = 1.0f,
+          .filter_end = 0.8f, .steps = 4, .step_ratio = 1.189f },
+        { .wave = WAVE_SINE, .freq_start = 880, .freq_end = 880, .duration = 0.64f,
+          .attack = 0.003f, .decay_power = 1.0f, .volume = 0.08f, .filter_start = 1.0f,
+          .filter_end = 1.0f, .steps = 4, .step_ratio = 1.189f } } })
+
+/* One throb of the engines (played every cue_hum_period seconds while thrusting, louder with more thrust): a low muffled saw and a rumble, faded in and out so the throbs run together. */
+GAME_SFX(THRUST_HUM, "thrust_hum", { .layer_count = 2, .layers = {
+        { .wave = WAVE_SAW, .freq_start = 55, .freq_end = 53, .duration = 0.34f,
+          .attack = 0.09f, .decay_power = 0.9f, .volume = 0.22f, .filter_start = 0.05f,
+          .filter_end = 0.04f },
+        { .wave = WAVE_NOISE, .freq_start = 200, .freq_end = 170, .duration = 0.34f,
+          .attack = 0.09f, .decay_power = 0.9f, .volume = 0.14f, .filter_start = 0.07f,
+          .filter_end = 0.05f } } })
+
+/* A safe landing: a soft heavy clunk and a short settling hiss. */
+GAME_SFX(TOUCHDOWN, "touchdown", { .layer_count = 2, .layers = {
+        { .wave = WAVE_SINE, .freq_start = 160, .freq_end = 70, .duration = 0.28f,
+          .attack = 0.002f, .decay_power = 1.3f, .volume = 0.36f, .filter_start = 1.0f,
+          .filter_end = 1.0f },
+        { .wave = WAVE_NOISE, .freq_start = 700, .freq_end = 200, .duration = 0.22f,
+          .attack = 0.01f, .decay_power = 1.0f, .volume = 0.14f, .filter_start = 0.12f,
+          .filter_end = 0.05f } } })
+
+/* The craft lost: a long deep rumble and a falling sub-bass, under the engine's explosion (which plays for EVT_PLAYER_HIT). */
+GAME_SFX(WRECK, "wreck", { .layer_count = 2, .layers = {
+        { .wave = WAVE_NOISE, .freq_start = 900, .freq_end = 40, .duration = 1.8f,
+          .attack = 0.01f, .decay_power = 1.1f, .volume = 0.42f, .filter_start = 0.25f,
+          .filter_end = 0.02f },
+        { .wave = WAVE_SINE, .freq_start = 80, .freq_end = 20, .duration = 1.8f,
+          .attack = 0.005f, .decay_power = 1.0f, .volume = 0.5f, .filter_start = 1.0f,
+          .filter_end = 1.0f } } })
+
+/* The tank getting low: two muffled square beeps falling a minor third, repeated in flight. */
+GAME_SFX(FUEL_LOW, "fuel_low", { .layer_count = 2, .layers = {
+        { .wave = WAVE_SQUARE, .freq_start = 392, .freq_end = 392, .duration = 0.4f,
+          .attack = 0.004f, .decay_power = 0.5f, .volume = 0.17f, .duty = 0.5f,
+          .filter_start = 0.25f, .filter_end = 0.2f, .steps = 2, .step_ratio = 0.84f },
+        { .wave = WAVE_SINE, .freq_start = 196, .freq_end = 196, .duration = 0.4f,
+          .attack = 0.004f, .decay_power = 0.6f, .volume = 0.14f, .filter_start = 1.0f,
+          .filter_end = 1.0f, .steps = 2, .step_ratio = 0.84f } } })
+
+/* The tank dry: the engines dying, a saw winding down and a falling three-note groan. */
+GAME_SFX(FUEL_OUT, "fuel_out", { .layer_count = 2, .layers = {
+        { .wave = WAVE_SAW, .freq_start = 110, .freq_end = 32, .duration = 0.95f,
+          .attack = 0.004f, .decay_power = 0.9f, .volume = 0.3f, .filter_start = 0.2f,
+          .filter_end = 0.03f },
+        { .wave = WAVE_SQUARE, .freq_start = 233, .freq_end = 233, .duration = 0.66f,
+          .attack = 0.004f, .decay_power = 0.8f, .volume = 0.1f, .duty = 0.5f,
+          .filter_start = 0.2f, .filter_end = 0.15f, .steps = 3, .step_ratio = 0.944f } } })
+
+/* The blight creeping on: a slow dark breath, a very low swell of rumble over a deep sine. */
+GAME_SFX(BLIGHT_SPREAD, "blight_spread", { .layer_count = 2, .layers = {
+        { .wave = WAVE_NOISE, .freq_start = 300, .freq_end = 90, .duration = 1.3f,
+          .attack = 0.45f, .decay_power = 0.8f, .volume = 0.3f, .filter_start = 0.04f,
+          .filter_end = 0.02f },
+        { .wave = WAVE_SINE, .freq_start = 62, .freq_end = 57, .duration = 1.3f,
+          .attack = 0.45f, .decay_power = 0.9f, .volume = 0.22f, .filter_start = 1.0f,
+          .filter_end = 1.0f } } })
+
+/* The blight getting into trees: a sour, sagging pair of detuned notes. */
+GAME_SFX(TREE_BLIGHTED, "tree_blighted", { .layer_count = 2, .layers = {
+        { .wave = WAVE_TRIANGLE, .freq_start = 311, .freq_end = 290, .duration = 0.6f,
+          .attack = 0.02f, .decay_power = 1.0f, .volume = 0.18f, .filter_start = 0.9f,
+          .filter_end = 0.6f },
+        { .wave = WAVE_SAW, .freq_start = 157, .freq_end = 146, .duration = 0.6f,
+          .attack = 0.02f, .decay_power = 1.0f, .volume = 0.12f, .filter_start = 0.1f,
+          .filter_end = 0.06f } } })
+
+/* Blight cleaned by a shot: a quiet hiss opening upwards with a sine rising a fifth. */
+GAME_SFX(CLEANSE, "cleanse", { .layer_count = 2, .layers = {
+        { .wave = WAVE_NOISE, .freq_start = 2000, .freq_end = 6000, .duration = 0.18f,
+          .attack = 0.004f, .decay_power = 1.4f, .volume = 0.1f, .filter_start = 0.15f,
+          .filter_end = 0.35f },
+        { .wave = WAVE_SINE, .freq_start = 330, .freq_end = 494, .duration = 0.18f,
+          .attack = 0.004f, .decay_power = 1.2f, .volume = 0.18f, .filter_start = 1.0f,
+          .filter_end = 1.0f } } })
+
+/* A blighted tree burnt: a crackling flare that dies down. */
+GAME_SFX(TREE_BURN, "tree_burn", { .layer_count = 2, .layers = {
+        { .wave = WAVE_NOISE, .freq_start = 1800, .freq_end = 380, .duration = 0.5f,
+          .attack = 0.002f, .decay_power = 1.2f, .volume = 0.3f, .filter_start = 0.5f,
+          .filter_end = 0.1f },
+        { .wave = WAVE_SAW, .freq_start = 210, .freq_end = 80, .duration = 0.42f,
+          .attack = 0.002f, .decay_power = 1.2f, .volume = 0.14f, .filter_start = 0.15f,
+          .filter_end = 0.06f } } })
+
+/* The lock closing on a target: a crisp short tone and a higher one, a fourth apart. */
+GAME_SFX(LOCK_ON, "lock_on", { .layer_count = 2, .layers = {
+        { .wave = WAVE_SQUARE, .freq_start = 880, .freq_end = 880, .duration = 0.12f,
+          .attack = 0.001f, .decay_power = 1.0f, .volume = 0.12f, .duty = 0.25f,
+          .filter_start = 0.35f, .filter_end = 0.3f },
+        { .wave = WAVE_SINE, .freq_start = 1760, .freq_end = 1760, .duration = 0.16f,
+          .attack = 0.001f, .decay_power = 0.9f, .volume = 0.1f, .filter_start = 1.0f,
+          .filter_end = 1.0f, .steps = 2, .step_ratio = 1.335f } } })
+
+/* Another weapon taken in hand: a dry mechanical click. */
+GAME_SFX(RACK_CLICK, "rack_click", { .layer_count = 2, .layers = {
+        { .wave = WAVE_NOISE, .freq_start = 4000, .freq_end = 2500, .duration = 0.035f,
+          .attack = 0.001f, .decay_power = 2.0f, .volume = 0.14f, .filter_start = 0.5f,
+          .filter_end = 0.3f },
+        { .wave = WAVE_SQUARE, .freq_start = 330, .freq_end = 290, .duration = 0.06f,
+          .attack = 0.001f, .decay_power = 1.6f, .volume = 0.1f, .duty = 0.3f,
+          .filter_start = 0.3f, .filter_end = 0.2f } } })
+
+/* A sector clean: relief, four soft notes rising through a major chord, over a warm low fifth. */
+GAME_SFX(SECTOR_CLEAR, "sector_clear", { .layer_count = 2, .layers = {
+        { .wave = WAVE_TRIANGLE, .freq_start = 294, .freq_end = 294, .duration = 1.0f,
+          .attack = 0.004f, .decay_power = 0.7f, .volume = 0.22f, .filter_start = 1.0f,
+          .filter_end = 0.7f, .steps = 4, .step_ratio = 1.26f },
+        { .wave = WAVE_SINE, .freq_start = 147, .freq_end = 147, .duration = 1.1f,
+          .attack = 0.05f, .decay_power = 0.9f, .volume = 0.18f, .filter_start = 1.0f,
+          .filter_end = 1.0f } } })
+
+/* ---- Things on the ground, the guardians, the campaign ---------------------- */
+
+/* A growth rising out of thick blight: a slow swelling groan, a low saw opening up over a sinking sine. */
+GAME_SFX(GROWTH_RISE, "growth_rise", { .layer_count = 2, .layers = {
+        { .wave = WAVE_SAW, .freq_start = 73, .freq_end = 82, .duration = 1.2f,
+          .attack = 0.5f, .decay_power = 0.9f, .volume = 0.26f, .filter_start = 0.03f,
+          .filter_end = 0.12f },
+        { .wave = WAVE_SINE, .freq_start = 110, .freq_end = 92, .duration = 1.2f,
+          .attack = 0.4f, .decay_power = 1.0f, .volume = 0.2f, .filter_start = 1.0f,
+          .filter_end = 1.0f } } })
+
+/* A flak turret rising: a mechanical rasp and two low square notes falling a semitone, a warning. */
+GAME_SFX(FLAK_RISE, "flak_rise", { .layer_count = 2, .layers = {
+        { .wave = WAVE_SQUARE, .freq_start = 147, .freq_end = 147, .duration = 0.7f,
+          .attack = 0.01f, .decay_power = 0.8f, .volume = 0.16f, .duty = 0.3f,
+          .filter_start = 0.15f, .filter_end = 0.1f, .steps = 2, .step_ratio = 0.944f },
+        { .wave = WAVE_NOISE, .freq_start = 900, .freq_end = 300, .duration = 0.5f,
+          .attack = 0.05f, .decay_power = 1.0f, .volume = 0.12f, .filter_start = 0.12f,
+          .filter_end = 0.05f } } })
+
+/* A flak shell fired: a hollow thump with a short cough of noise. */
+GAME_SFX(FLAK_FIRE, "flak_fire", { .layer_count = 2, .layers = {
+        { .wave = WAVE_SINE, .freq_start = 150, .freq_end = 60, .duration = 0.22f,
+          .attack = 0.002f, .decay_power = 1.4f, .volume = 0.32f, .filter_start = 1.0f,
+          .filter_end = 1.0f },
+        { .wave = WAVE_NOISE, .freq_start = 1200, .freq_end = 400, .duration = 0.12f,
+          .attack = 0.001f, .decay_power = 1.8f, .volume = 0.12f, .filter_start = 0.25f,
+          .filter_end = 0.1f } } })
+
+/* A flak shell bursting: a sharp crack that falls into a muffled boom. */
+GAME_SFX(FLAK_BURST, "flak_burst", { .layer_count = 2, .layers = {
+        { .wave = WAVE_NOISE, .freq_start = 5000, .freq_end = 300, .duration = 0.4f,
+          .attack = 0.001f, .decay_power = 1.6f, .volume = 0.3f, .filter_start = 0.7f,
+          .filter_end = 0.06f },
+        { .wave = WAVE_SINE, .freq_start = 120, .freq_end = 45, .duration = 0.45f,
+          .attack = 0.002f, .decay_power = 1.3f, .volume = 0.3f, .filter_start = 1.0f,
+          .filter_end = 1.0f } } })
+
+/* A shot wearing a growth or a turret down: a dull knock on something hard. */
+GAME_SFX(STRUCTURE_HIT, "structure_hit", { .layer_count = 2, .layers = {
+        { .wave = WAVE_TRIANGLE, .freq_start = 220, .freq_end = 150, .duration = 0.12f,
+          .attack = 0.001f, .decay_power = 1.6f, .volume = 0.24f, .filter_start = 0.6f,
+          .filter_end = 0.4f },
+        { .wave = WAVE_NOISE, .freq_start = 1800, .freq_end = 700, .duration = 0.07f,
+          .attack = 0.001f, .decay_power = 2.0f, .volume = 0.1f, .filter_start = 0.3f,
+          .filter_end = 0.15f } } })
+
+/* A site struck or worn down: an alarm, two muffled notes a tritone apart. */
+GAME_SFX(SITE_ALARM, "site_alarm", { .layer_count = 2, .layers = {
+        { .wave = WAVE_SQUARE, .freq_start = 466, .freq_end = 466, .duration = 0.5f,
+          .attack = 0.004f, .decay_power = 0.6f, .volume = 0.13f, .duty = 0.4f,
+          .filter_start = 0.22f, .filter_end = 0.18f, .steps = 2, .step_ratio = 0.707f },
+        { .wave = WAVE_SINE, .freq_start = 233, .freq_end = 233, .duration = 0.5f,
+          .attack = 0.004f, .decay_power = 0.7f, .volume = 0.12f, .filter_start = 1.0f,
+          .filter_end = 1.0f, .steps = 2, .step_ratio = 0.707f } } })
+
+/* A site lost: a long collapse, rumble falling under three notes sinking by semitones. */
+GAME_SFX(SITE_LOST, "site_lost", { .layer_count = 2, .layers = {
+        { .wave = WAVE_NOISE, .freq_start = 1400, .freq_end = 60, .duration = 1.4f,
+          .attack = 0.005f, .decay_power = 1.1f, .volume = 0.34f, .filter_start = 0.35f,
+          .filter_end = 0.03f },
+        { .wave = WAVE_TRIANGLE, .freq_start = 262, .freq_end = 262, .duration = 1.2f,
+          .attack = 0.01f, .decay_power = 0.8f, .volume = 0.16f, .filter_start = 0.7f,
+          .filter_end = 0.4f, .steps = 3, .step_ratio = 0.944f } } })
+
+/* A guardian coming in: a deep swelling horn and a bell falling by minor thirds (its own warning). */
+GAME_SFX(GUARDIAN_ALARM, "guardian_alarm", { .layer_count = 2, .layers = {
+        { .wave = WAVE_SAW, .freq_start = 65, .freq_end = 69, .duration = 1.8f,
+          .attack = 0.5f, .decay_power = 0.8f, .volume = 0.34f, .filter_start = 0.05f,
+          .filter_end = 0.25f },
+        { .wave = WAVE_TRIANGLE, .freq_start = 784, .freq_end = 784, .duration = 1.6f,
+          .attack = 0.004f, .decay_power = 0.6f, .volume = 0.14f, .filter_start = 0.8f,
+          .filter_end = 0.5f, .steps = 4, .step_ratio = 0.84f } } })
+
+/* A strike on a guardian: a heavy metallic clang, short. */
+GAME_SFX(GUARDIAN_HIT, "guardian_hit", { .layer_count = 2, .layers = {
+        { .wave = WAVE_SQUARE, .freq_start = 180, .freq_end = 120, .duration = 0.16f,
+          .attack = 0.001f, .decay_power = 1.5f, .volume = 0.14f, .duty = 0.35f,
+          .filter_start = 0.4f, .filter_end = 0.15f },
+        { .wave = WAVE_TRIANGLE, .freq_start = 1250, .freq_end = 1180, .duration = 0.2f,
+          .attack = 0.001f, .decay_power = 1.4f, .volume = 0.08f, .filter_start = 0.7f,
+          .filter_end = 0.4f } } })
+
+/* A guardian brought down: a long rolling blast over a falling sub-bass. */
+GAME_SFX(GUARDIAN_DOWN, "guardian_down", { .layer_count = 2, .layers = {
+        { .wave = WAVE_NOISE, .freq_start = 3000, .freq_end = 40, .duration = 1.9f,
+          .attack = 0.002f, .decay_power = 1.0f, .volume = 0.42f, .filter_start = 0.6f,
+          .filter_end = 0.02f },
+        { .wave = WAVE_SINE, .freq_start = 140, .freq_end = 22, .duration = 1.9f,
+          .attack = 0.002f, .decay_power = 1.0f, .volume = 0.5f, .filter_start = 1.0f,
+          .filter_end = 1.0f } } })
+
+/* A mission won: five soft notes rising through a major chord, over a warm low root. */
+GAME_SFX(MISSION_WON, "mission_won", { .layer_count = 2, .layers = {
+        { .wave = WAVE_TRIANGLE, .freq_start = 262, .freq_end = 262, .duration = 1.4f,
+          .attack = 0.004f, .decay_power = 0.6f, .volume = 0.22f, .filter_start = 1.0f,
+          .filter_end = 0.7f, .steps = 5, .step_ratio = 1.189f },
+        { .wave = WAVE_SINE, .freq_start = 131, .freq_end = 131, .duration = 1.6f,
+          .attack = 0.05f, .decay_power = 0.8f, .volume = 0.2f, .filter_start = 1.0f,
+          .filter_end = 1.0f } } })
+
+/* A mission lost: a muffled chord sinking by semitones into a low drone. */
+GAME_SFX(MISSION_LOST, "mission_lost", { .layer_count = 2, .layers = {
+        { .wave = WAVE_SAW, .freq_start = 196, .freq_end = 196, .duration = 1.4f,
+          .attack = 0.02f, .decay_power = 0.8f, .volume = 0.2f, .filter_start = 0.12f,
+          .filter_end = 0.05f, .steps = 3, .step_ratio = 0.944f },
+        { .wave = WAVE_SINE, .freq_start = 98, .freq_end = 82, .duration = 1.6f,
+          .attack = 0.05f, .decay_power = 0.9f, .volume = 0.24f, .filter_start = 1.0f,
+          .filter_end = 1.0f } } })
+
+GAME_SFX_IMPORTANT(WRECK)
+GAME_SFX_IMPORTANT(HUNTER_ARRIVE)
+GAME_SFX_IMPORTANT(FUEL_LOW)
+GAME_SFX_IMPORTANT(FUEL_OUT)
+GAME_SFX_IMPORTANT(GUARDIAN_ALARM)
+GAME_SFX_IMPORTANT(SITE_LOST)
+GAME_SFX_IMPORTANT(MISSION_WON)
+GAME_SFX_IMPORTANT(MISSION_LOST)
