@@ -67,6 +67,14 @@ static void test_routing(void)
     CHECK(sound_of(EVT_LOCK_ON, 0, &id) && id == SFX_LOCK_ON);
     CHECK(sound_of(EVT_FUEL_LOW, 20, &id) && id == SFX_FUEL_LOW);
     CHECK(sound_of(EVT_BLIGHT_SPREAD, 3, &id) && id == SFX_BLIGHT_SPREAD);
+    /* The other branches' events have the game's own sounds too (the ground, the guardians, the campaign). */
+    CHECK(sound_of(EVT_GROWTH_UP, 1, &id) && id == SFX_GROWTH_RISE);
+    CHECK(sound_of(EVT_FLAK_BURST, 1, &id) && id == SFX_FLAK_BURST);
+    CHECK(sound_of(EVT_SITE_LOST, 2, &id) && id == SFX_SITE_LOST);
+    CHECK(sound_of(EVT_GUARDIAN_IN, 0, &id) && id == SFX_GUARDIAN_ALARM);
+    CHECK(sound_of(EVT_GUARDIAN_DOWN, 0, &id) && id == SFX_GUARDIAN_DOWN);
+    CHECK(sound_of(EVT_MISSION_DONE, 0, &id) && id == SFX_MISSION_WON);
+    CHECK(sound_of(EVT_MISSION_FAILED, 0, &id) && id == SFX_MISSION_LOST);
     /* The hum is louder with more thrust. */
     const GameEvent soft = { .type = EVT_THRUST_HUM, .value = 10 }, hard = { .type = EVT_THRUST_HUM, .value = 100 };
     float v_soft = 0.0f, v_hard = 0.0f, pan = 0.0f;
