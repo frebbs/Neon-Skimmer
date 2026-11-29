@@ -20,7 +20,7 @@
 #include "game/weapons.h"
 #include "game/ground.h"
 #include "systems/save.h"   /* the game settings list: GAME_SETTING_*, save_game_setting_count */
-
+#include "systems/run.h"    /* run_points, run_speed_percent, run_cheat_switch */
 #include <SDL3/SDL.h>
 #include "core/config.h"
 #include "core/tuning.h"
@@ -63,7 +63,7 @@ int world_blight_sources(int wave)
 /* Points, times the difficulty's multiplier. */
 void world_add_score(World *w, int points)
 {
-    const int gained = (int)((float)points * difficulty_profile(w->difficulty)->score_multiplier + 0.5f);
+    const int gained = run_points(points, difficulty_profile(w->difficulty)->score_multiplier);
     if (gained <= 0) return;
     w->score += gained;
     world_emit(w, EVT_SCORE_CHANGED, gained);
@@ -561,7 +561,7 @@ bool world_hiscore_counts(const World *w)
 
 void world_set_speed(World *w, int percent)
 {
-    w->speed_percent = SDL_min(w->speed_percent, percent);   /* once slowed, the run stays marked */
+    w->speed_percent = run_speed_percent(w->speed_percent, percent);   /* once slowed, the run stays marked */
 }
 
 float world_music_intensity(const World *w)
@@ -572,22 +572,19 @@ float world_music_intensity(const World *w)
 void world_apply_autofire(const World *w, Input *in)
 {
     if (w->phase == PHASE_GAME_OVER) return;   /* there FIRE means "play again": never pressed for you */
-    in->down[ACTION_FIRE] = true;
-    in->pressed[ACTION_FIRE] = !in->was_down[ACTION_FIRE];
+    input_autofire(in, ACTION_FIRE, false);
 }
 
 /* ---- Dev cheats ----------------------------------------------------------- */
 
 void world_cheat_set_infinite_lives(World *w, bool on)
 {
-    w->cheat_infinite_lives = on;
-    if (on) w->cheated = true;   /* switching it off again doesn't un-cheat the run */
+    run_cheat_switch(&w->cheat_infinite_lives, &w->cheated, on);   /* switching it off again doesn't un-cheat the run */
 }
 
 void world_cheat_set_immortal(World *w, bool on)
 {
-    w->cheat_immortal = on;
-    if (on) w->cheated = true;
+    run_cheat_switch(&w->cheat_immortal, &w->cheated, on);
 }
 
 void world_cheat_clear_wave(World *w)
