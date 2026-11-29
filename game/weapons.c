@@ -122,10 +122,8 @@ static void steer_seekers(World *w, float dt)
         if (!shot->active || shot->weapon != WEAPON_SEEKER) continue;
         particles3_exhaust(&w->effects3, shot->pos, vec3_scale(shot->vel, -1.0f / tune.seeker_speed), 60.0f, FX_SMOKE, 9.0f, 1.0f);
         if (shot->target < 0 || !w->enemies.items[shot->target].active) continue;
-        const Vec3 want = vec3_normalise(vec3_sub(enemies_near_copy(w->enemies.items[shot->target].pos, shot->pos), shot->pos), vec3(0.0f, 0.0f, 1.0f));
-        const Vec3 now = vec3_normalise(shot->vel, want);
-        const float turn = SDL_min(1.0f, tune.seeker_turn * dt);
-        shot->vel = vec3_scale(vec3_normalise(vec3_add(now, vec3_scale(vec3_sub(want, now), turn)), want), tune.seeker_speed);
+        const Vec3 to_target = vec3_sub(enemies_near_copy(w->enemies.items[shot->target].pos, shot->pos), shot->pos);
+        shot->vel = vec3_steer_set_speed(shot->vel, to_target, tune.seeker_turn, dt, tune.seeker_speed, vec3(0.0f, 0.0f, 1.0f));
     }
 }
 
