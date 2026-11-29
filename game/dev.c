@@ -5,9 +5,9 @@
  *   NEON_BLIGHT_STEPS=N   after the NEON_WAVE jump, the blight spreads N
  *                         steps at once, into the trees too: footage and
  *                         checks with a land already taken
- *                         (tools/capture_media.sh). The run then never counts.
+ *                         (docs/media/shots.cfg). The run then never counts.
  *   NEON_ARSENAL=1        every weapon at its top level with a full load of
- *                         ammo: footage of all five (tools/capture_media.sh).
+ *                         ammo: footage of all five (docs/media/shots.cfg).
  *                         The run then never counts.
  *   NEON_GROUND=1         a grown growth, a flak turret and a site ahead of
  *                         the home pad, on thick blight (the site beside
@@ -74,7 +74,7 @@ void skimmer_dev_scene(World *w, int stage)
         w->cheated = true;
     }
     if (stage == 1 && SDL_getenv("NEON_GROUND") != NULL) {
-        const int i = w->land.pad_i, j = w->land.pad_j + tune.land_pad_radius + tune.blight_pad_margin + 3;
+        const int i = w->land.map.pads_i[0], j = w->land.map.pads_j[0] + tune.land_pad_radius + tune.blight_pad_margin + 3;
         ground_scene(w, STRUCTURE_GROWTH, i - 2, j);
         ground_scene(w, STRUCTURE_FLAK, i + 4, j + 3);
         ground_scene(w, STRUCTURE_SITE, i - 7, j - 1);

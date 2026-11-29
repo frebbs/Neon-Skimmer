@@ -38,7 +38,7 @@ int blight_seed(Blight *b, const Land *land, Rng *rng, int count)
     int placed = 0;
     for (int t = 0; t < TRIES * count && placed < count; t++) {
         const int i = rng_range(rng, 0, LAND_CELLS), j = rng_range(rng, 0, LAND_CELLS);
-        const int d = SDL_max(SDL_abs(land_delta(land->pad_i, i)), SDL_abs(land_delta(land->pad_j, j)));
+        const int d = SDL_max(SDL_abs(land_delta(land->map.pads_i[0], i)), SDL_abs(land_delta(land->map.pads_j[0], j)));
         if (d < tune.blight_source_distance || b->grid.blocked[j][i] || spread_taken(&b->grid, i, j)) continue;
         placed += spread_take(&b->grid, i, j);
     }

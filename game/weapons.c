@@ -122,10 +122,8 @@ static void steer_seekers(World *w, float dt)
         if (!shot->active || shot->weapon != WEAPON_SEEKER) continue;
         particles3_exhaust(&w->effects3, shot->pos, vec3_scale(shot->vel, -1.0f / tune.seeker_speed), 60.0f, FX_SMOKE, 9.0f, 1.0f);
         if (shot->target < 0 || !w->enemies.items[shot->target].active) continue;
-        const Vec3 want = vec3_normalise(vec3_sub(enemies_near_copy(w->enemies.items[shot->target].pos, shot->pos), shot->pos), vec3(0.0f, 0.0f, 1.0f));
-        const Vec3 now = vec3_normalise(shot->vel, want);
-        const float turn = SDL_min(1.0f, tune.seeker_turn * dt);
-        shot->vel = vec3_scale(vec3_normalise(vec3_add(now, vec3_scale(vec3_sub(want, now), turn)), want), tune.seeker_speed);
+        const Vec3 to_target = vec3_sub(enemies_near_copy(w->enemies.items[shot->target].pos, shot->pos), shot->pos);
+        shot->vel = vec3_steer_set_speed(shot->vel, to_target, tune.seeker_turn, dt, tune.seeker_speed, vec3(0.0f, 0.0f, 1.0f));
     }
 }
 
@@ -275,9 +273,9 @@ void weapons_sector_start(World *w)
 {
     pickups_clear(&w->pickups);
     const float tile = tune.land_tile_size;
-    for (int p = 1; p < w->land.pad_count; p++) {   /* every outpost (pad 0 is home) */
+    for (int p = 1; p < w->land.map.pad_count; p++) {   /* every outpost (pad 0 is home) */
         for (int k = 0; k < tune.supply_per_outpost; k++) {
-            const float x = (float)w->land.pads_i[p] * tile + (float)k * tile, z = (float)w->land.pads_j[p] * tile;
+            const float x = (float)w->land.map.pads_i[p] * tile + (float)k * tile, z = (float)w->land.map.pads_j[p] * tile;
             pickups_drop(&w->pickups, PICKUP_AMMO, random_ammo_weapon(w), vec3(x, land_height_at(&w->land, x, z) + tune.pickup_height, z), true);
         }
     }

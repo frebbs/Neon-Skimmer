@@ -10,13 +10,16 @@
  * world is (i * tile, height, j * tile), where 'tile' is tune.land_tile_size.
  *
  * The heights are made once, at the start of a game, from the seed alone
- * (land_generate), so the same seed always makes the same land. They are
- * plain data embedded in the World: no pointers, nothing to free.
+ * (land_generate, through the engine's heightmap_generate), so the same
+ * seed always makes the same land. They are plain data embedded in the
+ * World: no pointers, nothing to free.
  * ============================================================================= */
 #pragma once
 
 #include <stdbool.h>
 #include <SDL3/SDL_stdinc.h>
+#include "physics/heightmap.h"   /* HeightMap: the heights, the sea and the pads */
+#include "physics/wrap.h"        /* wrap_int_pow2, wrap_int_delta_pow2 */
 
 /* The grid's size: a power of two, so that wrapping is a cheap bit mask
  * and every power-of-two noise period divides it evenly. 256 x 256 floats
@@ -27,22 +30,21 @@
 enum { LAND_CELLS = 256 };
 
 /* The most landing pads a land has: the home pad and its outposts. */
-enum { LAND_PADS_MAX = 16 };
+enum { LAND_PADS_MAX = HEIGHTMAP_PADS_MAX };
 
+/* The land is the engine's height map (physics/heightmap.h) made from one
+ * world's tuning: 'map' holds the heights ([j][i]: row j north, column i
+ * east, game units), the sea level, the highest height and the pads (pad 0,
+ * pads_i[0] / pads_j[0], is the home pad in the middle of the world). */
 typedef struct Land {
-    float height[LAND_CELLS][LAND_CELLS];   /* [j][i]: row j (north), column i (east), in game units */
-    int   realm;                            /* the world it is part of (a RealmId, game/realms.h): its kind of land */
-    float height_max;                       /* the highest a corner can be (that world's tune.land_height_max) */
-    float sea_level;                        /* the height of the sea: no corner is lower */
-    int   pad_i, pad_j;                     /* the home pad's middle corner (also pads 0) */
-    int   pad_count;                        /* pads in use: the home pad, then the outposts */
-    int   pads_i[LAND_PADS_MAX], pads_j[LAND_PADS_MAX];   /* each pad's middle corner */
+    HeightMap map;
+    int       realm;   /* the world it is part of (a RealmId, game/realms.h): its kind of land */
 } Land;
 
 /* Wraps any whole number into 0 .. LAND_CELLS - 1 (negative ones too). */
 static inline int land_wrap(int i)
 {
-    return i & (LAND_CELLS - 1);   /* two's complement: -1 & 255 == 255 */
+    return wrap_int_pow2(i, LAND_CELLS);   /* two's complement: -1 & 255 == 255 */
 }
 
 /* Fills the land from 'seed' and the tuning values of world 'realm' (its
@@ -73,17 +75,8 @@ bool land_near_pad(const Land *land, int i, int j, int margin);
 /* The signed distance from 'a' to 'b' round the wrapping grid (-128 .. 127). */
 static inline int land_delta(int a, int b)
 {
-    return land_wrap(b - a + LAND_CELLS / 2) - LAND_CELLS / 2;
+    return wrap_int_delta_pow2(a, b, LAND_CELLS);
 }
 
 /* The width (and depth) of the whole world in game units. */
 float land_world_size(void);
-
-/* Smooth value noise, 0..1, at corner (i, j): random values every 'period'
- * corners (rounded down to a power of two) blended between, wrapping with
- * the world. 'salt' gives other layers from the same seed (the land uses
- * 0..7). For things scattered over the land: forests, the blight's sources. */
-float land_noise(Uint64 seed, int salt, int period, int i, int j);
-
-/* A repeatable "random" number in 0..1 for (seed, salt, i, j). */
-float land_hash01(Uint64 seed, int salt, int i, int j);

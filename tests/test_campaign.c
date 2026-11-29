@@ -88,7 +88,7 @@ static void test_list(void)
         /* Its land, launched: the world it says, an outpost to be about, a clean start where it must be. */
         campaign_launch(&w, m);
         CHECK(w.wave == d->sector && w.land.realm == (int)realm_of_sector(d->sector) && w.phase == PHASE_WAVE_INTRO);
-        CHECK(w.campaign.target_pad >= 1 && w.campaign.target_pad < w.land.pad_count);
+        CHECK(w.campaign.target_pad >= 1 && w.campaign.target_pad < w.land.map.pad_count);
         CHECK(w.lives == NORMAL_LIVES && SDL_fabsf(w.craft.fuel - d->fuel * w.craft.fuel_max) < 0.01f);
         if (d->goal == GOAL_HOLD) CHECK(campaign_blight_near(&w, d->radius) == 0 && campaign_blight_near(&w, d->radius + tune.campaign_hold_gap + tune.campaign_hold_spread) > 0);
         if (d->goal == GOAL_AREA) CHECK(campaign_blight_near(&w, d->radius) > 0);
@@ -100,9 +100,9 @@ static void test_list(void)
     /* The same mission is the same every time. */
     campaign_launch(&w, 4);
     const int count = w.blight.grid.count;
-    const float h = w.land.height[10][20];
+    const float h = w.land.map.height[10][20];
     campaign_launch(&w, 4);
-    CHECK(w.blight.grid.count == count && w.land.height[10][20] == h);
+    CHECK(w.blight.grid.count == count && w.land.map.height[10][20] == h);
 }
 
 /* ---- the briefing ----------------------------------------------------------- */

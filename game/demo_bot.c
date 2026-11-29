@@ -362,8 +362,8 @@ static Vec2 nearest_pad(const World *w)
     const int ci = (int)SDL_floorf(w->craft.pos.x / tile), cj = (int)SDL_floorf(w->craft.pos.z / tile);
     int best = 1 << 30;
     Vec2 at = vec2(0.0f, 0.0f);
-    for (int p = 0; p < w->land.pad_count; p++) {
-        const int di = land_delta(ci, w->land.pads_i[p]), dj = land_delta(cj, w->land.pads_j[p]), d = di * di + dj * dj;
+    for (int p = 0; p < w->land.map.pad_count; p++) {
+        const int di = land_delta(ci, w->land.map.pads_i[p]), dj = land_delta(cj, w->land.map.pads_j[p]), d = di * di + dj * dj;
         if (d >= best) continue;
         best = d;
         at = vec2((float)(ci + di) * tile, (float)(cj + dj) * tile);   /* a pad's middle is a corner */

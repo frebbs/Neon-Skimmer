@@ -77,10 +77,10 @@ static void set_phase(World *w, WorldPhase phase)
  * tune.campaign_target_reach tiles (the nearest one if none is that near). */
 static int target_pad(const Land *land, int wanted)
 {
-    if (wanted >= 0 && wanted < land->pad_count) return wanted;
+    if (wanted >= 0 && wanted < land->map.pad_count) return wanted;
     int best = 0, best_d = -1, nearest = 0, nearest_d = 1 << 30;
-    for (int p = 1; p < land->pad_count; p++) {
-        const int d = SDL_max(SDL_abs(land_delta(land->pad_i, land->pads_i[p])), SDL_abs(land_delta(land->pad_j, land->pads_j[p])));
+    for (int p = 1; p < land->map.pad_count; p++) {
+        const int d = SDL_max(SDL_abs(land_delta(land->map.pads_i[0], land->map.pads_i[p])), SDL_abs(land_delta(land->map.pads_j[0], land->map.pads_j[p])));
         if (d <= tune.campaign_target_reach && d > best_d) { best = p; best_d = d; }
         if (d < nearest_d) { nearest = p; nearest_d = d; }
     }
@@ -137,8 +137,8 @@ static void set_up(World *w, int mission)
     world_start_sector(w, d->sector);
     c->mission = m;
     c->target_pad = target_pad(&w->land, d->pad);
-    c->target_i = w->land.pads_i[c->target_pad];
-    c->target_j = w->land.pads_j[c->target_pad];
+    c->target_i = w->land.map.pads_i[c->target_pad];
+    c->target_j = w->land.map.pads_j[c->target_pad];
     if (d->sources >= 0) {   /* its own sources in place of the sector's */
         blight_init(&w->blight, &w->land);
         blight_seed(&w->blight, &w->land, &w->rng, d->sources);

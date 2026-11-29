@@ -30,6 +30,10 @@
 #include "game/structures_draw.h"
 #include "render/font.h"
 #include "render/neon.h"
+#include "physics/wrap.h"   /* wrap_shift_round_xz: the world wraps */
+#include "ui/hud.h"         /* hud_size, hud_bar */
+#include "ui/reticle.h"     /* the lock's brackets and lead ring */
+#include "render3d/landdraw.h"   /* the shadow and the aim marker on the ground */
 
 static const Color SHADOW_COLOR = { 0.0f, 0.0f, 0.0f, 0.85f };
 static const Color HUD_COLOR    = { 0.3f, 0.9f, 1.0f, 1.0f };
@@ -64,28 +68,16 @@ static void draw_shadow(const World *w, Renderer *r, const View3 *v, Vec3 craft)
     const float s = tune.craft_draw_size * ship_def(w->ship)->draw_scale * 1.25f;
     const Vec3 f = view3_forward_flat(v), side = vec3(f.z, 0.0f, -f.x);
     const float fwd[4] = { 1.4f, -0.7f, -0.9f, -0.7f }, across[4] = { 0.0f, -1.2f, 0.0f, 1.2f };
-    Vec2 q[4];
+    Vec2 xz[4];   /* world x and z of each corner */
     for (int n = 0; n < 4; n++) {
-        const float x = craft.x + (f.x * fwd[n] + side.x * across[n]) * s, z = craft.z + (f.z * fwd[n] + side.z * across[n]) * s;
-        if (!view3_project(v, vec3(x, land_height_at(&w->land, x, z) + 1.0f, z), &q[n], NULL)) return;
+        xz[n] = vec2(craft.x + (f.x * fwd[n] + side.x * across[n]) * s, craft.z + (f.z * fwd[n] + side.z * across[n]) * s);
     }
     const Color dark = { SHADOW_COLOR.r, SHADOW_COLOR.g, SHADOW_COLOR.b, SHADOW_COLOR.a * k };
-    renderer_triangle(r, q[0], q[1], q[2], dark);
-    renderer_triangle(r, q[0], q[2], q[3], dark);
-    /* A faint rim in the craft's colour, so the shadow shows on dark ground too. */
-    neon_poly(r, q, 4, vec2(0.0f, 0.0f), tune.land_line_width, color_scale(ship_def(w->ship)->color, 0.45f * k));
+    /* Laid on the land a unit above it, with a faint rim in the craft's
+     * colour, so the shadow shows on dark ground too. */
+    landdraw_ground_quad(r, &w->land.map, v, xz, 1.0f, dark, tune.land_line_width, color_scale(ship_def(w->ship)->color, 0.45f * k));
 }
 
-
-/* The copy of a world point nearest to 'eye': the world wraps, so a tree
- * near the far side of the map may also be just behind the camera. */
-static Vec3 nearest_copy(Vec3 p, Vec3 eye)
-{
-    const float size = land_world_size();
-    p.x += SDL_roundf((eye.x - p.x) / size) * size;
-    p.z += SDL_roundf((eye.z - p.z) / size) * size;
-    return p;
-}
 
 /* The trees the view can see go into the list, a little nearer than the
  * ground they stand on, so their tile is drawn under them. */
@@ -96,7 +88,9 @@ static void queue_trees(const World *w, const View3 *v)
         const Tree *tree = &w->trees.items[n];
         if (!tree->active) continue;
         const float h = tree_size(tree);
-        const Vec3 base = nearest_copy(tree->base, v->eye);
+        /* The copy nearest the eye: the world wraps, so a tree near the far
+         * side of the map may also be just behind the camera. */
+        const Vec3 base = wrap_shift_round_xz(tree->base, v->eye, land_world_size());
         if (!view3_sphere_visible(v, vec3_add(base, vec3(0.0f, h * 0.5f, 0.0f)), h * 0.6f, reach)) continue;
         painter3_add(&painter, view3_depth(v, base) - bias, DRAW_TREE, (Uint32)n);
     }
@@ -122,7 +116,7 @@ static void draw_tree_picture(const Tree *tree, Renderer *r, const View3 *v, con
 static void draw_tree(const World *w, Renderer *r, const View3 *v, const Texture *atlas, int n)
 {
     const Tree *tree = &w->trees.items[n];
-    const Vec3 base = nearest_copy(tree->base, v->eye);
+    const Vec3 base = wrap_shift_round_xz(tree->base, v->eye, land_world_size());
     if (atlas != NULL) {
         draw_tree_picture(tree, r, v, atlas, base, land_fog(view3_depth(v, base)));
         return;
@@ -203,19 +197,6 @@ static void draw_bolt(const World *w, Renderer *r, const View3 *v, int b, float 
     neon_line(r, tail, s, SDL_max(1.5f, tune.bolt_hit_radius * 0.4f * k), color_scale(enemy_bolt_color(), 2.0f * fog));
 }
 
-static float hud_size(const Renderer *r, float size);   /* below */
-
-/* A ring of 'r' units round 's' on the screen. */
-static void ring(Renderer *r, Vec2 s, float radius, float width, Color c)
-{
-    enum { SIDES = 16 };
-    for (int k = 0; k < SIDES; k++) {
-        const float a0 = (float)k * 2.0f * SDL_PI_F / (float)SIDES, a1 = (float)(k + 1) * 2.0f * SDL_PI_F / (float)SIDES;
-        neon_line(r, vec2(s.x + SDL_cosf(a0) * radius, s.y + SDL_sinf(a0) * radius),
-                  vec2(s.x + SDL_cosf(a1) * radius, s.y + SDL_sinf(a1) * radius), width, c);
-    }
-}
-
 /* The target lock (game/lock.h): corner brackets closing in on the target
  * as the lock builds, red and LOCK once locked; the lead sight (a ring
  * where to point the guns for the weapon in hand, in its colour) and a
@@ -228,25 +209,23 @@ static void draw_lock(const World *w, Renderer *r, const View3 *v)
     Vec2 s;
     float depth = 1.0f;
     if (!view3_project(v, at, &s, &depth)) return;
-    const float need = SDL_max(tune.lock_time[w->difficulty], 0.01f);
-    const float p = clampf(lock->held / need, 0.0f, 1.0f);
-    const Color c = lock->locked ? LOCK_COLOR : PAD_COLOR;
+    const float p = reticle_progress(lock, tune.lock_time[w->difficulty]);
     const float half = SDL_max(22.0f, tune.hunter_size * 1.2f * v->focal / SDL_max(depth, 1.0f)) * (2.2f - 1.2f * p);
-    const float arm = half * 0.4f, wl = tune.vector_line_width;
-    for (int k = 0; k < 4; k++) {
-        const float sx = (k & 1) ? 1.0f : -1.0f, sy = (k & 2) ? 1.0f : -1.0f;
-        const Vec2 corner = vec2(s.x + sx * half, s.y + sy * half);
-        neon_line(r, corner, vec2(corner.x - sx * arm, corner.y), wl, c);
-        neon_line(r, corner, vec2(corner.x, corner.y - sy * arm), wl, c);
-    }
-    if (lock->locked) font_draw_text(r, "LOCK", vec2(s.x, s.y + half + 8.0f), hud_size(r, tune.hud_text_size) * 0.6f, FONT_ALIGN_CENTER, c);
+    const float wl = tune.vector_line_width;
+    const ReticleStyle style = {
+        .seeking = PAD_COLOR, .locked = LOCK_COLOR, .width = wl, .arm = 0.4f, .neon = true,
+        .word = "LOCK", .word_size = hud_size(r, tune.hud_text_size, tune.hud_large_scale) * 0.6f, .word_gap = 8.0f,
+        .lead = color_scale(weapon_color((WeaponId)w->arsenal.selected), 1.2f), .lead_radius = 14.0f, .lead_width = wl,
+        .lead_segments = 16, .lead_neon = true,
+    };
+    reticle_brackets(r, s, half, lock->locked, &style);
     if (!lock->solved) return;
     /* The lead sight and the guns' cross, both at the target's distance. */
     const Vec3 from = w->craft.pos;
     const float dist = vec3_length(vec3_sub(at, from));
     Vec2 lead, now;
     const Vec3 gun = world_gun_direction(w->cam_yaw, w->aim_pitch);
-    if (view3_project(v, vec3_add(from, vec3_scale(lock->aim, dist)), &lead, NULL)) ring(r, lead, 14.0f, wl, color_scale(weapon_color((WeaponId)w->arsenal.selected), 1.2f));
+    if (view3_project(v, reticle_lead_point(from, at, lock->aim), &lead, NULL)) reticle_lead(r, lead, &style);
     if (view3_project(v, vec3_add(from, vec3_scale(gun, dist)), &now, NULL)) {
         neon_line(r, vec2(now.x - 9.0f, now.y), vec2(now.x + 9.0f, now.y), wl, HUD_COLOR);
         neon_line(r, vec2(now.x, now.y - 9.0f), vec2(now.x, now.y + 9.0f), wl, HUD_COLOR);
@@ -284,38 +263,14 @@ static void draw_aim(const World *w, Renderer *r, const View3 *v, Vec3 at)
     const float half = ((float)tune.shot_clean_radius + 0.5f) * tune.land_tile_size;
     const float lift = 4.0f;   /* just above the ground, so it is drawn on it */
     const float pulse = 0.75f + 0.25f * SDL_sinf(w->time * 6.0f);
-    const float dx[5] = { -half, half, half, -half, -half }, dz[5] = { -half, -half, half, half, -half };
-    Vec2 q[5];
-    for (int k = 0; k < 5; k++) {
-        const float x = at.x + dx[k], z = at.z + dz[k];
-        if (!view3_project(v, vec3(x, land_height_at(&w->land, x, z) + lift, z), &q[k], NULL)) return;
-    }
-    const Color c = color_scale(SHOT_COLOR, pulse);
-    for (int k = 0; k < 4; k++) neon_line(r, q[k], q[k + 1], tune.vector_line_width, c);
-    /* The cross: two arms, each from one side of the middle to the other. */
-    const float arm = half * 0.4f;
-    const float ax[2][2] = { { -arm, arm }, { 0.0f, 0.0f } }, az[2][2] = { { 0.0f, 0.0f }, { -arm, arm } };
-    for (int k = 0; k < 2; k++) {
-        Vec2 a, b;
-        const float x0 = at.x + ax[k][0], z0 = at.z + az[k][0], x1 = at.x + ax[k][1], z1 = at.z + az[k][1];
-        if (view3_project(v, vec3(x0, land_height_at(&w->land, x0, z0) + lift, z0), &a, NULL)
-            && view3_project(v, vec3(x1, land_height_at(&w->land, x1, z1) + lift, z1), &b, NULL)) {
-            neon_line(r, a, b, tune.vector_line_width, c);
-        }
-    }
-}
-
-/* The text size, bigger with Settings > Accessibility > HUD SIZE. */
-static float hud_size(const Renderer *r, float size)
-{
-    return r->style.hud_large ? size * tune.hud_large_scale : size;
+    landdraw_ground_marker(r, &w->land.map, v, at, half, half * 0.4f, lift, tune.vector_line_width, color_scale(SHOT_COLOR, pulse));
 }
 
 /* A thin translucent strip along the top: score, hi-score, wave and lives. */
 static void draw_top_strip(const World *w, Renderer *r)
 {
     const float y = tune.hud_text_y, m = tune.hud_margin;
-    const float size = hud_size(r, tune.hud_text_size);
+    const float size = hud_size(r, tune.hud_text_size, tune.hud_large_scale);
     renderer_rect(r, vec2((float)GAME_WIDTH * 0.5f, tune.hud_strip_height * 0.5f), (float)GAME_WIDTH,
                   tune.hud_strip_height, (Color){ 0.0f, 0.0f, 0.0f, tune.hud_strip_alpha });
 
@@ -342,7 +297,7 @@ static void draw_top_strip(const World *w, Renderer *r)
  * option on the right, and what the craft is doing above the gauge. */
 static void draw_flight_hud(const World *w, Renderer *r)
 {
-    const float size = hud_size(r, tune.hud_text_size) * 0.7f;
+    const float size = hud_size(r, tune.hud_text_size, tune.hud_large_scale) * 0.7f;
     const float y = (float)GAME_HEIGHT - tune.hud_margin, m = tune.hud_margin;
     const Craft *c = &w->craft;
     const Piloting p = w->piloting;
@@ -365,15 +320,13 @@ static void draw_flight_hud(const World *w, Renderer *r)
     font_draw_text(r, text, vec2(m, y - size * 1.8f), size, FONT_ALIGN_LEFT, w->hold_on ? HUD_COLOR : HUD_DIM);
     font_draw_text(r, flight_piloting_name(p), vec2((float)GAME_WIDTH - m, y), size, FONT_ALIGN_RIGHT, HUD_DIM);
 
-    /* The fuel gauge: a frame, and a bar that turns red when nearly empty. */
+    /* The fuel gauge: a frame, and a bar that turns red and blinks when nearly empty. */
     const float share = clampf(c->fuel / SDL_max(c->fuel_max, 1.0f), 0.0f, 1.0f);
     const float gw = 360.0f, gh = size * 0.8f, cx = (float)GAME_WIDTH * 0.5f, gy = y - gh * 0.5f;
     const bool low = share < 0.2f;
-    const bool blink = low && !r->style.reduce_flashing && SDL_fmodf(w->time, 0.5f) < 0.25f;
-    const Color bar = low ? (blink ? color_scale(HUD_WARN, 0.4f) : HUD_WARN) : HUD_COLOR;
-    renderer_rect(r, vec2(cx - gw * 0.5f + gw * share * 0.5f, gy), gw * share, gh, color_with_alpha(bar, 0.8f));
-    const Vec2 frame[4] = { { -gw * 0.5f, -gh * 0.5f }, { gw * 0.5f, -gh * 0.5f }, { gw * 0.5f, gh * 0.5f }, { -gw * 0.5f, gh * 0.5f } };
-    neon_poly(r, frame, 4, vec2(cx, gy), 1.5f, HUD_DIM);
+    const HudBarStyle gauge = { .centred = true, .fill = HUD_COLOR, .fill_alpha = 0.8f, .frame = HUD_DIM, .frame_width = 1.5f,
+                                .low_share = 0.2f, .low = HUD_WARN, .blink_period = 0.5f, .blink_dim = 0.4f };
+    hud_bar(r, vec2(cx, gy), gw, gh, share, w->time, &gauge);
     font_draw_text(r, "FUEL", vec2(cx - gw * 0.5f - size * 0.8f, y), size, FONT_ALIGN_RIGHT, low ? HUD_WARN : HUD_DIM);
 
     const char *status = NULL;
@@ -390,7 +343,7 @@ static void draw_map(const World *w, Renderer *r)
 {
     const float right = (float)GAME_WIDTH - tune.hud_margin, top = tune.hud_strip_height + tune.hud_margin;
     minimap_draw(w, r, right, top);
-    const float size = hud_size(r, tune.hud_text_size) * 0.7f;
+    const float size = hud_size(r, tune.hud_text_size, tune.hud_large_scale) * 0.7f;
     const float share = blight_share(&w->blight);
     char text[32];
     snprintf(text, sizeof text, "BLIGHT %d%%", (int)(share * 100.0f + 0.5f));
@@ -513,9 +466,9 @@ void world_draw(const World *w, Renderer *r, const Art *art, Uint64 ui_tick, flo
     }
     draw_top_strip(w, r);
     draw_flight_hud(w, r);
-    arsenal_draw_rack(w, r, hud_size(r, tune.hud_text_size));
+    arsenal_draw_rack(w, r, hud_size(r, tune.hud_text_size, tune.hud_large_scale));
     draw_map(w, r);
     if (w->mode == MODE_CAMPAIGN) campaign_draw(w, r);   /* the mission's own words in place of the sector's */
     else draw_messages(w, r);
-    guardian_draw_hud(w, r, hud_size(r, tune.hud_text_size));
+    guardian_draw_hud(w, r, hud_size(r, tune.hud_text_size, tune.hud_large_scale));
 }

@@ -31,12 +31,12 @@ static void test_start(void)
     /* The craft starts resting on the pad, level, with a full tank. */
     const Craft *c = &w.craft;
     CHECK(w.alive && c->landed && c->on_pad && c->fuel == tune.flight_fuel_max);
-    CHECK(c->pos.x == (float)w.land.pad_i * tune.land_tile_size && c->pos.z == (float)w.land.pad_j * tune.land_tile_size);
+    CHECK(c->pos.x == (float)w.land.map.pads_i[0] * tune.land_tile_size && c->pos.z == (float)w.land.map.pads_j[0] * tune.land_tile_size);
     CHECK(c->pos.y == flight_rest_height(land_height_at(&w.land, c->pos.x, c->pos.z)));
     Input in;
     memset(&in, 0, sizeof in);
     to_playing(&w, &in);
-    CHECK(w.phase == PHASE_PLAYING && c->landed && c->pos.x == (float)w.land.pad_i * tune.land_tile_size);   /* no input: it stays */
+    CHECK(w.phase == PHASE_PLAYING && c->landed && c->pos.x == (float)w.land.map.pads_i[0] * tune.land_tile_size);   /* no input: it stays */
 }
 
 /* Waves end when the land is clean; the next one brings more sources. */
@@ -110,7 +110,7 @@ static void test_crash_and_lives(void)
     /* Touching down gently on the blight is a crash too; a pad is always safe. */
     w.lives = NORMAL_LIVES;   /* (two crafts were lost above) */
     const float tile = tune.land_tile_size;
-    const int bx = land_wrap(w.land.pad_i + 30), bz = w.land.pad_j;
+    const int bx = land_wrap(w.land.map.pads_i[0] + 30), bz = w.land.map.pads_j[0];
     w.blight.grid.blocked[bz][bx] = false;
     spread_take(&w.blight.grid, bx, bz);
     const float gx = ((float)bx + 0.5f) * tile, gz = ((float)bz + 0.5f) * tile;

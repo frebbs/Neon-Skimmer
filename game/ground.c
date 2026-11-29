@@ -6,6 +6,7 @@
 
 #include <SDL3/SDL.h>
 #include "core/tuning.h"
+#include "systems/run.h"   /* run_points */
 
 /* The effects' colours (as in world.c). */
 static const Color FX_FLAME = { 1.0f, 0.55f, 0.15f, 1.0f };
@@ -26,7 +27,7 @@ static void site_lost(World *w, int n)
 {
     const Structure *st = &w->structures.items[n];
     particles3_explosion(&w->effects3, vec3_add(st->base, vec3(0.0f, tune.site_height * 0.5f, 0.0f)), FX_SPORE, tune.fx_explosion_size, tune.fx_explosion_sparks);
-    const int cost = (int)((float)tune.score_site_lost * difficulty_profile(w->difficulty)->score_multiplier + 0.5f);
+    const int cost = run_points(tune.score_site_lost, difficulty_profile(w->difficulty)->score_multiplier);
     w->score = SDL_max(0, w->score - cost);
     const int left = structures_alive(&w->structures, STRUCTURE_SITE);
     world_emit(w, EVT_SITE_LOST, left);

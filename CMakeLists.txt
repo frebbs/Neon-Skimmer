@@ -21,7 +21,7 @@
 cmake_minimum_required(VERSION 3.25)
 
 project(NeonSkimmer
-        VERSION 0.1.0
+        VERSION 0.2.0
         DESCRIPTION "Neon Skimmer: a 3D-projected flight game on Neon Kit"
         LANGUAGES C)
 

@@ -28,10 +28,10 @@ static void test_land(void)
     bool in_range = true;
     for (int j = 0; j < LAND_CELLS; j++) {
         for (int i = 0; i < LAND_CELLS; i++) {
-            const float h = a.height[j][i];
-            in_range = in_range && h >= a.sea_level && h <= a.height_max;
+            const float h = a.map.height[j][i];
+            in_range = in_range && h >= a.map.sea_level && h <= a.map.height_max;
             sea  += land_tile_is_sea(&a, i, j);
-            high += h > a.sea_level + (a.height_max - a.sea_level) * 0.5f;
+            high += h > a.map.sea_level + (a.map.height_max - a.map.sea_level) * 0.5f;
         }
     }
     CHECK(in_range && sea > 0 && high > 0);
@@ -51,10 +51,10 @@ static void test_land(void)
     CHECK(SDL_fabsf(seam_in - seam_out) < 1.0f);
 
     /* The home pad is flat, at least its height above the sea (higher where the ground is). */
-    const float pad = land_corner(&a, a.pad_i, a.pad_j);
-    bool flat = pad >= a.sea_level + tune.land_pad_height;
+    const float pad = land_corner(&a, a.map.pads_i[0], a.map.pads_j[0]);
+    bool flat = pad >= a.map.sea_level + tune.land_pad_height;
     for (int d = -tune.land_pad_radius; d <= tune.land_pad_radius; d++) {
-        flat = flat && land_corner(&a, a.pad_i + d, a.pad_j) == pad && land_corner(&a, a.pad_i, a.pad_j - d) == pad;
+        flat = flat && land_corner(&a, a.map.pads_i[0] + d, a.map.pads_j[0]) == pad && land_corner(&a, a.map.pads_i[0], a.map.pads_j[0] - d) == pad;
     }
     CHECK(flat);
 }
@@ -65,22 +65,22 @@ static void test_pads(void)
 {
     static Land land;
     land_generate(&land, 51, 0);
-    CHECK(land.pad_count >= 2 && land.pad_count <= tune.land_outposts[0] + 1);
-    CHECK(land.pads_i[0] == land.pad_i && land.pads_j[0] == land.pad_j);
-    for (int p = 0; p < land.pad_count; p++) {
+    CHECK(land.map.pad_count >= 2 && land.map.pad_count <= tune.land_outposts[0] + 1);
+    CHECK(land.map.pads_i[0] == land.map.pads_i[0] && land.map.pads_j[0] == land.map.pads_j[0]);
+    for (int p = 0; p < land.map.pad_count; p++) {
         /* Each pad is flat, above the sea, its own tiles report it, and it is far from the others. */
-        const float h = land_corner(&land, land.pads_i[p], land.pads_j[p]);
-        bool flat = h > land.sea_level;
+        const float h = land_corner(&land, land.map.pads_i[p], land.map.pads_j[p]);
+        bool flat = h > land.map.sea_level;
         for (int d = -tune.land_pad_radius; d <= tune.land_pad_radius; d++) {
-            flat = flat && land_corner(&land, land.pads_i[p] + d, land.pads_j[p] - d) == h;
+            flat = flat && land_corner(&land, land.map.pads_i[p] + d, land.map.pads_j[p] - d) == h;
         }
-        CHECK(flat && land_pad_at(&land, land.pads_i[p], land.pads_j[p]) == p);
+        CHECK(flat && land_pad_at(&land, land.map.pads_i[p], land.map.pads_j[p]) == p);
         for (int q = 0; q < p; q++) {
-            const int d = SDL_max(SDL_abs(land_delta(land.pads_i[p], land.pads_i[q])), SDL_abs(land_delta(land.pads_j[p], land.pads_j[q])));
+            const int d = SDL_max(SDL_abs(land_delta(land.map.pads_i[p], land.map.pads_i[q])), SDL_abs(land_delta(land.map.pads_j[p], land.map.pads_j[q])));
             CHECK(d >= tune.land_outpost_spacing);
         }
     }
-    CHECK(land_pad_at(&land, land.pad_i + tune.land_pad_radius + 2, land.pad_j) < 0);
+    CHECK(land_pad_at(&land, land.map.pads_i[0] + tune.land_pad_radius + 2, land.map.pads_j[0]) < 0);
 }
 
 /* ---- game/trees.h: the forests ------------------------------------------ */
@@ -99,7 +99,7 @@ static void test_trees(void)
         const Tree *t = &a.items[n];
         on_ground = on_ground && SDL_fabsf(t->base.y - land_height_at(&land, t->base.x, t->base.z)) < 0.01f;
         dry = dry && !land_tile_is_sea(&land, (int)SDL_floorf(t->base.x / tile), (int)SDL_floorf(t->base.z / tile));
-        const int di = (int)SDL_floorf(t->base.x / tile) - land.pad_i, dj = (int)SDL_floorf(t->base.z / tile) - land.pad_j;
+        const int di = (int)SDL_floorf(t->base.x / tile) - land.map.pads_i[0], dj = (int)SDL_floorf(t->base.z / tile) - land.map.pads_j[0];
         off_pad = off_pad && !(SDL_abs(di) <= tune.land_pad_radius && SDL_abs(dj) <= tune.land_pad_radius);
     }
     CHECK(on_ground && dry && off_pad);
@@ -127,9 +127,9 @@ static void test_realms(void)
     static Land lands[REALM_COUNT];
     for (int r = 0; r < REALM_COUNT; r++) {
         land_generate(&lands[r], 99, r);
-        CHECK(lands[r].realm == r && lands[r].height_max == tune.land_height_max[r]);
-        CHECK(SDL_fabsf(lands[r].sea_level - tune.land_sea_level[r] * tune.land_height_max[r]) < 0.01f);
-        CHECK(lands[r].pad_count >= 1 && lands[r].pad_count <= tune.land_outposts[r] + 1);
+        CHECK(lands[r].realm == r && lands[r].map.height_max == tune.land_height_max[r]);
+        CHECK(SDL_fabsf(lands[r].map.sea_level - tune.land_sea_level[r] * tune.land_height_max[r]) < 0.01f);
+        CHECK(lands[r].map.pad_count >= 1 && lands[r].map.pad_count <= tune.land_outposts[r] + 1);
         CHECK(drawable(realm_name((RealmId)r)) && drawable(realm_line((RealmId)r)));
     }
     int sea[REALM_COUNT] = { 0 };
@@ -144,9 +144,9 @@ static void test_realms(void)
     GameSetup s = { .mode = MODE_ENDLESS, .seed = 12 };
     world_start(&w, &s);
     CHECK(w.land.realm == REALM_VERDANT && w.wind.x == 0.0f && w.wind.y == 0.0f && w.alive && w.craft.on_pad);
-    const float first = w.land.height[10][10];
+    const float first = w.land.map.height[10][10];
     for (int k = 1; k < n; k++) world_cheat_skip_wave(&w);
-    CHECK(w.wave == n && w.land.realm == REALM_VERDANT && w.land.height[10][10] != first);
+    CHECK(w.wave == n && w.land.realm == REALM_VERDANT && w.land.map.height[10][10] != first);
     world_cheat_skip_wave(&w);
     CHECK(w.wave == n + 1 && w.land.realm == REALM_DUNES && w.alive && w.craft.on_pad);
     CHECK(vec2_length(w.wind) > 0.0f);
@@ -154,7 +154,7 @@ static void test_realms(void)
     static World again;
     world_start(&again, &s);
     for (int k = 0; k < n; k++) world_cheat_skip_wave(&again);
-    CHECK(SDL_memcmp(again.land.height, w.land.height, sizeof w.land.height) == 0);
+    CHECK(SDL_memcmp(again.land.map.height, w.land.map.height, sizeof w.land.map.height) == 0);
 }
 
 int main(void)

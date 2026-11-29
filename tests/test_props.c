@@ -70,8 +70,8 @@ static void test_placement(void)
             const int i = tile_of(t->base.x), j = tile_of(t->base.z);
             on_ground = on_ground && SDL_fabsf(t->base.y - land_height_at(&land, t->base.x, t->base.z)) < 0.01f;
             dry = dry && !land_tile_is_sea(&land, i, j);
-            for (int p = 0; p < land.pad_count; p++) {
-                const int d = SDL_max(SDL_abs(land_delta(i, land.pads_i[p])), SDL_abs(land_delta(j, land.pads_j[p])));
+            for (int p = 0; p < land.map.pad_count; p++) {
+                const int d = SDL_max(SDL_abs(land_delta(i, land.map.pads_i[p])), SDL_abs(land_delta(j, land.map.pads_j[p])));
                 off_pads = off_pads && d > tune.land_pad_radius;
             }
         }
