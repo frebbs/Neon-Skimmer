@@ -174,7 +174,7 @@ playing, and the README in the folder says what each distribution needs. The rel
 
 ## ▸ Fly it (from the source)
 
-Needs [Neon Kit](https://github.com/frebbs/Neon-Kit) 0.19 or later beside this folder, CMake 3.25+, Ninja, a C17
+Needs [Neon Kit](https://github.com/frebbs/Neon-Kit) 0.20.3 or later beside this folder, CMake 3.25+, Ninja, a C17
 compiler, SDL3, Python 3 and the Vulkan shader tools.
 
 ```sh
@@ -186,7 +186,7 @@ cmake --build build
 ./build/kit/neon_skimmer/neon_skimmer
 ```
 
-The build folder remembers where it found the engine, and each configure prints it (`Neon Kit 0.19.0 at ...`).
+The build folder remembers where it found the engine, and each configure prints it (`Neon Kit 0.20.3 at ...`).
 After moving or re-cloning Neon Kit elsewhere, configure again with `-DNEON_KIT_DIR=/path/to/neon-kit`, or delete
 the build folder.
 

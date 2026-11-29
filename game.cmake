@@ -19,16 +19,13 @@ set(NEON_GAME_EXE neon_skimmer)
 # The oldest engine version this game builds with. The build stops with a
 # clear message on an older engine; the engine's CHANGELOG.md says what each
 # version changed for a game.
-set(NEON_GAME_NEEDS_KIT 0.19)   # 0.17: the campaign mode; 0.18: marked scores; 0.19: a spreading grid of 256 x 256 (the lands' size)
+set(NEON_GAME_NEEDS_KIT 0.20.3)   # 0.17: the campaign mode; 0.18: marked scores; 0.19: a spreading grid of 256 x 256 (the lands' size); 0.20.3: release files keep their paths (an older engine would put assets/LICENSE over LICENSE)
 
-# The game's own files at the top of its release folder (the engine's
-# tools/release/package.sh): the code's licence. The art's licence, where it
-# came from and the licences of the tools that made it go in an assets/ folder
-# there, as in this repository (a release file keeps only its name, and
-# assets/LICENSE would meet LICENSE).
-set(NEON_GAME_RELEASE_FILES LICENSE)
-install(FILES ${NEON_GAME_DIR}/assets/LICENSE ${NEON_GAME_DIR}/assets/SOURCES.md DESTINATION assets COMPONENT ${NEON_GAME_ID})
-install(DIRECTORY ${NEON_GAME_DIR}/assets/licenses DESTINATION assets COMPONENT ${NEON_GAME_ID})
+# The game's own files in its release folder (the engine's
+# tools/release/package.sh), each at its path in this repository: the code's
+# licence at the top; the art's licence, where the art and music came from and
+# the licences of the tools that made them in assets/.
+set(NEON_GAME_RELEASE_FILES LICENSE assets/LICENSE assets/SOURCES.md assets/licenses)
 
 # The game's own code, relative to this folder. New .c files go in this list.
 set(NEON_GAME_SOURCES
