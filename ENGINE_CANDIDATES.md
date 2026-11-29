@@ -30,16 +30,22 @@ example games still passing.
   `GAME_SCORE_MARK_WORD`), for runs flown on ASSISTED or STEADY; a spreading grid of up to 256 x 256 cells
   (`physics/spread.h`), for the bigger lands.
 
+- **Engine 0.21, 0.23, 0.24, 0.25** (2026-11-29): pieces several games repeated, now the engine's, and the game's copies
+  gone: `systems/run.h` (points with the difficulty's multiplier, the game speed, the cheats) and `input_autofire`;
+  the land's value noise and hash (`core/noise.h`, `core/hash.h`'s `hash_lattice01`, written here first), the
+  wrapping world (`physics/wrap.h`), the menu lights (`render/backdrop_lights.h`, written here and in Neon
+  Thicket first), `neon_ring`, `hud_size` and `hud_bar` (the fuel gauge and the health bars on the ground),
+  `color_lerp`; and the seekers' turn (`vec3_steer_set_speed`). Each is the game's own arithmetic, so the game
+  plays exactly as before. Kept: `segment_distance` in `game/enemies.c` (`physics/collide3d.h`'s
+  `segment3_point_distance` differs in the last bit). Engine 0.25 took the 3D world pieces written here: the wrapping
+  height map (`physics/heightmap.h`, from `game/land.c`), props scattered over it and hit as upright cylinders
+  (`physics/scatter.h`, from `game/trees.c`), drawing it through a view (`render3d/landdraw.h`, with the shadow
+  and the aim marker on the ground, from `game/land_draw.c` and `game/world_draw.c`), the fog
+  (`render3d/fog3d.h`), the map in a HUD corner (`ui/minimap.h`, `ui/blip.h`, from `game/minimap.c`) and the
+  lock's brackets and lead ring (`ui/reticle.h`). The game keeps the looks: the tiles' colours and pictures, the
+  trees' kinds, the map's marks.
+
 ## Next candidates (game code now, generic in idea)
-- **A height map that wraps** (`game/land.c`): value noise in octaves, sea level, flattening an area. The engine has
-  `physics/landgen` for side-view land; this is its 3D counterpart. It would need its colours and tuning names separated
-  from the game first.
-- **Drawing a height map through a view** (`game/land_draw.c`): queueing the visible tiles with culling and drawing one
-  tile. The tile's look (colours by height, sea, pad) would become a callback or a style struct.
-- **A small map of a grid in a HUD corner** (`game/minimap.c`): blocks of cells drawn by a rule, markers, a frame. Every
-  game with a world bigger than the screen wants one.
-- **Props scattered on a height map** (`game/trees.c`): placement by forest noise, avoiding sea, steep ground and
-  marked areas; upright-cylinder hits that respect the wrapping world.
 - **A thrust-craft flight model** (`game/flight.c`): attitude, thrust, gravity, drag, fuel and touch-down judging.
   Less general than the rest; it stays in the game unless a second game wants it.
 

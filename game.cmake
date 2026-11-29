@@ -19,7 +19,7 @@ set(NEON_GAME_EXE neon_skimmer)
 # The oldest engine version this game builds with. The build stops with a
 # clear message on an older engine; the engine's CHANGELOG.md says what each
 # version changed for a game.
-set(NEON_GAME_NEEDS_KIT 0.20.3)   # 0.17: the campaign mode; 0.18: marked scores; 0.19: a spreading grid of 256 x 256 (the lands' size); 0.20.3: release files keep their paths (an older engine would put assets/LICENSE over LICENSE)
+set(NEON_GAME_NEEDS_KIT 0.25)   # 0.17: the campaign mode; 0.18: marked scores; 0.19: a spreading grid of 256 x 256 (the lands' size); 0.20.3: release files keep their paths (an older engine would put assets/LICENSE over LICENSE); 0.21 to 0.25: the run's rules, the shared helpers (noise, hashes, wrapping, HUD bars, backdrop lights), the seekers' steering, and the 3D world pieces (height map, scatter, land drawing, fog, map, lock sight)
 
 # The game's own files in its release folder (the engine's
 # tools/release/package.sh), each at its path in this repository: the code's
