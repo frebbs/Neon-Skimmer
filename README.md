@@ -165,7 +165,14 @@ CAMPAIGN on the launch screen: ten hand-made missions across the five worlds, ea
 burn an orchard, reach a far pad on half a tank, hold a lighthouse, hunt the hunters...). Up / Down choose an open
 mission, FIRE flies it. Winning one opens the next and keeps your best score.
 
-## ▸ Fly it
+## ▸ Download and play
+
+Ready-made Linux builds are on the [Releases page](../../releases): unpack the tarball and start `./neon-skimmer`
+in its folder. Nothing to build or install. It needs a 64-bit (x86_64) Linux from 2022 or newer (glibc 2.35: Ubuntu
+22.04, Debian 12, Fedora 36 and newer) and a Vulkan driver. `./neon-skimmer --check` tests the computer without
+playing, and the README in the folder says what each distribution needs. The releases so far are alphas.
+
+## ▸ Fly it (from the source)
 
 Needs [Neon Kit](https://github.com/frebbs/Neon-Kit) 0.19 or later beside this folder, CMake 3.25+, Ninja, a C17
 compiler, SDL3, Python 3 and the Vulkan shader tools.

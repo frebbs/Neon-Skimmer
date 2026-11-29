@@ -21,6 +21,15 @@ set(NEON_GAME_EXE neon_skimmer)
 # version changed for a game.
 set(NEON_GAME_NEEDS_KIT 0.19)   # 0.17: the campaign mode; 0.18: marked scores; 0.19: a spreading grid of 256 x 256 (the lands' size)
 
+# The game's own files at the top of its release folder (the engine's
+# tools/release/package.sh): the code's licence. The art's licence, where it
+# came from and the licences of the tools that made it go in an assets/ folder
+# there, as in this repository (a release file keeps only its name, and
+# assets/LICENSE would meet LICENSE).
+set(NEON_GAME_RELEASE_FILES LICENSE)
+install(FILES ${NEON_GAME_DIR}/assets/LICENSE ${NEON_GAME_DIR}/assets/SOURCES.md DESTINATION assets COMPONENT ${NEON_GAME_ID})
+install(DIRECTORY ${NEON_GAME_DIR}/assets/licenses DESTINATION assets COMPONENT ${NEON_GAME_ID})
+
 # The game's own code, relative to this folder. New .c files go in this list.
 set(NEON_GAME_SOURCES
         game/world.c
