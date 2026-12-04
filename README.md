@@ -1,3 +1,9 @@
+> [!NOTE]
+> **Deprecated and archived.** Neon Skimmer was built on Neon Kit, which now continues as the
+> [PerDia Arcade Engine](https://github.com/frebbs/PerDia-Arcade-Engine) (and the lit 3D
+> [PerDia Engine](https://github.com/frebbs/PerDia-Engine)). This game is no longer developed; the code and any
+> releases stay here for reference.
+
 <h1 align="center">N E O N &nbsp; S K I M M E R</h1>
 
 <p align="center"><b>Skim low. Stop the blight.</b><br>
